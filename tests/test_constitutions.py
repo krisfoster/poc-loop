@@ -107,7 +107,7 @@ class LanguageFileTests(unittest.TestCase):
 
     def test_no_em_dashes(self):
         for p in DIR.glob("*.md"):
-            self.assertNotIn("—", p.read_text(), p.name)
+            self.assertNotIn("\u2014", p.read_text(), p.name)
 
 
 class BaseFileTests(unittest.TestCase):

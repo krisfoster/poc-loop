@@ -1,6 +1,6 @@
 # Spec: language constitutions, with 80% coverage of new code
 
-Status: draft 3, 2026-11-27: draft 2 (after the independent review R.1, `docs/constitutions/review.md`) with the maintainer's answers to open questions 1 to 4. Branch: `constitutions`, off `main` at `a308ca4` (0.4.0).
+Status: draft 3, 2026-11-27: draft 2 (after the independent review R.1, `docs/constitutions/review.md`) with the maintainer's answers to every open question. Ready for the plan. Branch: `constitutions`, off `main` at `a308ca4` (0.4.0).
 
 Maintainer decisions (2026-11-27): every PoC in a supported language follows a standard constitution that names its tooling and its unit test expectation. Coverage floor: **80% line coverage for tier 1 and tier 2**, measured on **new or changed code** for both tiers. At `/spike-loop:poc-harden` a PoC below the floor is **blocked**; the user can proceed only by saying so explicitly, and the override is recorded in `LOG.md`. Tier 0 writes no files and has no requirement. In the maintainer's words, the 80% requirement "produces more stable results". Later the same day: the tool defaults are `mypy`, `eslint` with `prettier`, and `gofmt -l`; **format, lint and type-check failures block too**, with the same explicit, logged override; a PoC in a language with no constitution **skips the gate and logs it**; tier 1 uses the same rule as tier 2.
 
@@ -126,7 +126,7 @@ A new step, **Coverage gate**, in both paths, after the review stop and before p
 
 ### 7. Prerequisites
 
-- Registry additions in `scripts/check-prereqs`, each with a check and install message: `node`, `npm`, `go`. For Python, the check is of the project's runner, not the system interpreter: the checker gains a probe that finds the runner (`uv` with `uv.lock`, `poetry` with `poetry.lock`, `.venv/bin/python`, else `python3`) and runs `<runner> -c "import pytest, pytest_cov, coverage"`. A tool name for this, `python-test` (pytest, pytest-cov, coverage), keeps the registry's one-name-per-check rule. This is new checker code: today `probe()` uses only `command -v` and version calls (**read**).
+- Registry additions in `scripts/check-prereqs`, each with a check and install message: `node`, `npm`, `go`. For Python, the check is of the project's runner, not the system interpreter: the checker gains a probe that finds the runner (the header line's `Runner:` field if set, else `uv` with `uv.lock`, `poetry` with `poetry.lock`, `.venv/bin/python`, else `python3`) and runs `<runner> -c "import pytest, pytest_cov, coverage"`. A tool name for this, `python-test` (pytest, pytest-cov, coverage), keeps the registry's one-name-per-check rule. This is new checker code: today `probe()` uses only `command -v` and version calls (**read**).
 - Required for the gate, since their failures block (maintainer decision): `ruff` and `mypy` (checked through the project's runner, like `pytest`), `prettier` and `eslint` (through `npm exec --no --`, so they must be in the project's dependencies), `gofmt` (comes with `go`) and `golangci-lint`. A missing one stops the gate with its install message, like any required prerequisite.
 - `poc-harden`'s guard line gains `python3` (it now runs `diff_coverage.py`, and the contract test that every file running `` `python3 `` checks it would otherwise fail, `tests/test_prereqs_contract.py`). The coverage step runs a second check for the constitution's tools.
 
@@ -163,6 +163,4 @@ The runner makes one commit of a fixture today (`evals/harness/runner.py:156`), 
 
 ## Open questions
 
-Questions 1 to 4 of draft 2 were answered on 2026-11-27 (see the decisions at the top). One remains, with a default the plan uses unless the maintainer says otherwise:
-
-5. For Python projects managed outside `uv`, `poetry` or `.venv`: an optional `Runner: <command>` field in the `POC.md` header line that overrides the probe. Default: add it, unset unless needed.
+None. Questions 1 to 4 of draft 2 were answered by the maintainer on 2026-11-27 (see the decisions at the top). Question 5 was settled the same day by the maintainer taking the default: an optional `Runner: <command>` field at the end of the `POC.md` header line overrides the Python runner probe (design 7), unset unless needed; `poc-start` does not write it.

@@ -2,7 +2,7 @@
 
 Status: draft 3, 2026-11-27: draft 2 (after the independent review R.1, `docs/constitutions/review.md`) with the maintainer's answers to every open question. Ready for the plan. Branch: `constitutions`, off `main` at `a308ca4` (0.4.0).
 
-Maintainer decisions (2026-11-27): every PoC in a supported language follows a standard constitution that names its tooling and its unit test expectation. Coverage floor: **80% line coverage for tier 1 and tier 2**, measured on **new or changed code** for both tiers. At `/spike-loop:poc-harden` a PoC below the floor is **blocked**; the user can proceed only by saying so explicitly, and the override is recorded in `LOG.md`. Tier 0 writes no files and has no requirement. In the maintainer's words, the 80% requirement "produces more stable results". Later the same day: the tool defaults are `mypy`, `eslint` with `prettier`, and `gofmt -l`; **format, lint and type-check failures block too**, with the same explicit, logged override; a PoC in a language with no constitution **skips the gate and logs it**; tier 1 uses the same rule as tier 2.
+Maintainer decisions (2026-11-27): every PoC in a supported language follows a standard constitution that names its tooling and its unit test expectation. Coverage floor: **80% line coverage for tier 1 and tier 2**, measured on **new or changed code** for both tiers. At `/spike-loop:poc-harden` a PoC below the floor is **blocked**; the user can proceed only by saying so explicitly, and the override is recorded in `LOG.md`. Tier 0 writes no files and has no requirement. In the maintainer's words, the 80% requirement "produces more stable results". Later the same day: the tool defaults are `mypy`, `eslint` with `prettier`, and `gofmt -l`; **format, lint and type-check failures block too**, with the same explicit, logged override; a PoC in a language with no constitution **skips the gate and logs it**; tier 1 uses the same rule as tier 2. **Python PoCs use `uv` by default** for the environment, the dependencies and running every tool.
 
 How to read the evidence. **(docs)** marks a claim read from a tool's own documentation, source or package registry on 2026-11-27 (by a researcher agent and checked again by the reviewer; fetches were summarised, so quotes are secondhand), **(read)** a claim from the plugin files, **(not stated)** a tool choice the docs consulted did not settle, offered as a default for the maintainer to confirm. Everything else is design.
 
@@ -58,7 +58,7 @@ Floor: 80% of new or changed lines
 
 | Job | Python | Node/TypeScript | Go |
 |---|---|---|---|
-| Runner | the project's own: `uv run`, `poetry run`, `.venv/bin/python`, else `python3` (see design 7) | `npm exec --no --` (never bare `npx`, which assumes `--yes` when stdin is not a TTY and downloads silently, **docs**, npm-exec v11) | `go` |
+| Runner | `uv run` by default (maintainer decision); an existing project keeps its own (`poetry run`, `.venv/bin/python`), and `Runner:` overrides (see design 7) | `npm exec --no --` (never bare `npx`, which assumes `--yes` when stdin is not a TTY and downloads silently, **docs**, npm-exec v11) | `go` |
 | Format check | `ruff format --check` (**docs**) | `prettier --check .` (**not stated**: prettier vs biome) | `gofmt -l .` prints nothing (**not stated**) |
 | Lint | `ruff check` (**docs**) | `eslint .` (**not stated** that flat config is the default) | `go vet ./...`, `golangci-lint run` (**docs**, v2.15.0) |
 | Type check | `mypy` (**not stated**: mypy vs pyright) | `tsc --noEmit` for TypeScript (**not stated**) | the compiler |
@@ -99,7 +99,7 @@ Standard library only, Python 3.9+. Usage: `python3 diff_coverage.py --root <rep
 - All three go at the end of the `POC.md` header line: `... | Repo visibility: <private or public> | Language: <python, node, go or none> | Dir: <. or path> | Base: <full sha or empty>`. `time_check.py` reads fields by name and is unaffected (**read**, `STARTED_RE` and `TIMEBOX_RE`, confirmed by the reviewer).
 - **Constitution copy:** `base.md` and the language file are copied to `<docs>/CONSTITUTION.md` (in the older root layout, `CONSTITUTION.md` at the root), first line naming the plugin version. A copy, not a pointer, so the PoC carries the rules it was built under.
 - **Wiring:** the `CLAUDE.md` section gains, on the same line, "Follow `poc-spec/CONSTITUTION.md`: use its tooling and write unit tests as you build, because `/spike-loop:poc-harden` blocks below 80% coverage of new code." `WIRING` in `tests/test_docs_layout.py` must still equal the text in `docs/layout/spec.md`, so both change together.
-- No installs and no test config: the constitution's Setup section says what to add.
+- No installs and no test config: the constitution's Setup section says what to add. For Python that is `uv init` when there is no `pyproject.toml`, then `uv add --dev pytest pytest-cov ruff mypy`; the commands in design 2 run as `uv run <tool>`. (The `uv` commands are to be checked against uv's docs in plan 2.1, not yet done.)
 
 ### 5. The gate in `poc-harden`
 
@@ -126,7 +126,7 @@ A new step, **Coverage gate**, in both paths, after the review stop and before p
 
 ### 7. Prerequisites
 
-- Registry additions in `scripts/check-prereqs`, each with a check and install message: `node`, `npm`, `go`. For Python, the check is of the project's runner, not the system interpreter: the checker gains a probe that finds the runner (the header line's `Runner:` field if set, else `uv` with `uv.lock`, `poetry` with `poetry.lock`, `.venv/bin/python`, else `python3`) and runs `<runner> -c "import pytest, pytest_cov, coverage"`. A tool name for this, `python-test` (pytest, pytest-cov, coverage), keeps the registry's one-name-per-check rule. This is new checker code: today `probe()` uses only `command -v` and version calls (**read**).
+- Registry additions in `scripts/check-prereqs`, each with a check and install message: `uv`, `node`, `npm`, `go`. For Python, the check is of the project's runner, not the system interpreter. The runner is, in order: the header line's `Runner:` field if set; `poetry run` when the project has `poetry.lock` and no `uv.lock`; `.venv/bin/python` when there is a `.venv` and neither lock file; otherwise **`uv run`, the default** (maintainer decision), which makes `uv` a required prerequisite for a Python PoC. The checker runs `<runner> python -c "import pytest, pytest_cov, coverage"` (for `uv run` and `poetry run`) or `<python> -c ...`. A tool name for this, `python-test` (pytest, pytest-cov, coverage), keeps the registry's one-name-per-check rule. This is new checker code: today `probe()` uses only `command -v` and version calls (**read**).
 - Required for the gate, since their failures block (maintainer decision): `ruff` and `mypy` (checked through the project's runner, like `pytest`), `prettier` and `eslint` (through `npm exec --no --`, so they must be in the project's dependencies), `gofmt` (comes with `go`) and `golangci-lint`. A missing one stops the gate with its install message, like any required prerequisite.
 - `poc-harden`'s guard line gains `python3` (it now runs `diff_coverage.py`, and the contract test that every file running `` `python3 `` checks it would otherwise fail, `tests/test_prereqs_contract.py`). The coverage step runs a second check for the constitution's tools.
 
@@ -159,7 +159,7 @@ The runner makes one commit of a fixture today (`evals/harness/runner.py:156`), 
 - **Tests run on the user's machine at harden time**, as `./verify.sh` already does, now under a time limit.
 - **Tests written to the number.** The constitution says what must be tested first; the reviewer looks at the change; the gate does not judge quality.
 - **The comment heuristic** for files missing from the report can miscount a line or two.
-- **The Python runner probe** guesses the project's environment from lock files and `.venv`; a project managed another way gets `python3` and may report a false MISSING. The message says how to point it elsewhere (open question 5).
+- **The Python runner probe** picks the runner from lock files and `.venv`, defaulting to `uv run`; a project managed another way gets `uv run` and may report a false MISSING. The message says to set `Runner:`.
 
 ## Open questions
 

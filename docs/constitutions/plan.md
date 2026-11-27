@@ -16,7 +16,7 @@ Order: the measuring script first (everything else depends on it), then the chec
 
 | ID | Task | Acceptance |
 |---|---|---|
-| 2.1 | Tests first in `tests/test_check_prereqs.py`: `node`, `npm`, `go`, `golangci-lint`; `python-test`, `ruff`, `mypy` through the runner probe (the `Runner:` field, fake `uv` with `uv.lock`, fake `poetry` with `poetry.lock`, a `.venv`, else `python3`); `prettier` and `eslint` through `npm exec --no --` in the PoC directory; a missing `pytest_cov` | Fail |
+| 2.1 | Tests first in `tests/test_check_prereqs.py`: `node`, `npm`, `go`, `golangci-lint`; `uv`; `python-test`, `ruff`, `mypy` through the runner probe (the `Runner:` field, fake `poetry` with `poetry.lock`, a `.venv`, else `uv run` as the default, and a missing `uv` reported with its install message); confirm `uv init`, `uv add --dev` and `uv run` against uv's docs; `prettier` and `eslint` through `npm exec --no --` in the PoC directory; a missing `pytest_cov` | Fail |
 | 2.2 | `scripts/check-prereqs`: the new tools and probes, a `--dir <path>` option (the PoC directory, for the runner and `npm exec` probes), install messages for every new tool | 2.1 passes; `sh -n` and `shellcheck` clean; output still holds no path |
 | 2.3 | `docs/prerequisites.md` rows for the new tools; its test | Passes |
 

@@ -26,7 +26,7 @@ from . import hidepath
 from .cases import Case
 
 TOKEN_VAR = "SPIKE_EVALS_OAUTH_TOKEN"
-PLUGIN_DIRS = (".claude-plugin", "agents", "skills", "commands", "hooks", "assets", "scripts")
+PLUGIN_DIRS = (".claude-plugin", "agents", "skills", "commands", "hooks", "assets", "scripts", "constitutions")
 SNAPSHOT_SKIP = (".git", ".claude")  # runs create .claude (project config, worktrees); not part of the diff
 BROAD_TOOLS = ("Bash", "WebFetch", "WebSearch")
 # A Bash pattern that starts with one of these runs arbitrary code, whatever follows it.

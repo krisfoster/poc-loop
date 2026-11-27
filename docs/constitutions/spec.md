@@ -47,7 +47,8 @@ Prerequisites: <tool> <tool> ...           (names in scripts/check-prereqs)
 <where tests live, what must be tested first: the success check's logic>
 ## Coverage
 Report command: `<command, run in the PoC directory>`
-Report file: `<path relative to the PoC directory>`  Format: lcov | gocover
+Report file: `<path relative to the PoC directory>`
+Format: lcov | gocover
 Excluded: <globs that are never counted>
 Floor: 80% of new or changed lines
 ## Setup

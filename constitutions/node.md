@@ -1,0 +1,48 @@
+# Constitution: Node/TypeScript
+Applies to: `package.json` in the PoC directory
+Prerequisites: node npm prettier eslint tsc
+
+## Tooling
+
+Every tool is a development dependency of the project and runs through `npm exec --no --`, which uses the project's own copy and never downloads one.
+
+| Job | Tool | Command |
+|---|---|---|
+| Format check | prettier | `npm exec --no -- prettier --check .` |
+| Lint | eslint | `npm exec --no -- eslint .` |
+| Type check | tsc | `npm exec --no -- tsc --noEmit` (TypeScript only, when there is a `tsconfig.json`) |
+| Tests | vitest | `npm exec --no -- vitest run` |
+
+A project that already uses Jest keeps it: its report command is `npm exec --no -- jest --coverage --coverageReporters=lcov`, with `coverageDirectory` set to `coverage` (Jest does not collect coverage unless asked, and sets no directory by default).
+
+## Tests
+
+- Tests sit next to the code as `*.test.ts` or `*.test.js`, or under `__tests__/`.
+- Test the success check's logic first, then each function you add, including its error paths.
+- Keep tests fast and offline: no network calls and no real services.
+
+## Coverage
+
+Report command: `npm exec --no -- vitest run --coverage --coverage.reporter=lcov`
+Report file: `coverage/lcov.info`
+Format: lcov
+Excluded: `*.test.*`, `*.spec.*`, `__tests__/`, `*.config.*`, `node_modules/`, `dist/`, `build/`
+Floor: 80% of new or changed lines
+
+## Setup
+
+```sh
+npm install --save-dev vitest @vitest/coverage-v8 prettier eslint
+npm install --save-dev typescript        # for a TypeScript PoC
+```
+
+In `vitest.config.ts` (or `.js`), set the coverage provider and where the report goes:
+
+```ts
+import { defineConfig } from "vitest/config";
+export default defineConfig({
+  test: { coverage: { provider: "v8", reporter: ["lcov"], reportsDirectory: "coverage" } },
+});
+```
+
+Add `coverage/` to `.gitignore`.

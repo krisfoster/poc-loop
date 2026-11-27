@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "evals"))
 from harness import hidepath  # noqa: E402
 
 SYSTEM_TOOLS = ("git", "python3", "rsync", "gitleaks", "typos", "uv", "node", "npm", "go", "golangci-lint")
-PROJECT_TOOLS = ("python-test", "ruff", "mypy", "prettier", "eslint")
+PROJECT_TOOLS = ("python-test", "ruff", "mypy", "prettier", "eslint", "tsc")
 TOOLS = SYSTEM_TOOLS + PROJECT_TOOLS
 INSTALL_WORDS = ("macOS", "Debian or Ubuntu", "Windows")
 
@@ -283,6 +283,16 @@ class ProjectToolTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("ok: prettier 3.5.0", out)
         self.assertIn("ok: eslint 10.16.0", out)
+
+    def test_tsc_through_npm_exec(self):
+        code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "tsc")
+        self.assertEqual(code, 1, out)
+        self.assertIn("MISSING: tsc is needed by /spike-loop:poc-harden for the type check", out)
+        self.assertIn("`npm install --save-dev typescript`", out)
+        self.fake("tsc", 'echo "Version 5.9.3"\n', where=self.proj / "node_modules" / ".bin")
+        code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "tsc")
+        self.assertEqual(code, 0, out)
+        self.assertIn("ok: tsc 5.9.3", out)
 
     def test_project_tools_need_a_directory(self):
         code, out, _ = self.run_checker("poc-harden", "python-test")

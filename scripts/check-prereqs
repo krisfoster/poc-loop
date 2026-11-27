@@ -1,7 +1,7 @@
 #!/bin/sh
 # Spike Loop prerequisite checker and registry (docs/prereqs/spec.md, docs/prerequisites.md).
 # Usage: sh check-prereqs [--dir <path>] [--runner <command>] <command> <tool>[:optional]...
-# --dir is the PoC directory, needed for the project tools (python-test, ruff, mypy, prettier, eslint), which
+# --dir is the PoC directory, needed for the project tools (python-test, ruff, mypy, prettier, eslint, tsc), which
 # are checked through the project's own runner, never the system interpreter. --runner overrides the runner
 # (the POC.md Runner: field); otherwise poetry run with only a poetry.lock, .venv with no lock file, else
 # uv run --no-sync (the default; it never installs anything).
@@ -10,7 +10,7 @@
 # Reads nothing, writes nothing, prints no path and no environment value. POSIX sh only.
 
 SYSTEM_TOOLS="git python3 rsync gitleaks typos uv node npm go golangci-lint"
-PROJECT_TOOLS="python-test ruff mypy prettier eslint"
+PROJECT_TOOLS="python-test ruff mypy prettier eslint tsc"
 KIND=""
 COMMANDS="debugger implementer packager poc-build poc-checkpoint poc-debug poc-harden poc-help poc-log poc-package poc-research poc-review poc-sources poc-start poc-verify researcher reviewer reviewer-lite verifier"
 
@@ -48,7 +48,7 @@ feature() {
     golangci-lint:*) echo "the Go lint" ;;
     python-test:*) echo "the coverage gate" ;;
     ruff:*) echo "the format check and lint" ;;
-    mypy:*) echo "the type check" ;;
+    mypy:*|tsc:*) echo "the type check" ;;
     prettier:*) echo "the format check" ;;
     eslint:*) echo "the lint" ;;
     rsync:*) echo "the clean-clone test" ;;
@@ -76,6 +76,7 @@ install() {
     mypy) echo '`uv add --dev mypy`, or with poetry `poetry add --group dev mypy`' ;;
     prettier) echo '`npm install --save-dev prettier`' ;;
     eslint) echo '`npm install --save-dev eslint`' ;;
+    tsc) echo '`npm install --save-dev typescript`' ;;
   esac
 }
 
@@ -158,7 +159,7 @@ project_probe() {
         out=$(cd "$DIR" && $RUN "$1" --version 2>/dev/null) || return 1
       fi
       ;;
-    prettier|eslint)
+    prettier|eslint|tsc)
       out=$(cd "$DIR" && npm exec --no -- "$1" --version 2>/dev/null) || return 1
       ;;
   esac

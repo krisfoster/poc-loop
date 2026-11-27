@@ -1,0 +1,34 @@
+# Constitution: Go
+Applies to: `go.mod` in the PoC directory
+Prerequisites: go golangci-lint
+
+## Tooling
+
+| Job | Tool | Command |
+|---|---|---|
+| Format check | gofmt | `gofmt -l .` (passes when it prints nothing) |
+| Lint | go vet, golangci-lint | `go vet ./...` and `golangci-lint run` |
+| Type check | the compiler | `go build ./...` |
+| Tests | go test | `go test ./...` |
+
+## Tests
+
+- Tests sit next to the code in `*_test.go` files.
+- Test the success check's logic first, then each function you add, including its error returns. Table-driven tests keep this short.
+- Keep tests fast and offline: no network calls and no real services.
+
+## Coverage
+
+Report command: `go test -coverprofile=coverage.out ./...`
+Report file: `coverage.out`
+Format: gocover
+Excluded: `*_test.go`, generated files (first line `// Code generated ... DO NOT EDIT.`), `vendor/`
+Floor: 80% of new or changed lines
+
+## Setup
+
+Nothing to add beyond `golangci-lint` on the machine. Add `coverage.out` to `.gitignore`.
+
+```sh
+go test -coverprofile=coverage.out ./...
+```

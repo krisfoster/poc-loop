@@ -20,7 +20,7 @@ Order: the measuring script first (everything else depends on it), then the chec
 | 2.2 | `scripts/check-prereqs`: the new tools and probes, a `--dir <path>` option (the PoC directory, for the runner and `npm exec` probes), install messages for every new tool | 2.1 passes; `sh -n` and `shellcheck` clean; output still holds no path |
 | 2.3 | `docs/prerequisites.md` rows for the new tools; its test | Passes |
 
-## Phase 3: constitution files (free)
+## Phase 3: constitution files (free). Done 2026-11-27, see `findings.md`
 
 | ID | Task | Acceptance |
 |---|---|---|

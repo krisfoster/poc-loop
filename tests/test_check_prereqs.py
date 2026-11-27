@@ -16,7 +16,9 @@ CHECKER = ROOT / "scripts" / "check-prereqs"
 sys.path.insert(0, str(ROOT / "evals"))
 from harness import hidepath  # noqa: E402
 
-TOOLS = ("git", "python3", "rsync", "gitleaks", "typos")
+SYSTEM_TOOLS = ("git", "python3", "rsync", "gitleaks", "typos", "uv", "node", "npm", "go", "golangci-lint")
+PROJECT_TOOLS = ("python-test", "ruff", "mypy", "prettier", "eslint")
+TOOLS = SYSTEM_TOOLS + PROJECT_TOOLS
 INSTALL_WORDS = ("macOS", "Debian or Ubuntu", "Windows")
 
 
@@ -129,19 +131,19 @@ class CheckerTests(unittest.TestCase):
 
     def test_every_command_and_tool_is_known(self):
         for cmd in commands():
-            code, out, _ = self.run_checker(cmd, *["%s:optional" % t for t in TOOLS], hide=list(TOOLS))
+            code, out, _ = self.run_checker(cmd, *["%s:optional" % t for t in SYSTEM_TOOLS], hide=list(SYSTEM_TOOLS))
             self.assertEqual(code, 0, (cmd, out))
-            self.assertEqual(len([l for l in out.splitlines() if l.startswith("skipped: ")]), len(TOOLS), out)
+            self.assertEqual(len([l for l in out.splitlines() if l.startswith("skipped: ")]), len(SYSTEM_TOOLS), out)
 
     def test_every_missing_message_has_install_steps(self):
-        for tool in TOOLS:
+        for tool in SYSTEM_TOOLS:
             code, out, _ = self.run_checker("poc-harden", tool, hide=list(TOOLS))
             line = next(l for l in out.splitlines() if l.startswith("MISSING: "))
             for w in INSTALL_WORDS:
                 self.assertIn(w, line, (tool, line))
 
     def test_output_holds_no_path_or_environment_value(self):
-        code, out, err = self.run_checker("poc-harden", *["%s:optional" % t for t in TOOLS])
+        code, out, err = self.run_checker("poc-harden", *["%s:optional" % t for t in SYSTEM_TOOLS])
         for text in (out, err):
             self.assertNotIn(str(self.tmp), text)
             self.assertNotIn("do-not-print-me", text)
@@ -166,12 +168,140 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(sorted(listed.group(1).split()), commands())
 
 
+class ProjectToolTests(unittest.TestCase):
+    """Language tools for the coverage gate (docs/constitutions/spec.md, design 7): system tools with a
+    version, and project tools checked through the project's runner, never the system interpreter."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.proj = self.tmp / "proj"
+        self.proj.mkdir()
+        self.bin = self.tmp / "fakebin"
+        self.bin.mkdir()
+        # A runner passes the rest of its arguments on, and notes that it ran.
+        self.fake("uv", '[ "$1" = --version ] && { echo "uv 0.13.9 (Homebrew)"; exit 0; }\necho uv >> "$PWD/.runner-log"\n[ "$1" = run ] && [ "$2" = --no-sync ] || exit 9\nshift 2\nexec "$@"\n')
+        self.fake("poetry", 'echo poetry >> "$PWD/.runner-log"\n[ "$1" = run ] || exit 9\nshift\nexec "$@"\n')
+        # Project tools answer only when the project says they are installed.
+        self.fake("python", '[ -f "$PWD/.has-python-test" ]\n')
+        for tool in ("ruff", "mypy"):
+            self.fake(tool, '[ -f "$PWD/.has-%s" ] && echo "%s 1.2.3"\n' % (tool, tool))
+        self.fake("npm", '[ "$1" = --version ] && { echo 11.4.0; exit 0; }\n[ "$1" = exec ] && [ "$2" = --no ] && [ "$3" = -- ] || exit 9\n'
+                         'tool=$4\nshift 4\n[ -x "$PWD/node_modules/.bin/$tool" ] || exit 1\n'
+                         'exec "$PWD/node_modules/.bin/$tool" "$@"\n')
+        self.fake("node", 'echo v24.1.0\n')
+        self.fake("go", 'echo "go version go1.27.4 darwin/arm64"\n')
+        self.fake("golangci-lint", 'echo "golangci-lint has version 2.15.0 built with go1.27"\n')
+
+    def tearDown(self):
+        shutil.rmtree(str(self.tmp))
+
+    def fake(self, name, body, where=None):
+        p = (where or self.bin) / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("#!/bin/sh\n" + body)
+        p.chmod(0o755)
+
+    def run_checker(self, *args, hide=()):
+        path = self.bin.as_posix() + os.pathsep + hidepath.hidden_path(
+            str(self.tmp / ("sys%d" % len(list(self.tmp.iterdir())))),
+            list(hide) + ["uv", "poetry", "python", "ruff", "mypy", "npm", "node", "go", "golangci-lint"])
+        r = subprocess.run(["sh", str(CHECKER)] + list(args), cwd=str(self.tmp),
+                           env={"PATH": path, "HOME": str(self.tmp)}, capture_output=True, text=True, timeout=60)
+        return r.returncode, r.stdout, r.stderr
+
+    def runners(self):
+        log = self.proj / ".runner-log"
+        return log.read_text().split() if log.exists() else []
+
+    def test_system_tools_report_their_versions(self):
+        code, out, _ = self.run_checker("poc-harden", "uv", "node", "npm", "go", "golangci-lint")
+        self.assertEqual(code, 0, out)
+        self.assertIn("ok: uv 0.13.9", out)
+        self.assertIn("ok: npm 11.4.0", out)
+        self.assertIn("ok: node 24.1.0", out)
+        self.assertIn("ok: go 1.27.4", out)
+        self.assertIn("ok: golangci-lint 2.15.0", out)
+
+    def test_missing_system_tools(self):
+        for tool in ("uv", "node", "npm", "go", "golangci-lint"):
+            (self.bin / tool).unlink()
+            code, out, _ = self.run_checker("poc-harden", tool)
+            self.assertEqual(code, 1, (tool, out))
+            self.assertIn("MISSING: %s is needed by /spike-loop:poc-harden" % tool, out)
+
+    def test_uv_is_the_default_runner(self):
+        (self.proj / ".has-python-test").write_text("")
+        (self.proj / ".has-ruff").write_text("")
+        code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "python-test", "ruff")
+        self.assertEqual(code, 0, out)
+        self.assertIn("ok: python-test", out)
+        self.assertIn("ok: ruff 1.2.3", out)
+        self.assertEqual(set(self.runners()), {"uv"})
+
+    def test_poetry_when_only_a_poetry_lock(self):
+        (self.proj / "poetry.lock").write_text("")
+        (self.proj / ".has-python-test").write_text("")
+        code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "python-test")
+        self.assertEqual((code, set(self.runners())), (0, {"poetry"}), out)
+        (self.proj / "uv.lock").write_text("")
+        (self.proj / ".runner-log").unlink()
+        code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "python-test")
+        self.assertEqual((code, set(self.runners())), (0, {"uv"}), out)
+
+    def test_a_venv_with_no_lock_file(self):
+        self.fake("python", '[ -f "$PWD/.has-python-test" ]\n', where=self.proj / ".venv" / "bin")
+        self.fake("mypy", 'echo "mypy 1.15.0 (compiled: yes)"\n', where=self.proj / ".venv" / "bin")
+        (self.proj / ".has-python-test").write_text("")
+        code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "python-test", "mypy")
+        self.assertEqual(code, 0, out)
+        self.assertIn("ok: mypy 1.15.0", out)
+        self.assertEqual(self.runners(), [])
+
+    def test_the_runner_option_wins(self):
+        (self.proj / "uv.lock").write_text("")
+        (self.proj / ".has-python-test").write_text("")
+        code, out, _ = self.run_checker("--dir", str(self.proj), "--runner", "poetry run", "poc-harden", "python-test")
+        self.assertEqual((code, set(self.runners())), (0, {"poetry"}), out)
+
+    def test_missing_python_test_tools_name_the_fix(self):
+        code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "python-test", "ruff", "mypy")
+        self.assertEqual(code, 1, out)
+        line = next(l for l in out.splitlines() if l.startswith("MISSING: pytest"))
+        self.assertIn("pytest, pytest-cov and coverage are needed by /spike-loop:poc-harden for the coverage gate", line)
+        self.assertIn("`uv add --dev pytest pytest-cov`", line)
+        self.assertIn("`uv sync`", line)
+        self.assertIn("`uv add --dev ruff`", out)
+        self.assertEqual(out.strip().splitlines()[-1], "prereqs: missing python-test ruff mypy")
+
+    def test_node_tools_through_npm_exec(self):
+        code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "prettier", "eslint")
+        self.assertEqual(code, 1, out)
+        self.assertIn("`npm install --save-dev prettier`", out)
+        self.fake("prettier", 'echo 3.5.0\n', where=self.proj / "node_modules" / ".bin")
+        self.fake("eslint", 'echo v10.16.0\n', where=self.proj / "node_modules" / ".bin")
+        code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "prettier", "eslint")
+        self.assertEqual(code, 0, out)
+        self.assertIn("ok: prettier 3.5.0", out)
+        self.assertIn("ok: eslint 10.16.0", out)
+
+    def test_project_tools_need_a_directory(self):
+        code, out, _ = self.run_checker("poc-harden", "python-test")
+        self.assertEqual(code, 2, out)
+        code, out, _ = self.run_checker("--dir", str(self.tmp / "nope"), "poc-harden", "git")
+        self.assertEqual(code, 2, out)
+        self.assertNotIn(str(self.tmp), out)
+
+    def test_output_never_holds_the_project_path(self):
+        code, out, err = self.run_checker("--dir", str(self.proj), "poc-harden", "python-test", "ruff", "prettier")
+        self.assertNotIn(str(self.tmp), out + err)
+
+
 class RegistryDocTests(unittest.TestCase):
     def test_doc_matches_the_registry(self):
         script = CHECKER.read_text()
         doc = (ROOT / "docs" / "prerequisites.md").read_text()
-        install = dict(re.findall(r"^    (\w+)\) echo '([^']*)' ;;$", script, re.M))
-        self.assertEqual(sorted(install), sorted(TOOLS))
+        install = dict(re.findall(r"^    ([\w-]+)\) echo '([^']*)' ;;$", script, re.M))
+        self.assertEqual(sorted(install), sorted(TOOLS))  # every tool, system and project, has install text
         for tool, text in install.items():
             row = [l for l in doc.splitlines() if l.startswith("| `%s` |" % tool)]
             self.assertEqual(len(row), 1, tool)

@@ -1,10 +1,17 @@
 #!/bin/sh
 # Spike Loop prerequisite checker and registry (docs/prereqs/spec.md, docs/prerequisites.md).
-# Usage: sh check-prereqs <command> <tool>[:optional]...
+# Usage: sh check-prereqs [--dir <path>] [--runner <command>] <command> <tool>[:optional]...
+# --dir is the PoC directory, needed for the project tools (python-test, ruff, mypy, prettier, eslint), which
+# are checked through the project's own runner, never the system interpreter. --runner overrides the runner
+# (the POC.md Runner: field); otherwise poetry run with only a poetry.lock, .venv with no lock file, else
+# uv run --no-sync (the default; it never installs anything).
 # Prints one line per tool (ok:, MISSING:, skipped:) and a last line: prereqs: ok | prereqs: missing <tools>.
 # Exit 0 when nothing required is missing, 1 when something required is missing, 2 on a usage error.
 # Reads nothing, writes nothing, prints no path and no environment value. POSIX sh only.
 
+SYSTEM_TOOLS="git python3 rsync gitleaks typos uv node npm go golangci-lint"
+PROJECT_TOOLS="python-test ruff mypy prettier eslint"
+KIND=""
 COMMANDS="debugger implementer packager poc-build poc-checkpoint poc-debug poc-harden poc-help poc-log poc-package poc-research poc-review poc-sources poc-start poc-verify researcher reviewer reviewer-lite verifier"
 
 usage() {
@@ -35,6 +42,15 @@ feature() {
     python3:poc-research) echo "the research sources check" ;;
     python3:poc-sources) echo "the research sources helper" ;;
     python3:*) echo "its helper script" ;;
+    uv:*) echo "running the Python tools" ;;
+    node:*|npm:*) echo "running the Node tools" ;;
+    go:*) echo "the Go tests and coverage" ;;
+    golangci-lint:*) echo "the Go lint" ;;
+    python-test:*) echo "the coverage gate" ;;
+    ruff:*) echo "the format check and lint" ;;
+    mypy:*) echo "the type check" ;;
+    prettier:*) echo "the format check" ;;
+    eslint:*) echo "the lint" ;;
     rsync:*) echo "the clean-clone test" ;;
     gitleaks:*) echo "the secret scan" ;;
     typos:*) echo "the spell check" ;;
@@ -50,6 +66,16 @@ install() {
     rsync) echo 'macOS: `brew install rsync`; Debian or Ubuntu: `sudo apt install rsync`; Windows: Git for Windows does not include it, so run Claude Code in WSL or install rsync for Git Bash' ;;
     gitleaks) echo 'macOS: `brew install gitleaks`; Debian or Ubuntu and Windows: see https://github.com/gitleaks/gitleaks#installing' ;;
     typos) echo 'macOS: `brew install typos-cli`; Debian or Ubuntu and Windows: see https://github.com/crate-ci/typos#install' ;;
+    uv) echo 'macOS: `brew install uv`; Debian or Ubuntu: `curl -LsSf https://astral.sh/uv/install.sh | sh`; Windows: see https://docs.astral.sh/uv/getting-started/installation/' ;;
+    node) echo 'macOS: `brew install node`; Debian or Ubuntu: `sudo apt install nodejs npm`; Windows: install Node.js from https://nodejs.org' ;;
+    npm) echo 'macOS: `brew install node`; Debian or Ubuntu: `sudo apt install npm`; Windows: npm comes with Node.js from https://nodejs.org' ;;
+    go) echo 'macOS: `brew install go`; Debian or Ubuntu: `sudo apt install golang-go`; Windows: install Go from https://go.dev/dl/' ;;
+    golangci-lint) echo 'macOS: `brew install golangci-lint`; Debian or Ubuntu and Windows: see https://golangci-lint.run/welcome/install/' ;;
+    python-test) echo '`uv add --dev pytest pytest-cov`, or with poetry `poetry add --group dev pytest pytest-cov`; if they are already in pyproject.toml, run `uv sync` first' ;;
+    ruff) echo '`uv add --dev ruff`, or with poetry `poetry add --group dev ruff`' ;;
+    mypy) echo '`uv add --dev mypy`, or with poetry `poetry add --group dev mypy`' ;;
+    prettier) echo '`npm install --save-dev prettier`' ;;
+    eslint) echo '`npm install --save-dev eslint`' ;;
   esac
 }
 
@@ -77,10 +103,81 @@ probe() {
     rsync)
       rsync --version >/dev/null 2>&1 || return 1
       ;;
+    uv)
+      out=$(uv --version 2>/dev/null) || return 1
+      VER=$(echo "$out" | sed -n 's/^uv \([0-9][0-9.]*\).*/\1/p')
+      ;;
+    node|npm)
+      out=$("$1" --version 2>/dev/null) || return 1
+      VER=$(echo "$out" | sed -n '1s/^v\{0,1\}\([0-9][0-9.]*\).*/\1/p')
+      ;;
+    go)
+      out=$(go version 2>/dev/null) || return 1
+      VER=$(echo "$out" | sed -n 's/^go version go\([0-9][0-9.]*\).*/\1/p')
+      ;;
+    golangci-lint)
+      out=$(golangci-lint --version 2>/dev/null) || return 1
+      VER=$(echo "$out" | sed -n '1s/.*version \([0-9][0-9.]*\).*/\1/p')
+      ;;
   esac
   return 0
 }
 
+# Project tools: run in the PoC directory through the project's runner (see the usage note).
+pick_runner() {
+  KIND=run
+  if [ -n "$RUNNER" ]; then
+    RUN=$RUNNER
+  elif [ -f "$DIR/poetry.lock" ] && [ ! -f "$DIR/uv.lock" ]; then
+    RUN="poetry run"
+  elif [ -d "$DIR/.venv" ] && [ ! -f "$DIR/uv.lock" ] && [ ! -f "$DIR/poetry.lock" ]; then
+    KIND=venv
+  else
+    RUN="uv run --no-sync"
+  fi
+}
+
+project_probe() {
+  VER=""
+  FOUND=""
+  case "$1" in
+    python-test)
+      if [ "$KIND" = venv ]; then
+        (cd "$DIR" && .venv/bin/python -c "import pytest, pytest_cov, coverage") >/dev/null 2>&1
+      else
+        # shellcheck disable=SC2086 # the runner is a command and its words
+        (cd "$DIR" && $RUN python -c "import pytest, pytest_cov, coverage") >/dev/null 2>&1
+      fi
+      return $?
+      ;;
+    ruff|mypy)
+      if [ "$KIND" = venv ]; then
+        out=$(cd "$DIR" && ".venv/bin/$1" --version 2>/dev/null) || return 1
+      else
+        # shellcheck disable=SC2086
+        out=$(cd "$DIR" && $RUN "$1" --version 2>/dev/null) || return 1
+      fi
+      ;;
+    prettier|eslint)
+      out=$(cd "$DIR" && npm exec --no -- "$1" --version 2>/dev/null) || return 1
+      ;;
+  esac
+  VER=$(echo "$out" | sed -n '1s/^[^0-9]*\([0-9][0-9.]*\).*/\1/p')
+  return 0
+}
+
+DIR=""
+RUNNER=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dir) [ $# -ge 2 ] || usage "--dir needs a path"; DIR=$2; shift 2 ;;
+    --runner) [ $# -ge 2 ] || usage "--runner needs a command"; RUNNER=$2; shift 2 ;;
+    *) break ;;
+  esac
+done
+if [ -n "$DIR" ] && [ ! -d "$DIR" ]; then
+  usage "--dir is not a directory"
+fi
 [ $# -ge 2 ] || usage "expected <command> <tool>..."
 cmd=$1
 shift
@@ -93,8 +190,17 @@ for spec in "$@"; do
     *:*) usage "unknown mark in $spec" ;;
     *) tool=$spec; optional=0 ;;
   esac
-  known "$tool" "git python3 rsync gitleaks typos" || usage "unknown tool $tool"
-  if probe "$tool"; then
+  if known "$tool" "$PROJECT_TOOLS"; then
+    [ -n "$DIR" ] || usage "$tool needs --dir"
+    [ -n "$KIND" ] || pick_runner
+    project_probe "$tool"
+    rc=$?
+  else
+    known "$tool" "$SYSTEM_TOOLS" || usage "unknown tool $tool"
+    probe "$tool"
+    rc=$?
+  fi
+  if [ "$rc" -eq 0 ]; then
     if [ -n "$VER" ]; then echo "ok: $tool $VER"; else echo "ok: $tool"; fi
   elif [ "$optional" -eq 1 ]; then
     echo "skipped: $tool is not installed, so $(who "$cmd") leaves out $(feature "$tool" "$cmd"). To include it, install $tool ($(install "$tool")) and run the command again."
@@ -103,7 +209,13 @@ for spec in "$@"; do
     [ "$tool" = "python3" ] && name="python3 3.9 or later"
     found=""
     [ -n "$FOUND" ] && found=" (found $FOUND)"
-    echo "MISSING: $name is needed by $(who "$cmd") for $(feature "$tool" "$cmd")$found. Install it ($(install "$tool")), then run the command again."
+    if [ "$tool" = python-test ]; then
+      echo "MISSING: pytest, pytest-cov and coverage are needed by $(who "$cmd") for $(feature "$tool" "$cmd"), in the project's Python environment. Add them to the project ($(install "$tool")), then run the command again."
+    elif known "$tool" "$PROJECT_TOOLS"; then
+      echo "MISSING: $name is needed by $(who "$cmd") for $(feature "$tool" "$cmd"), in the project. Add it to the project ($(install "$tool")), then run the command again."
+    else
+      echo "MISSING: $name is needed by $(who "$cmd") for $(feature "$tool" "$cmd")$found. Install it ($(install "$tool")), then run the command again."
+    fi
     missing="$missing $tool"
   fi
 done

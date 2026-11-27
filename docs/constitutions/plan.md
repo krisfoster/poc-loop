@@ -12,7 +12,7 @@ Order: the measuring script first (everything else depends on it), then the chec
 | 1.2 | The script per spec design 3: base checks, diff with the git-config guards, untracked files, the exclusion lists, the comment heuristic for files missing from the report, LCOV and Go readers, result line and exit codes | 1.1 passes; standard library only (a test checks imports); Python 3.9 syntax |
 | 1.3 | Check it against real reports, not only hand-written ones: a scratch Python project run with `pytest-cov` (if installed) and a scratch Go module run with `go test -coverprofile` (if `go` is installed), both skipped with a message otherwise | The script's figure for each matches a hand count of the new lines |
 
-## Phase 2: checker additions (free)
+## Phase 2: checker additions (free). Done 2026-11-27, see `findings.md`
 
 | ID | Task | Acceptance |
 |---|---|---|

@@ -11,6 +11,18 @@ Each command that needs a tool runs the checker as its first step. A missing **r
 | `rsync` | required | `poc-package`, `poc-harden` and the `packager` agent | the clean-clone test | `rsync --version` | macOS: `brew install rsync`; Debian or Ubuntu: `sudo apt install rsync`; Windows: Git for Windows does not include it, so run Claude Code in WSL or install rsync for Git Bash |
 | `gitleaks` | optional | `poc-harden`, `poc-package` and the `packager` agent | the secret scan (skipped without it) | on `PATH` | macOS: `brew install gitleaks`; Debian or Ubuntu and Windows: see https://github.com/gitleaks/gitleaks#installing |
 | `typos` | optional | `poc-harden` | the spell check (skipped without it) | on `PATH` | macOS: `brew install typos-cli`; Debian or Ubuntu and Windows: see https://github.com/crate-ci/typos#install |
+| `uv` | required for Python PoCs | `poc-harden` (the coverage gate) | running the Python tools (the default runner) | `uv --version` | macOS: `brew install uv`; Debian or Ubuntu: `curl -LsSf https://astral.sh/uv/install.sh | sh`; Windows: see https://docs.astral.sh/uv/getting-started/installation/ |
+| `node` | required for Node PoCs | `poc-harden` (the coverage gate) | running the Node tools | `node --version` | macOS: `brew install node`; Debian or Ubuntu: `sudo apt install nodejs npm`; Windows: install Node.js from https://nodejs.org |
+| `npm` | required for Node PoCs | `poc-harden` (the coverage gate) | running the Node tools (`npm exec --no --`) | `npm --version` | macOS: `brew install node`; Debian or Ubuntu: `sudo apt install npm`; Windows: npm comes with Node.js from https://nodejs.org |
+| `go` | required for Go PoCs | `poc-harden` (the coverage gate) | the Go tests and coverage | `go version` | macOS: `brew install go`; Debian or Ubuntu: `sudo apt install golang-go`; Windows: install Go from https://go.dev/dl/ |
+| `golangci-lint` | required for Go PoCs | `poc-harden` (the coverage gate) | the Go lint | `golangci-lint --version` | macOS: `brew install golangci-lint`; Debian or Ubuntu and Windows: see https://golangci-lint.run/welcome/install/ |
+| `python-test` | required for Python PoCs | `poc-harden` (the coverage gate) | pytest, pytest-cov and coverage, in the project's environment | `<runner> python -c "import pytest, pytest_cov, coverage"` | `uv add --dev pytest pytest-cov`, or with poetry `poetry add --group dev pytest pytest-cov`; if they are already in pyproject.toml, run `uv sync` first |
+| `ruff` | required for Python PoCs | `poc-harden` (the coverage gate) | the format check and lint | `<runner> ruff --version` | `uv add --dev ruff`, or with poetry `poetry add --group dev ruff` |
+| `mypy` | required for Python PoCs | `poc-harden` (the coverage gate) | the type check | `<runner> mypy --version` | `uv add --dev mypy`, or with poetry `poetry add --group dev mypy` |
+| `prettier` | required for Node PoCs | `poc-harden` (the coverage gate) | the format check | `npm exec --no -- prettier --version` | `npm install --save-dev prettier` |
+| `eslint` | required for Node PoCs | `poc-harden` (the coverage gate) | the lint | `npm exec --no -- eslint --version` | `npm install --save-dev eslint` |
+
+The language tools (from `uv` down) are checked only by the coverage gate of `/spike-loop:poc-harden`, for the PoC's language (`docs/constitutions/spec.md`). The project tools (`python-test`, `ruff`, `mypy`, `prettier`, `eslint`) are checked inside the project, through its own runner: the `Runner:` field of `POC.md` if set, else `poetry run` when the project has only a `poetry.lock`, else the project's `.venv` when it has no lock file, else `uv run --no-sync`, which never installs anything. They are added to the project, not to the machine.
 
 ## Baseline
 

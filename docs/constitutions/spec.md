@@ -1,8 +1,8 @@
 # Spec: language constitutions, with 80% coverage of new code
 
-Status: draft 2, 2026-11-27, revised after the independent review R.1 (`docs/constitutions/review.md`). Branch: `constitutions`, off `main` at `a308ca4` (0.4.0).
+Status: draft 3, 2026-11-27: draft 2 (after the independent review R.1, `docs/constitutions/review.md`) with the maintainer's answers to open questions 1 to 4. Branch: `constitutions`, off `main` at `a308ca4` (0.4.0).
 
-Maintainer decisions (2026-11-27): every PoC in a supported language follows a standard constitution that names its tooling and its unit test expectation. Coverage floor: **80% line coverage for tier 1 and tier 2**, measured on **new or changed code** (stated for tier 2; assumed for tier 1, open question 4). At `/spike-loop:poc-harden` a PoC below the floor is **blocked**; the user can proceed only by saying so explicitly, and the override is recorded in `LOG.md`. Tier 0 writes no files and has no requirement. In the maintainer's words, the 80% requirement "produces more stable results".
+Maintainer decisions (2026-11-27): every PoC in a supported language follows a standard constitution that names its tooling and its unit test expectation. Coverage floor: **80% line coverage for tier 1 and tier 2**, measured on **new or changed code** for both tiers. At `/spike-loop:poc-harden` a PoC below the floor is **blocked**; the user can proceed only by saying so explicitly, and the override is recorded in `LOG.md`. Tier 0 writes no files and has no requirement. In the maintainer's words, the 80% requirement "produces more stable results". Later the same day: the tool defaults are `mypy`, `eslint` with `prettier`, and `gofmt -l`; **format, lint and type-check failures block too**, with the same explicit, logged override; a PoC in a language with no constitution **skips the gate and logs it**; tier 1 uses the same rule as tier 2.
 
 How to read the evidence. **(docs)** marks a claim read from a tool's own documentation, source or package registry on 2026-11-27 (by a researcher agent and checked again by the reviewer; fetches were summarised, so quotes are secondhand), **(read)** a claim from the plugin files, **(not stated)** a tool choice the docs consulted did not settle, offered as a default for the maintainer to confirm. Everything else is design.
 
@@ -65,7 +65,7 @@ Floor: 80% of new or changed lines
 | Tests and report | `pytest --cov --cov-report=lcov:coverage.lcov` (the `--cov` flags come from the `pytest-cov` plugin, **docs**, pytest-cov 7.1.0; LCOV output in coverage.py since 6.3, **docs**) | `vitest run --coverage --coverage.reporter=lcov` with `@vitest/coverage-v8` (lcov is not a default reporter, **docs**, vitest 5.1.2); for Jest, `--coverage` (coverage is off by default and the output directory must be set, **docs**, Jest 30.5) | `go test -coverprofile=coverage.out ./...` |
 | Report format | LCOV | LCOV | Go cover profile |
 
-The **not stated** rows are defaults for the maintainer to confirm (open question 1).
+The **not stated** rows were not settled by the docs consulted; the maintainer chose them (2026-11-27).
 
 ### 3. Measuring coverage of new code: `scripts/diff_coverage.py`
 
@@ -112,11 +112,11 @@ A new step, **Coverage gate**, in both paths, after the review stop and before p
 5. `ok` or `none`: say so and continue. `below` or `unmeasured`: print the result and file lines, stop, and end with `Next: add tests until new code is at least 80% covered, then /spike-loop:poc-harden again`. Proceed only on an explicit "proceed below the floor" from the user; then **append a `LOG.md` entry at once** (`- Coverage override: <result line>, accepted by the user`), before packaging, so it survives an interrupted run, and tell the packager so the README's run notes say coverage was below the floor.
 6. A non-interactive run cannot give an override, so it stops.
 
-The format check, lint and type check run once in the same step and are reported, not blocking (open question 2).
+**Format, lint and type check** run once in the same step, before the tests. Any failure stops the gate like coverage does: the failing output (at most 20 lines per tool), `Next: fix the format, lint or type errors, then /spike-loop:poc-harden again`, and proceeding only on an explicit override, logged at once as `- Quality override: <tool>: <first error line>, accepted by the user`. One override covers the failures shown; a later harden checks again.
 
 **Older PoCs** (no `Base:`): the base is `git rev-list -1 --before="<Started: date and time>" HEAD`, the last commit before the PoC started, which is right whether or not the work was pushed to the default branch. The gate prints which commit it used and, in an interactive run, asks the user to confirm it. No `Started:` time: the start of that day. No commit before it: `empty`. No `Dir:`: `.`, or the one subdirectory with a marker file.
 
-**`Language: none`:** open question 3. Draft default: the gate is skipped with one line in the reply and a `LOG.md` line (`- Coverage: not measured, no constitution for this language`), because blocking every harden of a Rust or Java PoC, with no way to finish a non-interactive run, goes beyond a decision about supported languages. The maintainer may instead choose block-with-override.
+**`Language: none`** (maintainer decision): the gate is skipped with one line in the reply and a `LOG.md` line (`- Coverage: not measured, no constitution for this language`).
 
 ### 6. Other commands
 
@@ -127,7 +127,7 @@ The format check, lint and type check run once in the same step and are reported
 ### 7. Prerequisites
 
 - Registry additions in `scripts/check-prereqs`, each with a check and install message: `node`, `npm`, `go`. For Python, the check is of the project's runner, not the system interpreter: the checker gains a probe that finds the runner (`uv` with `uv.lock`, `poetry` with `poetry.lock`, `.venv/bin/python`, else `python3`) and runs `<runner> -c "import pytest, pytest_cov, coverage"`. A tool name for this, `python-test` (pytest, pytest-cov, coverage), keeps the registry's one-name-per-check rule. This is new checker code: today `probe()` uses only `command -v` and version calls (**read**).
-- Optional (skipped with the message, since they do not block): `ruff`, `mypy`, `prettier`, `eslint`, `golangci-lint`.
+- Required for the gate, since their failures block (maintainer decision): `ruff` and `mypy` (checked through the project's runner, like `pytest`), `prettier` and `eslint` (through `npm exec --no --`, so they must be in the project's dependencies), `gofmt` (comes with `go`) and `golangci-lint`. A missing one stops the gate with its install message, like any required prerequisite.
 - `poc-harden`'s guard line gains `python3` (it now runs `diff_coverage.py`, and the contract test that every file running `` `python3 `` checks it would otherwise fail, `tests/test_prereqs_contract.py`). The coverage step runs a second check for the constitution's tools.
 
 ### 8. Pins and readers this change touches
@@ -147,7 +147,7 @@ Each changes with the design and is updated in the same commit:
 1. `tests/test_diff_coverage.py`, on real scratch repos: LCOV with relative and absolute `SF:` paths and a subdirectory `--dir`; Go profiles in `set`, `count` and `atomic` modes, a block spanning lines with a blank and a comment line inside, a nested `go.mod`; modified lines, deletion-only hunks, the `+c` form, a rename, uncommitted changes, an untracked file, an untracked `node_modules/`; `--base empty`, a base that is not an ancestor, a base that does not exist; a git config with `diff.mnemonicPrefix`, `diff.noprefix` and `core.quotePath=true`; a config file and a test file left out; a new file missing from the report counted as uncovered; `none`; 79.9 below and 80.0 ok; paths relative; nothing written.
 2. Contract tests: constitution sections; constitution tools are registry tools; the header template's new fields; the wiring sentence; the gate text, the override line, the `Next:` line, the immediate `LOG.md` write; `PLUGIN_DIRS` includes `constitutions`; the Node constitution never says bare `npx`.
 3. Checker tests for the runner probe (a fake `uv` and `.venv`, a missing `pytest_cov`).
-4. Mutation rows: gate step removed, floor 0, a missing file counted as covered, the override not logged, the base ignored, the git-config guards dropped.
+4. Mutation rows: gate step removed, floor 0, a missing file counted as covered, the override not logged, the base ignored, the git-config guards dropped, a lint failure no longer blocking.
 
 ## Evals (paid, smoke size until the terms are read)
 
@@ -161,10 +161,8 @@ The runner makes one commit of a fixture today (`evals/harness/runner.py:156`), 
 - **The comment heuristic** for files missing from the report can miscount a line or two.
 - **The Python runner probe** guesses the project's environment from lock files and `.venv`; a project managed another way gets `python3` and may report a false MISSING. The message says how to point it elsewhere (open question 5).
 
-## Open questions (for the maintainer, before the plan)
+## Open questions
 
-1. Confirm the tool defaults the research did not settle: `mypy` (or `pyright`), `prettier` with `eslint` (or `biome`), `gofmt -l`.
-2. Should the format check, lint and type check also block at harden (with the same override), or only be reported?
-3. `Language: none`: skip the gate and log it (draft default), or block with the override?
-4. Confirm tier 1 uses the same measure as tier 2 (new or changed code) and the same block-with-override.
-5. For Python projects managed outside `uv`, `poetry` or `.venv`, is an override line in `POC.md` (`Runner: <command>`) wanted?
+Questions 1 to 4 of draft 2 were answered on 2026-11-27 (see the decisions at the top). One remains, with a default the plan uses unless the maintainer says otherwise:
+
+5. For Python projects managed outside `uv`, `poetry` or `.venv`: an optional `Runner: <command>` field in the `POC.md` header line that overrides the probe. Default: add it, unset unless needed.

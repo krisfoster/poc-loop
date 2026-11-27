@@ -4,7 +4,7 @@ Spec: `docs/constitutions/spec.md` (draft 3, no open questions). Reviews: `docs/
 
 Order: the measuring script first (everything else depends on it), then the checker, the constitution files, the skills, the eval support, then paid checks and an implementation review. Tests are written before the code in every phase. Each phase ends with `python3 -m unittest discover -s tests` passing, `typos` clean, no em dashes, and a commit. The mutation harness runs at the end of phases 3 to 5.
 
-## Phase 1: `scripts/diff_coverage.py` (free)
+## Phase 1: `scripts/diff_coverage.py` (free). Done 2026-11-27, see `findings.md`
 
 | ID | Task | Acceptance |
 |---|---|---|

@@ -69,7 +69,7 @@ The **not stated** rows were not settled by the docs consulted; the maintainer c
 
 ### 3. Measuring coverage of new code: `scripts/diff_coverage.py`
 
-Standard library only, Python 3.9+. Usage: `python3 diff_coverage.py --root <repo root> --dir <PoC directory, relative> --base <full sha> --report <path> --format lcov|gocover --floor 80 [--exclude <glob>...]`.
+Standard library only, Python 3.9+. Usage: `python3 diff_coverage.py --root <repo root> --dir <PoC directory, relative> --base <full sha | empty> --report <path, relative to the PoC directory> --format lcov|gocover --lang python|node|go --floor 80 [--exclude <glob>...]` (`--lang` added in the build, `findings.md`).
 
 - **New or changed lines.** `git -c diff.mnemonicPrefix=false -c diff.noprefix=false -c core.quotePath=false diff --no-color --no-ext-diff --no-renames -U0 <base> -- <dir>` against the working tree, the flags diff-cover uses to be safe from a user's git config (**docs**, diff_cover `git_diff.py`), plus `core.quotePath=false`. Renames count as a delete and an add, so a moved file's lines are new. Hunk headers `@@ -a,b +c,d @@`, `+c,0` (deletion only, no new lines) and `+c` (one line) are all handled. Untracked files that are not ignored (`git ls-files --others --exclude-standard -z`) count in full.
 - **The base is checked first:** `git cat-file -e <base>^{commit}` and `git merge-base --is-ancestor <base> HEAD`. A base that no longer exists, or is no longer an ancestor (after a rebase or reset), gives `unmeasured (base not found)` with the reason, never a silent fallback.

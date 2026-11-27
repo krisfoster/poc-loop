@@ -252,6 +252,71 @@ class RunnerTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, r2["workspace_kept"], True)
         self.assertEqual(r2["status"], "ok", r2.get("reason"))
 
+    def layered_case(self, commit, setup=None):
+        fx = Path(tempfile.mkdtemp(dir=str(self.tmp)))
+        (fx / "base").mkdir()
+        (fx / "base" / "app.py").write_text("x = 1\n")
+        (fx / "layer" / "poc-spec").mkdir(parents=True)
+        (fx / "layer" / "poc-spec" / "POC.md").write_text("Started: 2026-01-01 12:00 | Base: {base}\n")
+        (fx / "layer" / "new.py").write_text("y = 2\n")
+        raw = dict(GOOD, prompt="MODE:ok", fixture="base", then={"fixture": "layer", "commit": commit},
+                   graders=[{"type": "file_exists", "path": "new.py"}])
+        if setup:
+            raw["setup"] = setup
+        case, errs = cases_mod.validate(raw, str(EVALS / "cases" / "poc-log" / "basic.json"), fx)
+        self.assertTrue(case, errs)
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(out), True)
+        r = runner.run_once(case, 1, ROOT, self.plugin, "dummy-token", out, fx,
+                            claude_cmd=(sys.executable, str(FAKE)), keep=True)
+        self.addCleanup(shutil.rmtree, r["workspace_kept"], True)
+        return r, Path(r["workspace_kept"]) / "ws"
+
+    def git_out(self, ws, *args):
+        env = {"PATH": os.environ.get("PATH", ""), "HOME": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1"}
+        return subprocess.run(["git"] + list(args), cwd=str(ws), env=env, capture_output=True, text=True).stdout.strip()
+
+    def test_a_then_layer_sits_on_a_base_commit_with_a_fixed_sha(self):
+        r1, ws1 = self.layered_case(commit=False)
+        r2, ws2 = self.layered_case(commit=False)
+        self.assertEqual(r1["status"], "ok", r1.get("reason"))
+        self.assertRegex(r1["base"], r"^[0-9a-f]{40}$")
+        self.assertEqual(r1["base"], r2["base"])  # fixed dates and content give the same sha
+        self.assertEqual(self.git_out(ws1, "rev-list", "--count", "HEAD"), "1")
+        self.assertIn("?? new.py", self.git_out(ws1, "status", "--porcelain"))
+        self.assertEqual((ws1 / "poc-spec" / "POC.md").read_text(), "Started: 2026-01-01 12:00 | Base: %s\n" % r1["base"])
+        self.assertEqual(self.git_out(ws1, "log", "-1", "--format=%cI"), "2026-01-01T00:00:00Z")
+
+    def test_a_committed_then_layer(self):
+        r, ws = self.layered_case(commit=True)
+        self.assertEqual(self.git_out(ws, "rev-list", "--count", "HEAD"), "2")
+        self.assertEqual(self.git_out(ws, "rev-parse", "HEAD~1"), r["base"])
+        status = self.git_out(ws, "status", "--porcelain")
+        self.assertNotIn("new.py", status)  # committed (the fake claude writes its own files during the run)
+        self.assertNotIn("POC.md", status)
+
+    def test_setup_commands_run_before_the_session(self):
+        r, ws = self.layered_case(commit=False, setup=[["sh", "-c", "mkdir -p .venv/lib && echo ran > .venv/lib/marker"]])
+        self.assertEqual(r["status"], "ok", r.get("reason"))
+        self.assertEqual((ws / ".venv" / "lib" / "marker").read_text(), "ran\n")
+        self.assertNotIn(".venv/lib/marker", r["workspace_changes"]["added"])
+
+    def test_a_failing_setup_command_is_a_harness_failure(self):
+        r, ws = self.layered_case(commit=False, setup=[["sh", "-c", "exit 3"]])
+        self.assertEqual(r["status"], "harness_failure")
+        self.assertIn("setup", r["reason"])
+
+    def test_then_and_setup_are_validated(self):
+        for over in ({"then": "layer"}, {"then": {"fixture": "nope", "commit": False}}, {"then": {"fixture": "x"}},
+                     {"setup": "uv sync"}, {"setup": [[]]}, {"setup": [["uv", 3]]}):
+            raw = dict(GOOD, **over)
+            case, errs = cases_mod.validate(raw, str(EVALS / "cases" / "poc-log" / "basic.json"), EVALS / "fixtures")
+            self.assertIsNone(case, over)
+
+    def test_project_runners_count_as_broad_grants(self):
+        for grant in ("Bash(uv run *)", "Bash(npm exec *)", "Bash(go test *)", "Bash(poetry run *)", "Bash(timeout *)"):
+            self.assertTrue(runner.broad_grants(case_from("x", allowed_tools=[grant])), grant)
+
     def test_plugin_copy_holds_no_secrets_file(self):
         self.assertEqual([p for p in self.plugin.rglob(".env*")], [])
 

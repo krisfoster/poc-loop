@@ -1,0 +1,9 @@
+[project]
+name = "poc"
+version = "0.1.0"
+description = "A small fixture project for the coverage gate evals."
+requires-python = ">=3.9"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest", "pytest-cov", "ruff", "mypy"]

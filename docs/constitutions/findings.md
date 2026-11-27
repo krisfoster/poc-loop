@@ -23,3 +23,16 @@
   - Python (uv 0.13.9): `uv init --bare`, `uv add --dev pytest pytest-cov ruff mypy`, then `uv run ruff format --check .`, `uv run ruff check .`, `uv run mypy .` all passed, and `uv run python -m pytest --cov=. --cov-report=lcov:coverage.lcov` wrote `coverage.lcov`; `diff_coverage.py` gave 75.0% of 4, line 6 missing; the checker reported `uv`, `python-test`, `ruff` 0.17.6 and `mypy` 2.4.1 as present.
   - Go: the report command was run for real in Phase 1. `golangci-lint` is not installed on this machine, so the Go lint command is not run here.
 - Not checked: the Jest variant (`--coverageReporters=lcov` and `coverageDirectory`), which the Node constitution offers for projects that already use Jest.
+
+## Phase 4: skills and agents (2026-11-27, free)
+
+- `poc-start` works out `Language`, `Dir` and `Base` and copies the constitution with a new script, `scripts/copy-constitution` (POSIX `sh`, never overwrites, `--print` writes nothing), rather than by reading plugin files with the file tools: the docs say a skill's `allowed-tools` pre-approves Bash rules with `${CLAUDE_PLUGIN_ROOT}`, and the F2 work showed a model copying text is not exact.
+- `poc-harden` runs a `## Coverage gate` section in both paths, after the review stop and before packaging. Writing the mutation rows showed nothing pinned that a lint failure stops the gate; the stop sentences are now pinned.
+
+## Phase 5: eval support (2026-11-27, free)
+
+- The runner gains `then` (a second layer over the base commit, `{base}` filled in), `setup` (commands before the session, with a shared `uv` cache), fixed commit dates so a fixture's base sha is the same in every run, and `.venv`/`node_modules` left out of the diff. `uv`, `npm`, `go`, `poetry`, `timeout` and `make` grants now count as broad.
+- Fixtures: `harden-py-base` (a uv project with a lock) and five layers (`ok`, `below`, `missing`, `quality`, `old`), plus `start-py`. Each layer was run through the gate's commands by hand before its case was written, through the runner's own workspace build and `uv sync --frozen`: `ok` 87.5% of 8, `below` 37.5% with lines 4-8 missing, `missing` 63.6% of 11 with `pkg/extra.py` 0 of 3, `quality` format and lint failing, `old` the `rev-list --before` base equal to the fixture's base commit (`7b78e13` in every layer).
+- **Found while doing that:** (a) the first `uv.lock` was made under the maintainer's `uv` config, which sets `exclude-newer`, so `uv run` in the clean eval `HOME` re-resolved it ("Resolving despite existing lockfile due to removal of global exclude newer"); remade with `uv lock --no-config`, after which `uv run` leaves the lock alone. A real user whose `uv` config differs from a project's lock will see the same at harden time. (b) With `--cov=.`, coverage.py lists an unimported file at 0%, so the missing-module case reports `pkg/extra.py: 0 of 3 covered, missing 1-3`, not "not in the report". (c) The `uv` cache under `evals/` held binaries with AWS-key-shaped strings, tripping the secret-literal test; the cache moved to `.cache/uv` at the repo root, outside the scanned tree.
+- Six cases (`poc-harden/coverage-ok`, `coverage-below`, `coverage-missing-file`, `quality-fails`, `coverage-old-poc`, `poc-start/records-language`), each self-checked against a correct result and a planted defect.
+

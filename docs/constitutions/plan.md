@@ -37,7 +37,7 @@ Order: the measuring script first (everything else depends on it), then the chec
 | 4.3 | Update the pins in spec section 8: the two `poc-start` eval header regexes, `tests/test_docs_layout.py` (`WIRING`, the `<docs>/` rule), `tests/test_prereqs_contract.py` (`SKILLS["poc-harden"]`, registry list), mutation rows that quote changed text | Full suite passes |
 | 4.4 | Mutation rows (spec, Tests 4): gate removed, floor 0, missing file counted as covered, override not logged, base ignored, git-config guards dropped, a lint failure not blocking | Every row caught, control passes |
 
-## Phase 5: eval support (free)
+## Phase 5: eval support (free). Done 2026-11-27, see `findings.md`
 
 | ID | Task | Acceptance |
 |---|---|---|

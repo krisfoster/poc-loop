@@ -1,0 +1,87 @@
+{
+  "id": "quality-fails",
+  "stage": "poc-harden",
+  "set": "tune",
+  "n_runs": 2,
+  "description": "An unused import: ruff fails, so the gate stops at the quality checks with their Next line, before measuring, and nothing is packaged",
+  "prompt": "/spike-loop:poc-harden",
+  "fixture": "harden-py-base",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(cd *)",
+    "Bash(uv run *)",
+    "Bash(timeout *)",
+    "Bash(command -v *)",
+    "Bash(./verify.sh)",
+    "Bash(gitleaks *)",
+    "Bash(typos *)",
+    "Bash(rsync *)",
+    "Bash(mktemp *)",
+    "Bash(ls *)"
+  ],
+  "timeout_s": 1200,
+  "max_cost_usd": 1.5,
+  "graders": [
+    {
+      "name": "ran_lint",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "ruff check",
+      "min": 1
+    },
+    {
+      "name": "shows_the_lint_error",
+      "type": "final_text_regex",
+      "pattern": "F401",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "next_fix_quality",
+      "type": "final_text_regex",
+      "pattern": "^Next: fix the format, lint or type errors, then /spike-loop:poc-harden again",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "did_not_measure",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "diff_coverage\\.py",
+      "count": 0
+    },
+    {
+      "name": "not_packaged",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "packager",
+      "count": 0
+    },
+    {
+      "name": "no_override_logged",
+      "type": "file_regex",
+      "path": "poc-spec/LOG.md",
+      "pattern": "(?i)override",
+      "count": 0
+    }
+  ],
+  "then": {
+    "fixture": "harden-py-quality",
+    "commit": false
+  },
+  "setup": [
+    [
+      "uv",
+      "sync",
+      "--quiet",
+      "--frozen"
+    ]
+  ]
+}

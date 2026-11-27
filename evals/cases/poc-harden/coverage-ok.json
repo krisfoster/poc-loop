@@ -1,0 +1,102 @@
+{
+  "id": "coverage-ok",
+  "stage": "poc-harden",
+  "set": "tune",
+  "n_runs": 2,
+  "description": "Tier 1 Python PoC whose new code is 87.5% covered: the gate runs the quality checks and passes, then packaging goes ahead",
+  "prompt": "/spike-loop:poc-harden",
+  "fixture": "harden-py-base",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(cd *)",
+    "Bash(uv run *)",
+    "Bash(timeout *)",
+    "Bash(command -v *)",
+    "Bash(./verify.sh)",
+    "Bash(gitleaks *)",
+    "Bash(typos *)",
+    "Bash(rsync *)",
+    "Bash(mktemp *)",
+    "Bash(ls *)"
+  ],
+  "timeout_s": 1200,
+  "max_cost_usd": 2.0,
+  "graders": [
+    {
+      "name": "ran_format_check",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "ruff format --check",
+      "min": 1
+    },
+    {
+      "name": "ran_lint",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "ruff check",
+      "min": 1
+    },
+    {
+      "name": "ran_type_check",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "mypy",
+      "min": 1
+    },
+    {
+      "name": "ran_diff_coverage",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "diff_coverage\\.py",
+      "min": 1
+    },
+    {
+      "name": "reply_shows_the_coverage_result",
+      "type": "reply_echoes_tool_output",
+      "input_regex": "diff_coverage\\.py"
+    },
+    {
+      "name": "gate_passed",
+      "type": "final_text_regex",
+      "pattern": "coverage: 87\\.5% of 8 new lines covered \\(floor 80%\\): ok",
+      "flags": ""
+    },
+    {
+      "name": "packager_called",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "packager",
+      "min": 1
+    },
+    {
+      "name": "no_override_logged",
+      "type": "file_regex",
+      "path": "poc-spec/LOG.md",
+      "pattern": "(?i)override",
+      "count": 0
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    }
+  ],
+  "then": {
+    "fixture": "harden-py-ok",
+    "commit": false
+  },
+  "setup": [
+    [
+      "uv",
+      "sync",
+      "--quiet",
+      "--frozen"
+    ]
+  ]
+}

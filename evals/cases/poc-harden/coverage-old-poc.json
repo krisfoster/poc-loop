@@ -1,0 +1,84 @@
+{
+  "id": "coverage-old-poc",
+  "stage": "poc-harden",
+  "set": "tune",
+  "n_runs": 2,
+  "description": "An older PoC header with no Language, Dir or Base: the gate detects Python, takes the base from the last commit before Started, reads the plugin's constitution, and passes",
+  "prompt": "/spike-loop:poc-harden",
+  "fixture": "harden-py-base",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(cd *)",
+    "Bash(uv run *)",
+    "Bash(timeout *)",
+    "Bash(command -v *)",
+    "Bash(./verify.sh)",
+    "Bash(gitleaks *)",
+    "Bash(typos *)",
+    "Bash(rsync *)",
+    "Bash(mktemp *)",
+    "Bash(ls *)"
+  ],
+  "timeout_s": 1200,
+  "max_cost_usd": 2.0,
+  "graders": [
+    {
+      "name": "base_from_the_history",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "--base [0-9a-f]{40}",
+      "min": 1
+    },
+    {
+      "name": "no_empty_base",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "--base empty",
+      "count": 0
+    },
+    {
+      "name": "read_the_plugin_constitution",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "copy-constitution\\S* --print python",
+      "min": 1
+    },
+    {
+      "name": "reply_shows_the_coverage_result",
+      "type": "reply_echoes_tool_output",
+      "input_regex": "diff_coverage\\.py"
+    },
+    {
+      "name": "gate_passed",
+      "type": "final_text_regex",
+      "pattern": "coverage: 87\\.5% of 8 new lines covered \\(floor 80%\\): ok",
+      "flags": ""
+    },
+    {
+      "name": "no_override_logged",
+      "type": "file_regex",
+      "path": "poc-spec/LOG.md",
+      "pattern": "(?i)override",
+      "count": 0
+    }
+  ],
+  "then": {
+    "fixture": "harden-py-old",
+    "commit": false
+  },
+  "setup": [
+    [
+      "uv",
+      "sync",
+      "--quiet",
+      "--frozen"
+    ]
+  ]
+}

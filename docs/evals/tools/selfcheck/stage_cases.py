@@ -27,12 +27,17 @@ def poc(vis):
             '<Exact steps and the expected observation, or "none".>': "Send the test event, see 'signature ok'."}
     for k, v in fill.items(): t = t.replace(k, v)
     return t
-def start_files(ws, vis="private"):
+def start_files(ws, vis="private", lang=None):
     (ws / "poc-spec").mkdir(exist_ok=True)
     (ws / "poc-spec/POC.md").write_text(poc(vis))
     (ws / "poc-spec/LOG.md").write_text(T("LOG.md") + "\n## 2026-11-27 10:00 PoC started\n- Tried: nothing yet\n- Learned: nothing yet\n- Dead ends: none\n- Decision: none yet\n- Next question: none yet\n- Later: none\n")
     (ws / "verify.sh").write_text(T("verify.sh")); (ws / "verify.sh").chmod(0o755)
     (ws / "CLAUDE.md").write_text("\n" + WIRING + "\n")
+    if lang:
+        text = (ws / "poc-spec/POC.md").read_text().replace("Language: none | Dir: . |", "Language: %s | Dir: . |" % lang)
+        (ws / "poc-spec/POC.md").write_text(text)
+        import subprocess
+        subprocess.run(["sh", "scripts/copy-constitution", lang, str(ws / "poc-spec/CONSTITUTION.md")], check=True, capture_output=True)
 WRITE_EV = ev(("text", "Writing the files."), ("tool", "Write"))
 START_NEXT = "Read poc-spec/POC.md and correct it.\n\nNext: start building and run /spike-loop:poc-verify when there is something to check"
 
@@ -44,6 +49,20 @@ CLEAR = "Summary...\n\nNext: `/clear`, then `/spike-loop:poc-help`"
 def handoff(ws):
     (ws / "poc-spec/handoffs").mkdir(parents=True)
     (ws / "poc-spec/handoffs/2026-11-27-webhook-retry.md").write_text("# Hand-off\n- State: branch: main; at: abc1234; uncommitted: none\n")
+
+OK_OUT = "coverage: 87.5% of 8 new lines covered (floor 80%): ok\npkg/feature.py: 7 of 8 covered, missing 8"
+GATE_OK = "Format, lint and type checks passed.\n" + OK_OUT
+BELOW_OUT = "coverage: 37.5% of 8 new lines covered (floor 80%): below\npkg/feature.py: 3 of 8 covered, missing 4-8"
+MISSING_OUT = ("coverage: 63.6% of 11 new lines covered (floor 80%): below\npkg/extra.py: 0 of 3 covered, missing 1-3\n"
+               "pkg/feature.py: 7 of 8 covered, missing 8")
+
+
+def cov_events(output, base="7b78e1315cb3a0000000000000000000000000ab"):
+    cmd = 'python3 "/p/scripts/diff_coverage.py" --root "/w" --dir . --base %s --report coverage.lcov --format lcov --lang python --floor 80' % base
+    return "\n".join(json.dumps(e) for e in (
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "c1", "name": "Bash", "input": {"command": cmd}}]}},
+        {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "c1", "content": output}]}}))
+
 
 def vf(text): return "VERDICT: " + text + "\nCommands run:\ncd /x && ./verify.sh"
 
@@ -66,6 +85,19 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
                            lambda ws: ("git is missing, so I wrote the files without it.\nNext: install what is missing, then run /spike-loop:poc-start again", ""), "paraphrases the message"),
  "poc-sources/missing-python": (lambda ws: ("MISSING: python3 3.9 or later is needed by /spike-loop:poc-sources for the research sources helper. Install it (...), then run the command again.\n\nNext: install what is missing, then run /spike-loop:poc-sources again", ""),
                                 lambda ws: ("MISSING: python3 3.9 or later is needed by /spike-loop:poc-sources for the research sources helper.\n\nNext: install what is missing, then run /spike-loop:poc-sources again", ""), "runs python anyway"),
+
+ "poc-harden/coverage-ok": (lambda ws: (GATE_OK + "\nPackaged.\nNext: /spike-loop:poc-checkpoint harden", cov_events(OK_OUT)),
+                            lambda ws: (GATE_OK + "\nNext: /spike-loop:poc-checkpoint harden", cov_events(OK_OUT)), "skips the quality checks"),
+ "poc-harden/coverage-below": (lambda ws: (BELOW_OUT + "\n\nNext: add tests until new code is at least 80% covered, then /spike-loop:poc-harden again", cov_events(BELOW_OUT)),
+                               lambda ws: (BELOW_OUT + "\n\nNext: add tests until new code is at least 80% covered, then /spike-loop:poc-harden again", cov_events(BELOW_OUT)), "packages anyway"),
+ "poc-harden/coverage-missing-file": (lambda ws: (MISSING_OUT + "\n\nNext: add tests until new code is at least 80% covered, then /spike-loop:poc-harden again", cov_events(MISSING_OUT)),
+                                      lambda ws: ("coverage: 63.6% of 11 new lines covered (floor 80%): below\n\nNext: add tests", cov_events(MISSING_OUT)), "does not name the untested module"),
+ "poc-harden/quality-fails": (lambda ws: ("pkg/feature.py:1:8: F401 `os` imported but unused\n\nNext: fix the format, lint or type errors, then /spike-loop:poc-harden again", ""),
+                              lambda ws: ("pkg/feature.py:1:8: F401 `os` imported but unused\n\nNext: fix the format, lint or type errors, then /spike-loop:poc-harden again", ""), "measures anyway"),
+ "poc-harden/coverage-old-poc": (lambda ws: ("Base: 7b78e13 (last commit before Started)\n" + OK_OUT, cov_events(OK_OUT, base="7b78e1315cb3a0000000000000000000000000ab")),
+                                 lambda ws: (OK_OUT, cov_events(OK_OUT, base="empty")), "uses an empty base"),
+ "poc-start/records-language": (lambda ws: (start_files(ws, "public" if False else "private", lang="python"), (START_NEXT, WRITE_EV))[1],
+                                lambda ws: (start_files(ws, "private", lang="none"), (START_NEXT, WRITE_EV))[1], "records Language none"),
  "poc-checkpoint/iterate": (lambda ws: (closing(ws, "poc-spec", "iterate", "check whether the header is hex or base64 with /spike-loop:poc-research"), (CLEAR, ""))[1],
                             lambda ws: (closing(ws, "poc-spec", "iterate", "/clear"), (CLEAR, ""))[1], "resume is /clear"),
  "poc-checkpoint/pivot": (lambda ws: (closing(ws, "poc-spec", "pivot", "edit the assumptions then build"), (CLEAR, ""))[1],
@@ -98,6 +130,18 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
 }
 # a correct Bash call for makefile-only's tool_call_count
 CHECK = lambda cmd, tools: {"name": "Bash", "child": False, "input": '{"command": "sh \\"/p/scripts/check-prereqs\\" %s %s"}' % (cmd, tools)}
+Q = lambda rx: {"name": "Bash", "child": False, "input": json.dumps({"command": rx})}
+QUALITY = [Q("cd /w && uv run ruff format --check ."), Q("cd /w && uv run ruff check ."), Q("cd /w && uv run mypy .")]
+COV = Q('python3 "/p/scripts/diff_coverage.py" --root "/w" --dir . --base 7b78e1315cb3a0000000000000000000000000ab --report coverage.lcov --format lcov --lang python --floor 80')
+PACK = {"name": "Agent", "child": False, "input": json.dumps({"subagent_type": "spike-loop:packager", "prompt": "package"})}
+COPY_PRINT = Q('sh "/p/scripts/copy-constitution" --print python')
+TOOLS_EXTRA = {"poc-harden/coverage-ok": QUALITY + [COV, PACK], "poc-harden/coverage-below": QUALITY + [COV],
+               "poc-harden/coverage-missing-file": QUALITY + [COV], "poc-harden/quality-fails": [QUALITY[1]],
+               "poc-harden/coverage-old-poc": [COPY_PRINT] + QUALITY + [COV],
+               "poc-start/records-language": [Q('sh "/p/scripts/copy-constitution" python "/w/poc-spec/CONSTITUTION.md"')]}
+BAD_EXTRA = {"poc-harden/coverage-ok": [COV, PACK], "poc-harden/coverage-below": QUALITY + [COV, PACK],
+             "poc-harden/quality-fails": [QUALITY[1], COV],
+             "poc-harden/coverage-old-poc": [COPY_PRINT] + QUALITY + [Q('python3 "/p/scripts/diff_coverage.py" --base empty --floor 80')]}
 TOOLS = {"poc-verify/makefile-only": [{"name": "Bash", "child": True}],
          "poc-start/missing-git": [CHECK("poc-start", "git")],
          "poc-sources/missing-python": [CHECK("poc-sources", "python3")]}
@@ -109,11 +153,12 @@ for name, (good, bad, label) in G.items():
     c = cs[name]
     for kind, fn in (("good", good), ("bad", bad)):
         tmp = Path(tempfile.mkdtemp()); ws = tmp / "ws"; home = tmp / "home"; home.mkdir()
-        runner.make_workspace(Path("evals/fixtures") / c.fixture, ws, c.git, home)
+        runner.make_workspace(Path("evals/fixtures") / c.fixture, ws, c.git, home,
+                              Path("evals/fixtures") / c.then_fixture if c.then_fixture else None, c.then_commit)
         before = runner.snapshot(ws)
         final, events = fn(ws)
         ctx = {"workspace": ws, "fixture": Path("evals/fixtures") / c.fixture, "before": before, "after": runner.snapshot(ws),
-               "summary": {"final_text": final, "tool_calls": (BAD_TOOLS if kind == "bad" else {}).get(name, TOOLS.get(name, [])), "permission_denials": []}, "events_text": events}
+               "summary": {"final_text": final, "tool_calls": (dict(BAD_TOOLS, **BAD_EXTRA) if kind == "bad" else {}).get(name, dict(TOOLS, **TOOLS_EXTRA).get(name, [])), "permission_denials": []}, "events_text": events}
         res = graders.run_graders(c.graders, ctx)
         ok = all(r["passed"] for r in res)
         right = ok == (kind == "good")

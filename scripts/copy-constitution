@@ -1,0 +1,57 @@
+#!/bin/sh
+# Copy the constitution for a PoC (docs/constitutions/spec.md, design 4).
+# Usage: sh copy-constitution <python|node|go|none> <destination file>
+#        sh copy-constitution --print <python|node|go|none>
+# Writes constitutions/base.md and, unless the language is none, constitutions/<language>.md to the
+# destination, after a first line naming the plugin version. Never overwrites: an existing destination
+# is left as it is (exit 1). --print writes the same text to standard output and nothing else.
+# Exit 0 on success, 1 when the destination exists or cannot be written, 2 on a usage error.
+# Prints no path. POSIX sh only.
+
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+
+usage() {
+  echo "copy-constitution: usage error: $1"
+  exit 2
+}
+
+body() {
+  version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$HERE/.claude-plugin/plugin.json" | head -n 1)
+  echo "<!-- From spike-loop ${version:-unknown}. -->"
+  echo
+  cat "$HERE/constitutions/base.md"
+  if [ "$1" != none ]; then
+    echo
+    cat "$HERE/constitutions/$1.md"
+  fi
+}
+
+check_language() {
+  case "$1" in
+    python|node|go|none) ;;
+    *) usage "unknown language $1 (python, node, go or none)" ;;
+  esac
+}
+
+if [ "$1" = --print ]; then
+  [ $# -eq 2 ] || usage "--print needs a language"
+  check_language "$2"
+  body "$2"
+  exit 0
+fi
+
+[ $# -eq 2 ] || usage "expected <language> <destination file>"
+check_language "$1"
+dest=$2
+if [ -e "$dest" ]; then
+  echo "copy-constitution: CONSTITUTION.md already exists, left as it is"
+  exit 1
+fi
+mkdir -p "$(dirname "$dest")" 2>/dev/null
+if ! body "$1" > "$dest" 2>/dev/null; then
+  rm -f "$dest"
+  echo "copy-constitution: could not write CONSTITUTION.md"
+  exit 1
+fi
+echo "wrote CONSTITUTION.md"
+exit 0

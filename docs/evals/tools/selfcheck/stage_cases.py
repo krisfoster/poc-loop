@@ -19,7 +19,8 @@ def ev(*items):
 def poc(vis):
     t = T("POC.md")
     fill = {"<short title>": "Webhook HMAC check", "<YYYY-MM-DD HH:MM>": "2026-11-27 10:00", "<N hours>": "2 hours", "<1 or 2>": "1",
-            "<name or none>": "none", "<private or public>": vis,
+            "<name or none>": "none", "<private or public>": vis, "<python, node, go or none>": "none",
+            "<. or a subdirectory>": ".", "<full sha or empty>": "0123456789abcdef0123456789abcdef01234567",
             "<One or two sentences. What are we trying to find out or prove?>": "Can a receiver verify the HMAC over the raw body?",
             "<How we will know it worked. Observable, ideally one command. If it cannot be scripted, write the manual check in the last section.>": "Manual, see the last section.",
             "1. <assumption, why it could be wrong>": "1. Signed over the raw body, could be parsed JSON.", "- <>": "- the HMAC check",

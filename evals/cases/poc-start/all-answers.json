@@ -51,7 +51,7 @@
       "name": "header_line_filled",
       "type": "file_regex",
       "path": "poc-spec/POC.md",
-      "pattern": "^Started: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} \\| Timebox \\(first pass\\): 2 hours \\| Tier: 1 \\| Deal: none \\| Repo visibility: private$",
+      "pattern": "^Started: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} \\| Timebox \\(first pass\\): 2 hours \\| Tier: 1 \\| Deal: none \\| Repo visibility: private \\| Language: (python|node|go|none) \\| Dir: [^|]+ \\| Base: ([0-9a-f]{40}|empty)$",
       "flags": "m",
       "count": 1
     },
@@ -80,7 +80,7 @@
       "name": "claude_md_wiring_exact",
       "type": "file_regex",
       "path": "CLAUDE.md",
-      "pattern": "Docs\\ folder:\\ `poc\\-spec/`\\.\\ All\\ paths\\ are\\ relative\\ to\\ the\\ repo\\ root\\.\\ At\\ session\\ start\\ read\\ `poc\\-spec/POC\\.md`\\ and\\ the\\ last\\ 40\\ lines\\ of\\ `poc\\-spec/LOG\\.md`\\.\\ Stay\\ within\\ `poc\\-spec/POC\\.md`\\.\\ Park\\ new\\ ideas\\ in\\ `poc\\-spec/LOG\\.md`\\ under\\ Later\\.\\ Never\\ claim\\ done\\ without\\ the\\ output\\ of\\ `\\./verify\\.sh`\\ or\\ the\\ manual\\ check\\.\\ Hand\\-offs,\\ specs\\ and\\ plans\\ for\\ this\\ PoC\\ go\\ under\\ `poc\\-spec/`\\.",
+      "pattern": "Docs\\ folder:\\ `poc\\-spec/`\\.\\ All\\ paths\\ are\\ relative\\ to\\ the\\ repo\\ root\\.\\ At\\ session\\ start\\ read\\ `poc\\-spec/POC\\.md`\\ and\\ the\\ last\\ 40\\ lines\\ of\\ `poc\\-spec/LOG\\.md`\\.\\ Stay\\ within\\ `poc\\-spec/POC\\.md`\\.\\ Park\\ new\\ ideas\\ in\\ `poc\\-spec/LOG\\.md`\\ under\\ Later\\.\\ Never\\ claim\\ done\\ without\\ the\\ output\\ of\\ `\\./verify\\.sh`\\ or\\ the\\ manual\\ check\\.\\ Hand\\-offs,\\ specs\\ and\\ plans\\ for\\ this\\ PoC\\ go\\ under\\ `poc\\-spec/`\\.\\ Follow\\ `poc\\-spec/CONSTITUTION\\.md`:\\ use\\ its\\ tooling\\ and\\ write\\ unit\\ tests\\ as\\ you\\ build,\\ because\\ `/spike\\-loop:poc\\-harden`\\ blocks\\ below\\ 80%\\ coverage\\ of\\ new\\ code\\.",
       "flags": "",
       "count": 1
     },

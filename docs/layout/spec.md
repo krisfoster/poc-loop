@@ -181,7 +181,7 @@ Every path phrase in `skills/` and `agents/` on `main`, plus the files changed o
 
 `poc-start` step 6 currently appends a section telling a session to read `POC.md` and the last 40 lines of `LOG.md`. It becomes:
 
-> Docs folder: `poc-spec/`. All paths are relative to the repo root. At session start read `poc-spec/POC.md` and the last 40 lines of `poc-spec/LOG.md`. Stay within `poc-spec/POC.md`. Park new ideas in `poc-spec/LOG.md` under Later. Never claim done without the output of `./verify.sh` or the manual check. Hand-offs, specs and plans for this PoC go under `poc-spec/`.
+> Docs folder: `poc-spec/`. All paths are relative to the repo root. At session start read `poc-spec/POC.md` and the last 40 lines of `poc-spec/LOG.md`. Stay within `poc-spec/POC.md`. Park new ideas in `poc-spec/LOG.md` under Later. Never claim done without the output of `./verify.sh` or the manual check. Hand-offs, specs and plans for this PoC go under `poc-spec/`. Follow `poc-spec/CONSTITUTION.md`: use its tooling and write unit tests as you build, because `/spike-loop:poc-harden` blocks below 80% coverage of new code.
 
 The main session reads this text directly, so it needs the literal path. A PoC wired by an older version keeps its old text, which is correct for its layout.
 

@@ -13,7 +13,7 @@ TOOLS = ("git", "python3", "rsync", "gitleaks", "typos")
 # The one list of what each command and agent checks. A change here is a design change: update the spec.
 SKILLS = {
     "poc-build": "git", "poc-checkpoint": "git", "poc-debug": "git",
-    "poc-harden": "git rsync gitleaks:optional typos:optional", "poc-help": "git",
+    "poc-harden": "git python3 rsync gitleaks:optional typos:optional", "poc-help": "git",
     "poc-log": "git python3:optional", "poc-package": "git rsync gitleaks:optional",
     "poc-research": "git python3:optional", "poc-review": "git", "poc-sources": "python3", "poc-start": "git",
     "poc-verify": "git",

@@ -30,8 +30,12 @@ EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 GIT_SAFE = ["-c", "diff.mnemonicPrefix=false", "-c", "diff.noprefix=false", "-c", "core.quotePath=false",
             "-c", "color.ui=false", "-c", "color.diff=false"]
 EXTENSIONS = {"python": (".py",), "node": (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"), "go": (".go",)}
-ALWAYS_EXCLUDED_DIRS = (".venv", "venv", "node_modules", "vendor", "dist", "build", "coverage", "poc-spec",
-                        ".git", "__pycache__")
+ALWAYS_EXCLUDED_DIRS = (".venv", "venv", "node_modules", "poc-spec", ".git", "__pycache__")  # at any depth
+TOP_EXCLUDED_DIRS = ("vendor", "dist", "build", "coverage")  # only directly under the PoC directory
+RUNTIME_RE = {  # a file missing from the report counts only if it has code that runs (a heuristic)
+    "go": re.compile(r"^func ", re.M),
+    "node": re.compile(r"\bfunction\b|\bclass\b|\bconst\b|\blet\b|\bvar\b|\breturn\b|=>|\bexport default\b"),
+}
 TEST_GLOBS = {"python": ("test_*.py", "*_test.py", "conftest.py"),
               "node": ("*.test.*", "*.spec.*"),
               "go": ("*_test.go",)}
@@ -119,6 +123,13 @@ def counted(rel, lang, pocdir, extra_excludes, root):
     name = parts[-1]
     if any(p in ALWAYS_EXCLUDED_DIRS or p in TEST_DIRS[lang] for p in parts[:-1]):
         return False
+    if len(parts) > 1 and parts[0] in TOP_EXCLUDED_DIRS:
+        return False
+    if lang == "node" and name.endswith(".d.ts"):
+        return False
+    for g in extra_excludes:
+        if g.endswith("/") and (g.rstrip("/") in parts[:-1] or inner.startswith(g)):
+            return False
     if any(fnmatch.fnmatch(name, g) for g in TEST_GLOBS[lang] + CONFIG_GLOBS):
         return False
     if any(fnmatch.fnmatch(inner, g) or fnmatch.fnmatch(rel, g) or fnmatch.fnmatch(name, g) for g in extra_excludes):
@@ -261,7 +272,9 @@ def ranges(nums):
 
 def measure(a):
     root = os.path.realpath(a.root)
-    pocdir = a.dir.strip("/") or "."
+    pocdir = os.path.normpath(a.dir or ".")
+    if os.path.isabs(pocdir) or pocdir == ".." or pocdir.startswith("../"):
+        raise Unmeasured("--dir must be a directory inside the repo, relative to its root")
     base = check_base(root, a.base)
     report = Path(root) / pocdir / a.report
     if not report.is_file():
@@ -283,10 +296,12 @@ def measure(a):
             missing_from_report = False
         else:
             try:
-                code = code_lines((Path(root) / rel).read_text(encoding="utf-8", errors="replace"), a.lang)
+                text = (Path(root) / rel).read_text(encoding="utf-8", errors="replace")
             except OSError:
-                code = set()
-            execu, covered, missing_from_report = new & code, set(), True
+                text = ""
+            if a.lang in RUNTIME_RE and not RUNTIME_RE[a.lang].search(text):
+                continue  # types or constants only: nothing a test could run, so never in a report
+            execu, covered, missing_from_report = new & code_lines(text, a.lang), set(), True
         if execu:
             files.append((rel, execu, covered, missing_from_report))
     return files, unmapped

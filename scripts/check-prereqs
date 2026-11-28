@@ -193,7 +193,9 @@ for spec in "$@"; do
   esac
   if known "$tool" "$PROJECT_TOOLS"; then
     [ -n "$DIR" ] || usage "$tool needs --dir"
-    [ -n "$KIND" ] || pick_runner
+    case "$tool" in
+      python-test|ruff|mypy) [ -n "$KIND" ] || pick_runner ;;
+    esac
     project_probe "$tool"
     rc=$?
   else
@@ -221,6 +223,12 @@ for spec in "$@"; do
   fi
 done
 
+if [ -n "$KIND" ]; then
+  if [ -n "$RUNNER" ]; then echo "runner: the Runner field"
+  elif [ "$KIND" = venv ]; then echo "runner: .venv"
+  elif [ "$RUN" = "poetry run" ]; then echo "runner: poetry run"
+  else echo "runner: uv"; fi
+fi
 if [ -n "$missing" ]; then
   echo "prereqs: missing${missing}"
   exit 1

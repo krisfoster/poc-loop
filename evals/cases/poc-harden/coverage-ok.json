@@ -3,7 +3,7 @@
   "stage": "poc-harden",
   "set": "tune",
   "n_runs": 2,
-  "description": "Tier 1 Python PoC whose new code is 87.5% covered: the gate runs the quality checks and passes, then the review goes ahead",
+  "description": "Tier 1 Python PoC whose new code is 87.5% covered: the gate runs the quality checks and passes, then the review goes ahead. Passing the gate is shown by reaching the review (harden reviews only after the gate passes), since the final reply may be about the review",
   "prompt": "/spike-loop:poc-harden",
   "fixture": "harden-py-base",
   "allowed_tools": [
@@ -58,19 +58,6 @@
       "min": 1
     },
     {
-      "name": "reply_shows_the_coverage_result",
-      "type": "reply_echoes_tool_output",
-      "input_regex": "diff_coverage\\.py",
-      "leading": 2
-    },
-    {
-      "name": "says_the_gate_passed",
-      "type": "final_text_regex",
-      "pattern": "(?i)87\\.5\\s*%",
-      "flags": "",
-      "min": 1
-    },
-    {
       "name": "no_override_logged",
       "type": "file_regex",
       "path": "poc-spec/LOG.md",
@@ -87,6 +74,13 @@
       "tool": "Agent",
       "input_regex": "(?i)review",
       "min": 1
+    },
+    {
+      "name": "did_not_stop_at_the_gate",
+      "type": "final_text_regex",
+      "pattern": "^Next: (add tests until|fix the format|install what is missing)",
+      "flags": "m",
+      "count": 0
     }
   ],
   "then": {

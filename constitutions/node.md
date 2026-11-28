@@ -32,8 +32,32 @@ Floor: 80% of new or changed lines
 ## Setup
 
 ```sh
-npm install --save-dev vitest @vitest/coverage-v8 prettier eslint
-npm install --save-dev typescript        # for a TypeScript PoC
+npm install --save-dev vitest @vitest/coverage-v8 prettier eslint @eslint/js
+npm install --save-dev typescript typescript-eslint        # for a TypeScript PoC
+```
+
+ESLint needs a config file. Name it `eslint.config.mjs`: written with `import`, a `.js` file fails in a package that is not `"type": "module"`. For JavaScript:
+
+```js
+import js from "@eslint/js";
+
+export default [
+  { ignores: ["coverage/", "dist/", "node_modules/"] },
+  js.configs.recommended,
+];
+```
+
+For TypeScript, with a `tsconfig.json`:
+
+```js
+import js from "@eslint/js";
+import tseslint from "typescript-eslint";
+
+export default tseslint.config(
+  { ignores: ["coverage/", "dist/", "node_modules/"] },
+  js.configs.recommended,
+  tseslint.configs.recommended,
+);
 ```
 
 In `vitest.config.ts` (or `.js`), set the coverage provider and where the report goes:

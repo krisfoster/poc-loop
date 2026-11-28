@@ -306,6 +306,10 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(r["status"], "harness_failure")
         self.assertIn("setup", r["reason"])
 
+    def test_setup_commands_count_as_unsandboxed(self):
+        case = case_from("x", setup=[["uv", "sync", "--frozen"]])
+        self.assertIn("setup command: uv sync --frozen", runner.broad_grants(case))
+
     def test_then_and_setup_are_validated(self):
         for over in ({"then": "layer"}, {"then": {"fixture": "nope", "commit": False}}, {"then": {"fixture": "x"}},
                      {"setup": "uv sync"}, {"setup": [[]]}, {"setup": [["uv", 3]]}):
@@ -314,7 +318,8 @@ class RunnerTests(unittest.TestCase):
             self.assertIsNone(case, over)
 
     def test_project_runners_count_as_broad_grants(self):
-        for grant in ("Bash(uv run *)", "Bash(npm exec *)", "Bash(go test *)", "Bash(poetry run *)", "Bash(timeout *)"):
+        for grant in ("Bash(uv run *)", "Bash(npm exec *)", "Bash(go test *)", "Bash(poetry run *)", "Bash(timeout *)",
+                      "Bash(rsync *)"):
             self.assertTrue(runner.broad_grants(case_from("x", allowed_tools=[grant])), grant)
 
     def test_plugin_copy_holds_no_secrets_file(self):

@@ -294,6 +294,20 @@ class ProjectToolTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("ok: tsc 5.9.3", out)
 
+    def test_the_chosen_runner_is_printed(self):
+        (self.proj / ".has-python-test").write_text("")
+        cases = [((), "runner: uv"), ((("poetry.lock", ""),), "runner: poetry run")]
+        for files, want in cases:
+            for name, text in files:
+                (self.proj / name).write_text(text)
+            code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "python-test")
+            self.assertIn(want, out.splitlines(), out)
+        code, out, _ = self.run_checker("--dir", str(self.proj), "--runner", "hatch run", "poc-harden", "python-test")
+        self.assertIn("runner: the Runner field", out.splitlines(), out)
+        code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "prettier")
+        self.assertFalse([l for l in out.splitlines() if l.startswith("runner:")], out)  # not for Node tools
+        self.assertEqual(out.strip().splitlines()[-1].split(":")[0], "prereqs")
+
     def test_project_tools_need_a_directory(self):
         code, out, _ = self.run_checker("poc-harden", "python-test")
         self.assertEqual(code, 2, out)

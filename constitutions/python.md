@@ -4,14 +4,14 @@ Prerequisites: uv python-test ruff mypy
 
 ## Tooling
 
-`uv` manages the environment and runs every tool. A project that already uses `poetry` or its own `.venv` keeps it, and the commands below run through that instead (`Runner:` in the `POC.md` header line can name another).
+`uv` manages the environment and runs every tool. `--locked` keeps `uv.lock` as it is: a command fails rather than change it, though it may install the locked packages into `.venv`. A project that already uses `poetry` or its own `.venv` keeps it, and the commands below run through that instead (`Runner:` in the `POC.md` header line can name another).
 
 | Job | Tool | Command |
 |---|---|---|
-| Format check | ruff | `uv run ruff format --check .` |
-| Lint | ruff | `uv run ruff check .` |
-| Type check | mypy | `uv run mypy .` |
-| Tests | pytest | `uv run python -m pytest` |
+| Format check | ruff | `uv run --locked ruff format --check .` |
+| Lint | ruff | `uv run --locked ruff check .` |
+| Type check | mypy | `uv run --locked mypy .` |
+| Tests | pytest | `uv run --locked python -m pytest` |
 
 Use `python -m pytest`, not the bare `pytest` command: run as a module, pytest puts the project directory on the import path, so the tests can import the project's own package.
 
@@ -23,7 +23,7 @@ Use `python -m pytest`, not the bare `pytest` command: run as a module, pytest p
 
 ## Coverage
 
-Report command: `uv run python -m pytest --cov=. --cov-report=lcov:coverage.lcov`
+Report command: `uv run --locked python -m pytest --cov=. --cov-report=lcov:coverage.lcov`
 Report file: `coverage.lcov`
 Format: lcov
 Excluded: `tests/`, `test_*.py`, `*_test.py`, `conftest.py`, `setup.py`, `noxfile.py`, `*.config.*`, `.venv/`

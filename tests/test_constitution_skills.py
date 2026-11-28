@@ -96,6 +96,10 @@ class PocHardenTests(unittest.TestCase):
         self.assertIn("`timeout 600`", self.gate)
         self.assertIn('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/diff_coverage.py" --root "<root>" --dir <Dir> --base <Base>', self.gate)
         self.assertIn("--floor 80", self.gate)
+        self.assertIn("one `--exclude '<glob>'` for each entry of the constitution's `Excluded:` line, each glob in single "
+                      "quotes so the shell does not expand it", self.gate)
+        self.assertIn("Use the runner the check names on its `runner:` line", self.gate)
+        self.assertIn("If `Started:` has no time, use the start of that day.", self.gate)
 
     def test_gate_blocks_with_an_override_logged_at_once(self):
         for line in ("`Next: fix the format, lint or type errors, then /spike-loop:poc-harden again`",
@@ -105,7 +109,9 @@ class PocHardenTests(unittest.TestCase):
                      "Append it to `<docs>/LOG.md` at once, before packaging",
                      "A non-interactive run cannot give an override, so it stops.",
                      "If any fails, show at most 20 lines of its output per tool, stop, and end with",
-                     "On `below` or `unmeasured`, stop and end with"):
+                     "On `below` or `unmeasured`, stop and end with",
+                     "After an override, continue with the next step of the gate.",
+                     "`- Coverage override: tests failing: <first failing test line>, accepted by the user`"):
             self.assertIn(line, self.gate)
 
     def test_gate_scripts_are_pre_approved(self):

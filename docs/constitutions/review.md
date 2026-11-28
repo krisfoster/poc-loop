@@ -23,3 +23,23 @@
 | 15 | MINOR | Thin test globs; evals could not build "base, then new code" | Globs extended, Go generated-code marker; runner `then` field for a second layer; a sha grader |
 
 Claims corrected: diff-cover does accept a sha and untracked files (the reason left is Go support and the Python 3.11 install); Jest's lcov reporter is on by default but coverage itself is off by default.
+
+## R.2, implementation (2026-11-28, independent `reviewer` agent, on `git diff main..constitutions`)
+
+No blockers, 6 major, 6 minor. The reviewer ran the unit tests (295, OK) and confirmed by hand the `--dir ./svc` and Go types-only problems.
+
+| # | Severity | Finding | Handled |
+|---|---|---|---|
+| 1 | MAJOR | `--dir ./svc` matched no file, so the gate passed with `none` | Normalised with `normpath`; absolute or outside the repo is `unmeasured`; tested with `svc`, `./svc`, `svc/`, `./svc/` |
+| 2 | MAJOR | A Go file of only types or consts (never in a profile) counted as uncovered and could block tested code; likely the same for TypeScript types | Missing files count only if they hold runtime code (`func` for Go; function, class, const and the like for Node); `.d.ts` never counts; tested |
+| 3 | MAJOR | The Node Setup had no ESLint config, so `eslint` fails; the CHANGELOG overstated what was run | `eslint.config.mjs` for JavaScript and TypeScript, both run for real; CHANGELOG states what was checked |
+| 4 | MAJOR | Plain `uv run` locks and syncs, so harden could rewrite `uv.lock` | Commands use `uv run --locked`; checked that the lock stays byte-identical |
+| 5 | MAJOR | The checker and the gate chose the Python runner differently, so a poetry project could get a uv `.venv` and `uv.lock` | The checker prints `runner: ...` and the gate uses it for every Python command |
+| 6 | MAJOR | `coverage-old-poc` could not fail (`HEAD` was the base) | Layer committed, base pinned, self-check plants HEAD as the base |
+| 7 | MINOR | `Excluded:` globs not passed | The gate passes them as `--exclude`; directory globs supported |
+| 8 | MINOR | `build`, `dist`, `coverage`, `vendor` excluded at any depth | Only directly under the PoC directory; tested with `internal/coverage/` |
+| 9 | MINOR | After a quality override, unclear whether coverage still runs; nothing to log for failing tests | "After an override, continue with the next step of the gate"; a `tests failing:` override line |
+| 10 | MINOR | `rsync` grants not counted as broad | Added (`rsync -e` runs any command) |
+| 11 | MINOR | `setup` commands not listed as unsandboxed | Listed by `broad_grants` |
+| 12 | MINOR | No rule for a `Started:` with no time | "If `Started:` has no time, use the start of that day" |
+

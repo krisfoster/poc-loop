@@ -33,7 +33,8 @@ BROAD_TOOLS = ("Bash", "WebFetch", "WebSearch")
 INTERPRETERS = {"sh", "bash", "zsh", "dash", "fish", "env", "xargs", "eval", "exec", "sudo", "python", "python3",
                 "node", "perl", "ruby", "php", "curl", "wget", "ssh", "scp", "nc", "npx", "uvx", "pipx", "osascript",
                 # project runners: each runs whatever the project (or the model) puts in it
-                "uv", "npm", "go", "poetry", "timeout", "make"}
+                "uv", "npm", "go", "poetry", "timeout", "make",
+                "rsync"}  # rsync -e runs any command
 BASE_DATE = "2026-01-01T00:00:00Z"  # fixture commits get fixed dates, so a fixture's base commit has a fixed sha
 THEN_DATE = "2026-01-02T00:00:00Z"
 UV_CACHE = Path(__file__).resolve().parents[2] / ".cache" / "uv"  # repo root, gitignored, outside evals/ (scanned for secrets)
@@ -89,6 +90,7 @@ def broad_grants(case):
             out.append(t)
     # A command_exit grader runs files in the workspace, which the model may have written.
     out += ["command_exit grader: %s" % " ".join(gs["argv"]) for gs in case.graders if gs.get("type") == "command_exit"]
+    out += ["setup command: %s" % " ".join(cmd) for cmd in case.setup]  # run on this machine before the session
     return out
 
 

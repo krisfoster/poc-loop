@@ -73,14 +73,14 @@ class LanguageFileTests(unittest.TestCase):
     def test_python_uses_uv_and_python_m_pytest(self):
         t = read("python")
         cov = section(t, "Coverage")
-        self.assertIn("Report command: `uv run python -m pytest --cov=. --cov-report=lcov:coverage.lcov`", cov)
+        self.assertIn("Report command: `uv run --locked python -m pytest --cov=. --cov-report=lcov:coverage.lcov`", cov)
         self.assertIn("Report file: `coverage.lcov`", cov)
         setup = section(t, "Setup")
         self.assertIn("uv init --bare", setup)
         self.assertIn("uv add --dev pytest pytest-cov ruff mypy", setup)
         for job in JOBS:
             cmd = re.search(r"(?m)^\| %s \| [^|]+ \| `([^`]+)`" % job, section(t, "Tooling")).group(1)
-            self.assertTrue(cmd.startswith("uv run "), (job, cmd))
+            self.assertTrue(cmd.startswith("uv run --locked "), (job, cmd))
 
     def test_node_never_uses_bare_npx(self):
         t = read("node")
@@ -93,6 +93,10 @@ class LanguageFileTests(unittest.TestCase):
         self.assertIn("Report file: `coverage/lcov.info`", cov)
         self.assertIn("@vitest/coverage-v8", section(t, "Setup"))
         self.assertIn("reportsDirectory", section(t, "Setup"))
+        setup = section(t, "Setup")
+        self.assertIn("eslint.config.mjs", setup)  # .js with import fails in a CommonJS package (checked)
+        self.assertIn("npm install --save-dev vitest @vitest/coverage-v8 prettier eslint @eslint/js", setup)
+        self.assertIn("typescript-eslint", setup)
 
     def test_go(self):
         t = read("go")

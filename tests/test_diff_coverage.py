@@ -227,6 +227,52 @@ class LcovTests(Base):
             self.git("config", "--unset", key)
 
 
+    def test_dir_spelled_with_dot_slash_or_trailing_slash(self):
+        base = self.commit()
+        self.write("svc/app.py", "a = 1\nb = 2\n")
+        self.write("svc/coverage.lcov", lcov({"app.py": {1: 1, 2: 0}}))
+        for d in ("svc", "./svc", "svc/", "./svc/"):
+            code, out = self.result(base, "coverage.lcov", dir=d)
+            self.assertEqual(out[0], "coverage: 50.0% of 2 new lines covered (floor 80%): below", d)
+
+    def test_a_dir_outside_the_root_is_unmeasured(self):
+        base = self.commit()
+        for d in ("../elsewhere", "/tmp"):
+            code, out = self.result(base, "coverage.lcov", dir=d)
+            self.assertEqual(code, 1, d)
+            self.assertTrue(out[0].startswith("coverage: unmeasured (--dir must be a directory inside the repo"), out[0])
+
+    def test_build_like_names_are_excluded_only_at_the_top(self):
+        base = self.commit()
+        self.write("internal/coverage/calc.py", "a = 1\n")
+        self.write("pkg/build/tool.py", "b = 1\n")
+        self.write("build/out.py", "c = 1\n")
+        self.write("coverage.lcov", lcov({"internal/coverage/calc.py": {1: 1}, "pkg/build/tool.py": {1: 1}}))
+        code, out = self.result(base, "coverage.lcov")
+        self.assertEqual(out[0], "coverage: 100.0% of 2 new lines covered (floor 80%): ok")
+
+    def test_directory_excludes_from_the_constitution(self):
+        base = self.commit()
+        self.write("app.py", "a = 1\n")
+        self.write("scripts/one_off.py", "b = 1\n")
+        self.write("coverage.lcov", lcov({"app.py": {1: 1}}))
+        code, out = self.result(base, "coverage.lcov")
+        self.assertEqual(out[0], "coverage: 50.0% of 2 new lines covered (floor 80%): below")
+        code, out = self.result(base, "coverage.lcov", extra=["--exclude", "scripts/"])
+        self.assertEqual(out[0], "coverage: 100.0% of 1 new lines covered (floor 80%): ok")
+
+    def test_type_only_node_files_missing_from_the_report_do_not_count(self):
+        base = self.commit()
+        self.write("src/types.ts", "export interface User {\n  id: number;\n  name: string;\n}\nexport type Id = number;\n")
+        self.write("src/types.d.ts", "declare const x: number;\n")
+        self.write("src/run.ts", "export function run(): number {\n  return 1;\n}\n")
+        self.write("coverage/lcov.info", lcov({"src/run.ts": {2: 1}}))
+        code, out = self.result(base, "coverage/lcov.info", lang="node")
+        self.assertEqual(out[0], "coverage: 100.0% of 1 new lines covered (floor 80%): ok")
+        self.write("src/helper.ts", "export const twice = (n: number) => n * 2;\n")
+        code, out = self.result(base, "coverage/lcov.info", lang="node")
+        self.assertIn("src/helper.ts: 0 of 1 covered (not in the report)", out)
+
 class BaseAndReportTests(Base):
     def test_base_not_found(self):
         self.write("app.py", "a = 1\n")
@@ -304,6 +350,15 @@ class GoProfileTests(Base):
         self.write("svc/coverage.out", "mode: set\nexample.test/svc/api/api.go:3.21,5.2 1 1\n")
         code, out = self.result(base, "coverage.out", fmt="gocover", lang="go", dir="svc")
         self.assertEqual(out[0], "coverage: 100.0% of 2 new lines covered (floor 80%): ok")  # the lone } is not counted
+
+    def test_a_go_file_with_no_functions_missing_from_the_profile_does_not_count(self):
+        self.write("go.mod", self.MOD)
+        base = self.commit()
+        self.write("types.go", "package poc\n\ntype Point struct {\n\tX, Y int\n}\n\nconst Limit = 10\n")
+        self.write("calc.go", "package poc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n")
+        self.write("coverage.out", "mode: set\nexample.test/poc/calc.go:3.25,5.2 1 1\n")
+        code, out = self.result(base, "coverage.out", fmt="gocover", lang="go")
+        self.assertEqual(out[0], "coverage: 100.0% of 2 new lines covered (floor 80%): ok")
 
     def test_an_unmapped_profile_path_is_reported(self):
         self.write("go.mod", self.MOD)

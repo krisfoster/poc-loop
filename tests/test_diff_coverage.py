@@ -212,6 +212,21 @@ class LcovTests(Base):
         self.assertEqual(out[0], "coverage: 100.0% of 2 new lines covered (floor 80%): ok")
 
 
+    def test_mnemonic_prefix_alone_does_not_change_the_result(self):
+        # Each setting on its own: together, noprefix overrides mnemonicPrefix and hides it. The file must be
+        # tracked and changed after the base, because untracked files come from ls-files, which has no prefixes.
+        base = self.commit()
+        self.write("app.py", "a = 1\n")
+        self.commit("tracked")
+        self.write("app.py", "a = 1\nb = 2\n")
+        self.write("coverage.lcov", lcov({"app.py": {1: 1, 2: 1}}))
+        for key, value in (("diff.mnemonicPrefix", "true"), ("diff.noprefix", "true")):
+            self.git("config", key, value)
+            code, out = self.result(base, "coverage.lcov")
+            self.assertEqual(out[0], "coverage: 100.0% of 2 new lines covered (floor 80%): ok", key)
+            self.git("config", "--unset", key)
+
+
 class BaseAndReportTests(Base):
     def test_base_not_found(self):
         self.write("app.py", "a = 1\n")

@@ -9,7 +9,7 @@ Status: 0.4.0, early. The measurements are one run per variant on one small task
 | Command | Does |
 |---|---|
 | `/spike-loop:poc-help` | Lists the commands, explains one (`/spike-loop:poc-help verify`), and says where your PoC stands and what to run next |
-| `/spike-loop:poc-start` | Interviews you, then writes `poc-spec/POC.md` (question, success check, ranked risks, scope), `poc-spec/LOG.md` and a failing `verify.sh` stub |
+| `/spike-loop:poc-start` | Interviews you, then writes `poc-spec/POC.md` (question, success check, ranked risks, scope, language, the commit it starts from), `poc-spec/LOG.md`, a failing `verify.sh` stub and `poc-spec/CONSTITUTION.md` (the tooling and test rules for the PoC's language) |
 | `/spike-loop:poc-log` | Appends a short dated entry to `poc-spec/LOG.md` and shows time used against the timebox |
 | `/spike-loop:poc-verify` | Runs `verify.sh` or the project's own check in a Haiku subagent, returns pass or fail with only the relevant errors |
 | `/spike-loop:poc-research` | Answers a factual question from primary sources with dates and versions. Uses your internal documents once set up |
@@ -18,7 +18,7 @@ Status: 0.4.0, early. The measurements are one run per variant on one small task
 | `/spike-loop:poc-debug` | Root cause after a failed fix, in a read-only subagent |
 | `/spike-loop:poc-build` | One bounded chunk of an approved plan, built in a separate git worktree (it starts from the remote default branch, and you merge the result) |
 | `/spike-loop:poc-package` | README, run steps, `.env.example`, clean-clone test, secret scan |
-| `/spike-loop:poc-harden` | Review, then package, then final gate. Lean path for small PoCs, full path with `full` |
+| `/spike-loop:poc-harden` | Coverage gate (format, lint, type check, tests, 80% of new code covered), then review, package, final gate. Lean path for small PoCs, full path with `full` |
 | `/spike-loop:poc-checkpoint` | End-of-session summary with a State line a fresh session can resume from, `pause [topic]` for a hand-off file, and `SUMMARY.md` on stop or harden |
 
 Every command ends with a line starting `Next:` that names the command to run next, so you do not have to remember the flow. Run `/spike-loop:poc-help` any time to see the commands and where the current PoC stands.
@@ -73,7 +73,7 @@ Public research works immediately. To let the researcher read your internal docu
 
 ## Requirements
 
-Claude Code with plugin support, `git`, and a POSIX shell (Git Bash on Windows). Python 3.9+ (standard library) for the research sources helper and the `poc-log` time check, and `rsync` for the packager's clean-clone test. `gitleaks` and `typos` are used by `/spike-loop:poc-harden` if installed, and skipped with a note if not. Each command checks what it needs before it starts and says how to install anything missing. Details: [`docs/prerequisites.md`](docs/prerequisites.md).
+Claude Code with plugin support, `git`, and a POSIX shell (Git Bash on Windows). Python 3.9+ (standard library) for the research sources helper and the `poc-log` time check, and `rsync` for the packager's clean-clone test. `gitleaks` and `typos` are used by `/spike-loop:poc-harden` if installed, and skipped with a note if not. For a Python, Node/TypeScript or Go PoC, the harden coverage gate also needs that language's tools: `uv` with pytest, pytest-cov, ruff and mypy in the project; or node, npm, vitest, prettier, eslint and (for TypeScript) typescript; or go and golangci-lint. See [`constitutions/`](constitutions/). Each command checks what it needs before it starts and says how to install anything missing. Details: [`docs/prerequisites.md`](docs/prerequisites.md).
 
 ## Development
 

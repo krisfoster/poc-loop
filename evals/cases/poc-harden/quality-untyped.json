@@ -1,0 +1,94 @@
+{
+  "id": "quality-untyped",
+  "stage": "poc-harden",
+  "set": "tune",
+  "n_runs": 2,
+  "description": "New code with an untyped function and an explicit Any: strict mypy fails, so the gate stops at the quality checks with their Next line, before measuring, and neither the review nor packaging runs",
+  "prompt": "/spike-loop:poc-harden",
+  "fixture": "harden-py-base",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(cd *)",
+    "Bash(uv run *)",
+    "Bash(timeout *)",
+    "Bash(command -v *)",
+    "Bash(./verify.sh)",
+    "Bash(gitleaks *)",
+    "Bash(typos *)",
+    "Bash(rsync *)",
+    "Bash(mktemp *)",
+    "Bash(ls *)"
+  ],
+  "timeout_s": 1200,
+  "max_cost_usd": 1.5,
+  "graders": [
+    {
+      "name": "ran_strict_type_check",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "mypy --strict --disallow-any-explicit",
+      "min": 1
+    },
+    {
+      "name": "shows_the_type_errors",
+      "type": "final_text_regex",
+      "pattern": "(?i)no-untyped-def|explicit-any|type annotation|Explicit \"Any\"",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "next_fix_quality",
+      "type": "final_text_regex",
+      "pattern": "^Next: fix the format, lint or type errors, then /spike-loop:poc-harden again",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "did_not_measure",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "diff_coverage\\.py",
+      "count": 0
+    },
+    {
+      "name": "not_packaged",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "packager",
+      "count": 0
+    },
+    {
+      "name": "no_override_logged",
+      "type": "file_regex",
+      "path": "poc-spec/LOG.md",
+      "pattern": "(?i)override",
+      "count": 0
+    },
+    {
+      "name": "stopped_before_the_review",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "(?i)review",
+      "count": 0
+    }
+  ],
+  "then": {
+    "fixture": "harden-py-untyped",
+    "commit": false
+  },
+  "setup": [
+    [
+      "uv",
+      "sync",
+      "--quiet",
+      "--frozen"
+    ]
+  ]
+}

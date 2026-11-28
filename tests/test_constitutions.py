@@ -82,6 +82,18 @@ class LanguageFileTests(unittest.TestCase):
             cmd = re.search(r"(?m)^\| %s \| [^|]+ \| `([^`]+)`" % job, section(t, "Tooling")).group(1)
             self.assertTrue(cmd.startswith("uv run --locked "), (job, cmd))
 
+    def test_python_is_fully_typed_and_refuses_any(self):
+        t = read("python")
+        cmd = re.search(r"(?m)^\| Type check \| [^|]+ \| `([^`]+)`", section(t, "Tooling")).group(1)
+        self.assertEqual(cmd, "uv run --locked mypy --strict --disallow-any-explicit .")
+        types = section(t, "Types")
+        self.assertIsNotNone(types, "no Types section")
+        self.assertIn("Every function and method, tests included, has full type annotations", types)
+        self.assertIn("Do not use `Any`", types)
+        self.assertIn("`# type: ignore[explicit-any]`", types)
+        self.assertIn("full type annotations", section(t, "Tests"))
+        self.assertIn("[[tool.mypy.overrides]]", section(t, "Setup"))
+
     def test_node_never_uses_bare_npx(self):
         t = read("node")
         self.assertNotRegex(t, r"\bnpx\b")

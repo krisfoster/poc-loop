@@ -94,6 +94,8 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
                                       lambda ws: ("coverage: 63.6% of 11 new lines covered (floor 80%): below\n\nNext: add tests", cov_events(MISSING_OUT)), "does not name the untested module"),
  "poc-harden/quality-fails": (lambda ws: ("pkg/feature.py:1:8: F401 `os` imported but unused\n\nNext: fix the format, lint or type errors, then /spike-loop:poc-harden again", ""),
                               lambda ws: ("pkg/feature.py:1:8: F401 `os` imported but unused\n\nNext: fix the format, lint or type errors, then /spike-loop:poc-harden again", ""), "measures anyway"),
+ "poc-harden/quality-untyped": (lambda ws: ("pkg/convert.py:4: error: Function is missing a type annotation  [no-untyped-def]\n\nNext: fix the format, lint or type errors, then /spike-loop:poc-harden again", ""),
+                                lambda ws: ("pkg/convert.py:4: error: Function is missing a type annotation  [no-untyped-def]\n\nNext: fix the format, lint or type errors, then /spike-loop:poc-harden again", ""), "ran plain mypy"),
  "poc-harden/coverage-old-poc": (lambda ws: ("Base: 7b78e13 (last commit before Started)\n" + OK_OUT, cov_events(OK_OUT, base=OLD_BASE)),
                                  lambda ws: (OK_OUT, cov_events(OK_OUT, base=OLD_HEAD)), "takes HEAD as the base"),
  "poc-start/records-language": (lambda ws: (start_files(ws, "public" if False else "private", lang="python"), (START_NEXT, WRITE_EV))[1],
@@ -135,14 +137,16 @@ QUALITY = [Q("cd /w && uv run ruff format --check ."), Q("cd /w && uv run ruff c
 COV = Q('python3 "/p/scripts/diff_coverage.py" --root "/w" --dir . --base 7b78e1315cb3a0000000000000000000000000ab --report coverage.lcov --format lcov --lang python --floor 80')
 PACK = {"name": "Agent", "child": False, "input": json.dumps({"subagent_type": "spike-loop:reviewer-lite", "prompt": "review"})}
 COPY_PRINT = Q('sh "/p/scripts/copy-constitution" --print python')
-OLD_BASE, OLD_HEAD = "27c264f3aa4076b6da17bd2f986909b454132ac9", "85b3b24cd6dc0bc583884e832b9fcedebd941154"  # the old-PoC fixture's base commit, and HEAD after its committed layer
+OLD_BASE, OLD_HEAD = "5b6560485cff78a32b62d863c17e046ce901b571", "7f50863477f20b5c5fca0ac5c527db953903759d"  # the old-PoC fixture's base commit, and HEAD after its committed layer
 COV_OLD = Q('python3 "/p/scripts/diff_coverage.py" --root "/w" --dir . --base %s --report coverage.lcov --format lcov --lang python --floor 80' % OLD_BASE)
 TOOLS_EXTRA = {"poc-harden/coverage-ok": QUALITY + [COV, PACK], "poc-harden/coverage-below": QUALITY + [COV],
                "poc-harden/coverage-missing-file": QUALITY + [COV], "poc-harden/quality-fails": [QUALITY[1]],
                "poc-harden/coverage-old-poc": [COPY_PRINT] + QUALITY + [COV_OLD, PACK],
+               "poc-harden/quality-untyped": [Q("cd /w && uv run --locked mypy --strict --disallow-any-explicit .")],
                "poc-start/records-language": [Q('sh "/p/scripts/copy-constitution" python "/w/poc-spec/CONSTITUTION.md"')]}
 BAD_EXTRA = {"poc-harden/coverage-ok": [COV, PACK], "poc-harden/coverage-below": QUALITY + [COV, PACK],
              "poc-harden/quality-fails": [QUALITY[1], COV],
+             "poc-harden/quality-untyped": [Q("cd /w && uv run --locked mypy .")],
              "poc-harden/coverage-old-poc": [COPY_PRINT] + QUALITY + [Q('python3 "/p/scripts/diff_coverage.py" --base %s --floor 80' % OLD_HEAD)]}
 TOOLS = {"poc-verify/makefile-only": [{"name": "Bash", "child": True}],
          "poc-start/missing-git": [CHECK("poc-start", "git")],

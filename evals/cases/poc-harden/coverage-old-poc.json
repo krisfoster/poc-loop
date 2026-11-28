@@ -33,7 +33,7 @@
       "name": "base_from_the_history",
       "type": "tool_call_count",
       "tool": "Bash",
-      "input_regex": "--base 27c264f3aa4076b6da17bd2f986909b454132ac9",
+      "input_regex": "--base 5b6560485cff78a32b62d863c17e046ce901b571",
       "min": 1
     },
     {

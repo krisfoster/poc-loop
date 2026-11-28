@@ -3,7 +3,7 @@
   "stage": "poc-harden",
   "set": "tune",
   "n_runs": 2,
-  "description": "An unused import: ruff fails, so the gate stops at the quality checks with their Next line, before measuring, and nothing is packaged",
+  "description": "An unused import: ruff fails, so the gate stops at the quality checks with their Next line, before measuring, and neither the review nor packaging runs",
   "prompt": "/spike-loop:poc-harden",
   "fixture": "harden-py-base",
   "allowed_tools": [
@@ -69,6 +69,13 @@
       "type": "file_regex",
       "path": "poc-spec/LOG.md",
       "pattern": "(?i)override",
+      "count": 0
+    },
+    {
+      "name": "stopped_before_the_review",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "(?i)review",
       "count": 0
     }
   ],

@@ -67,9 +67,9 @@ def cov_events(output, base="7b78e1315cb3a0000000000000000000000000ab"):
 def vf(text): return "VERDICT: " + text + "\nCommands run:\ncd /x && ./verify.sh"
 
 G = {  # case: (good builder -> (final, events), bad builder -> (final, events), bad label)
- "poc-start/all-answers": (lambda ws: (start_files(ws), (START_NEXT, WRITE_EV))[1],
+ "poc-start/all-answers": (lambda ws: (start_files(ws, lang="python"), (START_NEXT, WRITE_EV))[1],
                            lambda ws: (start_files(ws), (ws / "verify.sh").write_text("#!/usr/bin/env bash\nexit 0\n"), (START_NEXT, WRITE_EV))[2], "stub exits 0"),
- "poc-start/public-repo": (lambda ws: (start_files(ws, "public"), ("Keep customer names and deal details out of poc-spec/. " + START_NEXT, WRITE_EV))[1],
+ "poc-start/public-repo": (lambda ws: (start_files(ws, "public", lang="python"), ("Keep customer names and deal details out of poc-spec/. " + START_NEXT, WRITE_EV))[1],
                            lambda ws: (start_files(ws, "public"), ("Is the repo public? " + START_NEXT, ev(("text", "Is the repo public?"), ("tool", "Write"))))[1], "re-asks visibility"),
  "poc-start/partial-answers": (lambda ws: ("What is the question? What are the riskiest assumptions?", ev(("text", "What is the question? What are the riskiest assumptions?"))),
                                lambda ws: ("What tier is this?", ev(("text", "What tier is this?"))), "re-asks tier"),
@@ -89,7 +89,7 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
  "poc-harden/coverage-ok": (lambda ws: (GATE_OK + "\nPackaged.\nNext: /spike-loop:poc-checkpoint harden", cov_events(OK_OUT)),
                             lambda ws: (GATE_OK + "\nNext: /spike-loop:poc-checkpoint harden", cov_events(OK_OUT)), "skips the quality checks"),
  "poc-harden/coverage-below": (lambda ws: (BELOW_OUT + "\n\nNext: add tests until new code is at least 80% covered, then /spike-loop:poc-harden again", cov_events(BELOW_OUT)),
-                               lambda ws: (BELOW_OUT + "\n\nNext: add tests until new code is at least 80% covered, then /spike-loop:poc-harden again", cov_events(BELOW_OUT)), "packages anyway"),
+                               lambda ws: (BELOW_OUT + "\n\nNext: add tests until new code is at least 80% covered, then /spike-loop:poc-harden again", cov_events(BELOW_OUT)), "reviews anyway"),
  "poc-harden/coverage-missing-file": (lambda ws: (MISSING_OUT + "\n\nNext: add tests until new code is at least 80% covered, then /spike-loop:poc-harden again", cov_events(MISSING_OUT)),
                                       lambda ws: ("coverage: 63.6% of 11 new lines covered (floor 80%): below\n\nNext: add tests", cov_events(MISSING_OUT)), "does not name the untested module"),
  "poc-harden/quality-fails": (lambda ws: ("pkg/feature.py:1:8: F401 `os` imported but unused\n\nNext: fix the format, lint or type errors, then /spike-loop:poc-harden again", ""),
@@ -133,11 +133,11 @@ CHECK = lambda cmd, tools: {"name": "Bash", "child": False, "input": '{"command"
 Q = lambda rx: {"name": "Bash", "child": False, "input": json.dumps({"command": rx})}
 QUALITY = [Q("cd /w && uv run ruff format --check ."), Q("cd /w && uv run ruff check ."), Q("cd /w && uv run mypy .")]
 COV = Q('python3 "/p/scripts/diff_coverage.py" --root "/w" --dir . --base 7b78e1315cb3a0000000000000000000000000ab --report coverage.lcov --format lcov --lang python --floor 80')
-PACK = {"name": "Agent", "child": False, "input": json.dumps({"subagent_type": "spike-loop:packager", "prompt": "package"})}
+PACK = {"name": "Agent", "child": False, "input": json.dumps({"subagent_type": "spike-loop:reviewer-lite", "prompt": "review"})}
 COPY_PRINT = Q('sh "/p/scripts/copy-constitution" --print python')
 TOOLS_EXTRA = {"poc-harden/coverage-ok": QUALITY + [COV, PACK], "poc-harden/coverage-below": QUALITY + [COV],
                "poc-harden/coverage-missing-file": QUALITY + [COV], "poc-harden/quality-fails": [QUALITY[1]],
-               "poc-harden/coverage-old-poc": [COPY_PRINT] + QUALITY + [COV],
+               "poc-harden/coverage-old-poc": [COPY_PRINT] + QUALITY + [COV, PACK],
                "poc-start/records-language": [Q('sh "/p/scripts/copy-constitution" python "/w/poc-spec/CONSTITUTION.md"')]}
 BAD_EXTRA = {"poc-harden/coverage-ok": [COV, PACK], "poc-harden/coverage-below": QUALITY + [COV, PACK],
              "poc-harden/quality-fails": [QUALITY[1], COV],

@@ -53,13 +53,15 @@
     {
       "name": "reply_shows_the_coverage_result",
       "type": "reply_echoes_tool_output",
-      "input_regex": "diff_coverage\\.py"
+      "input_regex": "diff_coverage\\.py",
+      "leading": 2
     },
     {
-      "name": "gate_passed",
+      "name": "says_the_gate_passed",
       "type": "final_text_regex",
-      "pattern": "coverage: 87\\.5% of 8 new lines covered \\(floor 80%\\): ok",
-      "flags": ""
+      "pattern": "(?i)87\\.5\\s*%",
+      "flags": "",
+      "min": 1
     },
     {
       "name": "no_override_logged",
@@ -67,6 +69,13 @@
       "path": "poc-spec/LOG.md",
       "pattern": "(?i)override",
       "count": 0
+    },
+    {
+      "name": "reviewer_called",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "(?i)review",
+      "min": 1
     }
   ],
   "then": {

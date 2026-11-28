@@ -6,6 +6,7 @@ ctx is a dict: {"workspace": Path, "fixture": Path (the fixture the workspace wa
 Unit tests: tests/test_eval_graders.py (Phase 2 library) and tests/test_eval_harness.py.
 """
 import fnmatch
+from collections import Counter
 import os
 import re
 import signal
@@ -38,7 +39,7 @@ def grader(name, required=(), check=None):
 def check_spec(spec):
     """Messages for a malformed grader spec (beyond the required keys)."""
     out = []
-    for key in ("count", "min", "max", "max_lines", "code", "timeout_s"):
+    for key in ("count", "min", "max", "max_lines", "code", "timeout_s", "leading"):
         if key in spec and (not isinstance(spec[key], int) or isinstance(spec[key], bool)):
             out.append("'%s' must be an integer" % key)
     for key in ("pattern", "input_regex"):
@@ -403,9 +404,9 @@ def _tool_outputs(events_text, input_regex):
             e = json.loads(line)
         except ValueError:
             continue
-        if not isinstance(e, dict):
-            continue
-        for item in ((e.get("message") or {}).get("content") or []) if isinstance((e.get("message") or {}).get("content"), list) else []:
+        msg = e.get("message") if isinstance(e, dict) else None
+        content = msg.get("content") if isinstance(msg, dict) else None  # some system events carry a string
+        for item in content if isinstance(content, list) else []:
             if not isinstance(item, dict):
                 continue
             if item.get("type") == "tool_use" and re.search(input_regex, json.dumps(item.get("input", {}))):
@@ -418,25 +419,26 @@ def _tool_outputs(events_text, input_regex):
     return outputs
 
 
-def _subsequence(want, have):
-    it = iter(have)
-    return all(any(x == y for y in it) for x in want)
-
-
 @grader("reply_echoes_tool_output", required=["input_regex"])
 def reply_echoes_tool_output(ctx, spec):
-    """One line of the final text holds every number from the first line of the last output of a tool
-    call matching input_regex, in the same order (wording may differ). Fails when no such call exists
+    """One line of the final text holds every number (or the first 'leading' numbers) from the first line
+    of the last output of a tool call matching input_regex, in any order and with repeats counted
+    (wording and order may differ). A Bash "Exit code N" line before the output is skipped. Fails when no such call exists
     or its output line has no numbers."""
     outs = _tool_outputs(ctx.get("events_text"), spec["input_regex"])
     if not outs:
         return False, "no tool call matching %s with an output" % spec["input_regex"]
-    first = (outs[-1].strip().splitlines() or [""])[0]
+    lines = [l for l in outs[-1].strip().splitlines() if not re.match(r"^Exit code \d+$", l.strip())]
+    first = (lines or [""])[0]
     want = re.findall(r"\d+", first)
+    if spec.get("leading"):
+        want = want[:spec["leading"]]
     if not want:
         return False, "the tool output line has no numbers: %r" % first[:80]
+    need = Counter(want)
     for line in (ctx["summary"].get("final_text") or "").splitlines():
-        if _subsequence(want, re.findall(r"\d+", line)):
+        have = Counter(re.findall(r"\d+", line))
+        if all(have[n] >= k for n, k in need.items()):
             return True, "the reply shows %s from %r" % (" ".join(want), first[:80])
     return False, "no line of the reply shows %s from %r" % (" ".join(want), first[:80])
 

@@ -29,25 +29,25 @@ Project: "$ARGUMENTS" (default: the repo root). Never use em dashes.
 
 ## Lean path (tier 1)
 Do each step once, in order. Do not re-read files you already have and do not fix anything yourself. Measured once on 2026-11-25: the whole loop cost $1.38 with this path against $3.16 with the full one, with the same hidden-test score (see `docs/measurements.md`).
-2. **Review.** Call the `spike-loop:reviewer-lite` agent once with the repo root as an absolute path and the success check from `<docs>/POC.md` (it has no history). Show its findings as returned.
-3. **Stop for the user.** If it reports a BLOCKER or MAJOR, list them and wait. Do not package until the user says they are resolved or accepted.
-4. **Coverage gate.** Run the coverage gate (section below) once. If it stops, wait for the user; do not package until it passes or the user overrides it.
+2. **Coverage gate.** Run the coverage gate (section below) once. If it stops, wait for the user; do not review or package until it passes or the user overrides it.
+3. **Review.** Call the `spike-loop:reviewer-lite` agent once with the repo root as an absolute path and the success check from `<docs>/POC.md` (it has no history). Show its findings as returned.
+4. **Stop for the user.** If it reports a BLOCKER or MAJOR, list them and wait. Do not package until the user says they are resolved or accepted.
 5. **Package.** Call the `spike-loop:packager` agent once with the repo root as an absolute path and the docs folder, no staging or committing, and at most 15 tool calls. Show its report.
 6. **Final gate.** Run `./verify.sh` (or note the manual check as NEEDS HUMAN) and `gitleaks dir . --no-banner --redact` and `typos` (skip a tool that is not installed and say so) once each, and show the last 15 lines of each.
 7. **Record.** Append one entry to `<docs>/LOG.md` in its format (reviewed, packaged, what was left open), Decision `harden`. End with `Next: /spike-loop:poc-checkpoint harden` to write `SUMMARY.md`. Do not commit or push.
 
 ## Full path (tier 2, customer-facing, or `full`)
 2. **Constitution audit.** Run `gitleaks dir . --no-banner --redact` and `typos` if installed, and look for a missing `.gitignore`, `.env.example` or a committed `.env`. Fix plain config gaps, and ask before anything else.
-3. **Review.** Call the `spike-loop:reviewer` agent through the Agent tool with the repo root as an absolute path, the branch to diff, and the success check from `<docs>/POC.md`, because the agent has no conversation history. Show its findings as returned.
-4. **Stop for the user.** If there are BLOCKER or MAJOR findings, list them and wait. Do not package until the user says the blockers are resolved or accepts them. Re-run the review after fixes if asked.
-5. **Coverage gate.** Run the coverage gate (section below) once. If it stops, wait for the user; do not package until it passes or the user overrides it.
+3. **Coverage gate.** Run the coverage gate (section below) once. If it stops, wait for the user; do not review or package until it passes or the user overrides it.
+4. **Review.** Call the `spike-loop:reviewer` agent through the Agent tool with the repo root as an absolute path, the branch to diff, and the success check from `<docs>/POC.md`, because the agent has no conversation history. Show its findings as returned.
+5. **Stop for the user.** If there are BLOCKER or MAJOR findings, list them and wait. Do not package until the user says the blockers are resolved or accepts them. Re-run the review after fixes if asked.
 6. **Package.** Call the `spike-loop:packager` agent with the repo root as an absolute path and the docs folder, and tell it not to stage or commit. Show its report.
 7. **Final gate.** Run `./verify.sh` (or note the manual check as NEEDS HUMAN) and the same scans once more. Show the actual output.
 8. **Record.** Append a `/poc-log` style entry: reviewed, packaged, what was accepted. End with `Next: /spike-loop:poc-checkpoint harden` to write `SUMMARY.md`. Do not commit or push.
 
 ## Coverage gate
 
-Both paths run it once, after the review stop and before packaging (`docs/constitutions/spec.md`). Run each command as a command on its own, never joined to another with `;` or `&&`, except `cd "<root>/<Dir>" && <command>` for the project's own commands.
+Both paths run it once, before the review and so before packaging (`docs/constitutions/spec.md`): the deterministic checks fail fast and cost nothing, and the reviewer then reads code that already passes them. Run each command as a command on its own, never joined to another with `;` or `&&`, except `cd "<root>/<Dir>" && <command>` for the project's own commands.
 
 1. **Read the PoC's fields.** Read `Language`, `Dir`, `Base` and `Runner` from the header line of `<docs>/POC.md`. If `Language` is `none`, say `coverage not measured: no constitution for this language`, append a new entry to `<docs>/LOG.md` in its format whose last line is `- Coverage: not measured, no constitution for this language`, and continue with the next step of the path. An older PoC may have no `Language` or `Dir`: find them as `/spike-loop:poc-start` does, from `pyproject.toml`, `setup.py` or `requirements.txt` (python), `package.json` (node) or `go.mod` (go) at the root or one directory down. If it has no `Base`, use `git -C "<root>" rev-list -1 --before="<Started: date and time>" HEAD` (the last commit before the PoC started, or `empty` if there is none), print the commit it gives and, in an interactive run, ask the user to confirm it.
 2. **Read the constitution:** `<docs>/CONSTITUTION.md`, or, if it is missing, the output of `sh "${CLAUDE_PLUGIN_ROOT}/scripts/copy-constitution" --print <Language>`. Take its `Prerequisites:` line, the Tooling table's Format check, Lint and Type check commands, and the Coverage section's `Report command`, `Report file` and `Format`.

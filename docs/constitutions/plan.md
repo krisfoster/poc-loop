@@ -44,7 +44,7 @@ Order: the measuring script first (everything else depends on it), then the chec
 | 5.1 | Runner: a `then` case field (a second fixture layer applied after the base commit, left uncommitted or committed), with tests on the fake `claude` | A case can have a base commit and new code on top |
 | 5.2 | Fixtures and cases per spec, Evals: `poc-harden/coverage-ok`, `coverage-below`, `coverage-missing-file`, `coverage-old-poc`, `quality-fails` (a lint error blocks), `poc-start/records-language`; self-check entries for each | Self-checks pass (good result passes, a planted defect fails) |
 
-## Phase 6: paid verification (smoke size until the terms are read)
+## Phase 6: paid verification (smoke size until the terms are read). Done 2026-11-28, see `findings.md`, about $4.90 in all
 
 | ID | Task | Est. cost |
 |---|---|---|

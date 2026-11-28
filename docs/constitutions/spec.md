@@ -104,7 +104,7 @@ Standard library only, Python 3.9+. Usage: `python3 diff_coverage.py --root <rep
 
 ### 5. The gate in `poc-harden`
 
-A new step, **Coverage gate**, in both paths, after the review stop and before packaging:
+A new step, **Coverage gate**, in both paths, before the review and so before packaging (moved there in the build, see Deviations):
 
 1. Read `Language`, `Dir` and `Base` from the header line and the constitution from `<docs>/CONSTITUTION.md`, or the plugin's file for the language if the copy is missing.
 2. Run the prerequisite check for the constitution's `Prerequisites:` tools (design 7).
@@ -165,3 +165,8 @@ The runner makes one commit of a fixture today (`evals/harness/runner.py:156`), 
 ## Open questions
 
 None. Questions 1 to 4 of draft 2 were answered by the maintainer on 2026-11-27 (see the decisions at the top). Question 5 was settled the same day by the maintainer taking the default: an optional `Runner: <command>` field at the end of the `POC.md` header line overrides the Python runner probe (design 7), unset unless needed; `poc-start` does not write it.
+
+## Deviations during implementation
+
+1. **The gate runs before the review, not after the review stop** (design 5 said after). The first live run of `poc-harden/coverage-below` never reached the gate: `reviewer-lite` reported a MAJOR ("the check has not been run"), harden stopped for the user as designed, and a non-interactive run could go no further. Running the deterministic checks first fails fast, costs nothing, saves a review of code that is about to change, and gives the reviewer code that already passes them; it is still before packaging, which is what the design required. The maintainer had not chosen the position.
+2. `diff_coverage.py` takes `--lang`, and `poc-start` copies the constitution with `scripts/copy-constitution` (see `findings.md`).

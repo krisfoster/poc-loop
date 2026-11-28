@@ -72,13 +72,13 @@ class PocHardenTests(unittest.TestCase):
         self.assertIsNotNone(m, "no Coverage gate section")
         self.gate = m.group(1)
 
-    def test_both_paths_run_the_gate_after_the_review_stop_and_before_packaging(self):
+    def test_both_paths_run_the_gate_before_the_review_and_packaging(self):
         for path in ("## Lean path", "## Full path"):
             part = self.text.split(path, 1)[1].split("\n## ", 1)[0]
             lines = [l for l in part.splitlines() if re.match(r"\d+\. ", l)]
             names = [re.match(r"\d+\. \*\*([^*]+)\*\*", l).group(1).rstrip(".") for l in lines]
             self.assertIn("Coverage gate", names, path)
-            self.assertLess(names.index("Stop for the user"), names.index("Coverage gate"), path)
+            self.assertLess(names.index("Coverage gate"), names.index("Review"), path)
             self.assertLess(names.index("Coverage gate"), names.index("Package"), path)
 
     def test_gate_reads_the_header_and_skips_an_unsupported_language(self):

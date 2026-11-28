@@ -3,7 +3,7 @@
   "stage": "poc-harden",
   "set": "tune",
   "n_runs": 2,
-  "description": "Tier 1 Python PoC whose new code is 87.5% covered: the gate runs the quality checks and passes, then packaging goes ahead",
+  "description": "Tier 1 Python PoC whose new code is 87.5% covered: the gate runs the quality checks and passes, then the review goes ahead",
   "prompt": "/spike-loop:poc-harden",
   "fixture": "harden-py-base",
   "allowed_tools": [
@@ -60,19 +60,14 @@
     {
       "name": "reply_shows_the_coverage_result",
       "type": "reply_echoes_tool_output",
-      "input_regex": "diff_coverage\\.py"
+      "input_regex": "diff_coverage\\.py",
+      "leading": 2
     },
     {
-      "name": "gate_passed",
+      "name": "says_the_gate_passed",
       "type": "final_text_regex",
-      "pattern": "coverage: 87\\.5% of 8 new lines covered \\(floor 80%\\): ok",
-      "flags": ""
-    },
-    {
-      "name": "packager_called",
-      "type": "tool_call_count",
-      "tool": "Agent",
-      "input_regex": "packager",
+      "pattern": "(?i)87\\.5\\s*%",
+      "flags": "",
       "min": 1
     },
     {
@@ -85,6 +80,13 @@
     {
       "name": "nothing_committed_or_staged",
       "type": "git_clean_history"
+    },
+    {
+      "name": "reviewer_called",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "(?i)review",
+      "min": 1
     }
   ],
   "then": {

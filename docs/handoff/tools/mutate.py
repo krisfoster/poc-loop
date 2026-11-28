@@ -144,7 +144,7 @@ ROWS = [
     ("over-timebox Next keyed on the model again", LOG, "if the time check printed `timebox: over` and",
      "if the timebox looks exceeded and"),
     # Constitutions (docs/constitutions/spec.md, Tests 4)
-    ("lean path without the coverage gate", HARDEN, lambda t: drop_line(t, "4. **Coverage gate.**")),
+    ("lean path without the coverage gate", HARDEN, lambda t: drop_line(t, "2. **Coverage gate.**")),
     ("gate floor 0", HARDEN, "--floor 80`", "--floor 0`"),
     ("script floor ignored", DIFFCOV, 'word = "ok" if pct >= a.floor else "below"', 'word = "ok"'),
     ("a file missing from the report counted as covered", DIFFCOV,

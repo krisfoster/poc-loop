@@ -9,3 +9,13 @@ This repo is a public Claude Code plugin and one-plugin marketplace holding the 
 - Spell check: run `typos` on changed files before committing. Add intentional words to `_typos.toml`.
 - Config lives in `.env` (gitignored), loaded by `.envrc`. Secrets are 1Password references run with `op run`. Never print, cat or commit `.env`.
 - Never use em dashes in skills, agents or docs.
+
+## Issues
+
+All bugs, security findings and future features are tracked as GitHub issues on this repo, following [docs/issues.md](docs/issues.md). When you find a bug, a security problem or a follow-up feature, propose an issue for it rather than leaving it only in a findings file or handoff note.
+
+- Every issue gets exactly one type label (`bug`, `security`, `feature`, `epic`, `chore`, `dependencies`, `spike`; `bug` plus `security` is the one allowed pair) and exactly one `priority:` label (`critical`, `high`, `medium`, `low`). Features, bugs and spikes also get at least one `area:` label. No priority yet: `needs-triage`.
+- Related work goes under an issue labelled `epic`, attached as GitHub sub-issues. Order between issues is a "blocked by" dependency. Never use labels for either.
+- A security issue that could be exploited in shipped code is never opened as a public issue: use a private report (`SECURITY.md`) and open the public issue only after the fix is released. Low-risk findings (for example a vulnerable package in an eval fixture) can be public.
+- Ask before creating, editing, labelling or closing an issue: show the title, labels and body first.
+- A pull request that fixes an issue says `Fixes #<n>`.

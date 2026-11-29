@@ -83,6 +83,8 @@ python3 -m unittest discover -s tests
 
 Contributions: keep prose free of em dashes, keep skill names equal to their folder names, and never commit a sources file, connector IDs or workspace names. See `CLAUDE.md`.
 
+Bugs, security findings and features are tracked as GitHub issues with type, priority and area labels; related work is grouped under an epic with sub-issues. See [docs/issues.md](docs/issues.md). To report a vulnerability privately, see [SECURITY.md](SECURITY.md).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

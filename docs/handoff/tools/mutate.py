@@ -24,6 +24,9 @@ START = "skills/poc-start/SKILL.md"
 WF = "docs/workflow.md"
 CHECKER = "scripts/check-prereqs"
 TIME = "skills/poc-log/scripts/time_check.py"
+HARDEN = "skills/poc-harden/SKILL.md"
+DIFFCOV = "scripts/diff_coverage.py"
+COPYC = "scripts/copy-constitution"
 
 
 def move_line_before(text, line_start, before_start):
@@ -140,6 +143,23 @@ ROWS = [
      "then work out elapsed time and count entries yourself."),
     ("over-timebox Next keyed on the model again", LOG, "if the time check printed `timebox: over` and",
      "if the timebox looks exceeded and"),
+    # Constitutions (docs/constitutions/spec.md, Tests 4)
+    ("lean path without the coverage gate", HARDEN, lambda t: drop_line(t, "2. **Coverage gate.**")),
+    ("gate floor 0", HARDEN, "--floor 80`", "--floor 0`"),
+    ("script floor ignored", DIFFCOV, 'word = "ok" if pct >= a.floor else "below"', 'word = "ok"'),
+    ("a file missing from the report counted as covered", DIFFCOV,
+     "execu, covered, missing_from_report = new & code_lines(text, a.lang), set(), True",
+     "execu, covered, missing_from_report = new & code_lines(text, a.lang), new & code_lines(text, a.lang), True"),
+    ("override not logged at once", HARDEN, "Append it to `<docs>/LOG.md` at once, before packaging,",
+     "Mention it in the final report,"),
+    ("base ignored", DIFFCOV, "base = check_base(root, a.base)", "base = EMPTY_TREE"),
+    ("git-config guards dropped", DIFFCOV, 'GIT_SAFE = ["-c", "diff.mnemonicPrefix=false",', 'GIT_SAFE = [] and ["-c", "diff.mnemonicPrefix=false",'),
+    ("a lint failure no longer blocks", HARDEN, "If any fails, show at most 20 lines of its output per tool, stop, and end with",
+     "If any fails, show at most 20 lines of its output per tool, carry on, and end with"),
+    ("copy overwrites an existing constitution", COPYC, 'if [ -e "$dest" ]; then', "if false; then"),
+    ("wiring without the constitution sentence", START,
+     " Follow `poc-spec/CONSTITUTION.md`: use its tooling and write unit tests as you build, because `/spike-loop:poc-harden` blocks below 80% coverage of new code.",
+     ""),
 ]
 CONTROL = ("negative control: a harmless sentence", CP, "2. **Summary.** Print a summary",
            "2. **Summary.** Be brief. Print a summary")

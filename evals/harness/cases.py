@@ -12,7 +12,7 @@ MIN_RUN_CAP_USD = 0.10  # a first turn alone costs about $0.03, see docs/evals/s
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 ALLOWED_KEYS = {
     "id", "stage", "set", "n_runs", "prompt", "fixture", "allowed_tools", "timeout_s",
-    "max_cost_usd", "graders", "git", "description", "cwd", "add_root_dir", "hide_tools",
+    "max_cost_usd", "graders", "git", "description", "cwd", "add_root_dir", "hide_tools", "then", "setup",
 }
 REQUIRED_KEYS = ["id", "stage", "set", "prompt", "fixture", "allowed_tools", "graders"]
 
@@ -37,6 +37,9 @@ class Case:
     cwd: str = "."  # where the session starts, relative to the workspace root (a subdirectory of the fixture)
     add_root_dir: bool = False  # add the workspace root as an additional directory, like /add-dir in a session
     hide_tools: List[str] = field(default_factory=list)  # tools left off the session's PATH (harness/hidepath.py)
+    then_fixture: str = ""  # a second layer copied over the workspace after the base commit, {base} filled in
+    then_commit: bool = False  # commit the second layer, or leave it uncommitted
+    setup: List[List[str]] = field(default_factory=list)  # commands run in the workspace before the session
     description: str = ""
     source: str = field(default="", compare=False)
 
@@ -87,6 +90,17 @@ def validate(raw, path, fixtures_dir=None):
            "must be a number of at least %.2f (smaller caps stop a run on its first turn)" % MIN_RUN_CAP_USD, errors)
     _check(path, "git", isinstance(raw.get("git", True), bool), "must be true or false", errors)
     _check(path, "add_root_dir", isinstance(raw.get("add_root_dir", False), bool), "must be true or false", errors)
+    then = raw.get("then")
+    if then is not None:
+        ok = isinstance(then, dict) and set(then) == {"fixture", "commit"} and isinstance(then.get("fixture"), str) \
+            and ID_RE.match(then.get("fixture") or "") and isinstance(then.get("commit"), bool)
+        if _check(path, "then", ok, "must be {\"fixture\": <fixture directory>, \"commit\": true or false}", errors) \
+                and fixtures_dir is not None:
+            _check(path, "then", (Path(fixtures_dir) / then["fixture"]).is_dir(), "no such fixture directory", errors)
+    setup = raw.get("setup", [])
+    _check(path, "setup", isinstance(setup, list) and all(
+        isinstance(cmd, list) and cmd and all(isinstance(a, str) and a for a in cmd) for cmd in setup),
+        "must be a list of commands, each a non-empty list of strings", errors)
     hide = raw.get("hide_tools", [])
     _check(path, "hide_tools", isinstance(hide, list) and all(isinstance(t, str) and t and "/" not in t for t in hide),
            "must be a list of tool names (no paths)", errors)
@@ -120,6 +134,8 @@ def validate(raw, path, fixtures_dir=None):
         allowed_tools=list(tools), graders=list(specs), n_runs=n_runs, timeout_s=timeout,
         max_cost_usd=float(cap), git=raw.get("git", True), cwd=str(Path(cwd)) if cwd != "." else ".",
         add_root_dir=raw.get("add_root_dir", False), hide_tools=list(raw.get("hide_tools", [])),
+        then_fixture=(raw.get("then") or {}).get("fixture", ""), then_commit=(raw.get("then") or {}).get("commit", False),
+        setup=[list(cmd) for cmd in raw.get("setup", [])],
         description=raw.get("description", ""), source=str(path),
     ), []
 

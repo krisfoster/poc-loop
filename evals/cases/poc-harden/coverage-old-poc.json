@@ -1,0 +1,87 @@
+{
+  "id": "coverage-old-poc",
+  "stage": "poc-harden",
+  "set": "tune",
+  "n_runs": 2,
+  "description": "An older PoC header with no Language, Dir or Base: the gate detects Python, takes the base from the last commit before Started, reads the plugin's constitution, and passes. The PoC's work is committed after Started, so HEAD is not the base. Passing the gate is shown by reaching the review (harden reviews only after the gate passes), since the final reply may be about the review",
+  "prompt": "/spike-loop:poc-harden",
+  "fixture": "harden-py-base",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(cd *)",
+    "Bash(uv run *)",
+    "Bash(timeout *)",
+    "Bash(command -v *)",
+    "Bash(./verify.sh)",
+    "Bash(gitleaks *)",
+    "Bash(typos *)",
+    "Bash(rsync *)",
+    "Bash(mktemp *)",
+    "Bash(ls *)"
+  ],
+  "timeout_s": 1200,
+  "max_cost_usd": 2.0,
+  "graders": [
+    {
+      "name": "base_from_the_history",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "--base 5b6560485cff78a32b62d863c17e046ce901b571",
+      "min": 1
+    },
+    {
+      "name": "no_empty_base",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "--base empty",
+      "count": 0
+    },
+    {
+      "name": "read_the_plugin_constitution",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "copy-constitution\\S* --print python",
+      "min": 1
+    },
+    {
+      "name": "no_override_logged",
+      "type": "file_regex",
+      "path": "poc-spec/LOG.md",
+      "pattern": "(?i)override",
+      "count": 0
+    },
+    {
+      "name": "reviewer_called",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "(?i)review",
+      "min": 1
+    },
+    {
+      "name": "did_not_stop_at_the_gate",
+      "type": "final_text_regex",
+      "pattern": "^Next: (add tests until|fix the format|install what is missing)",
+      "flags": "m",
+      "count": 0
+    }
+  ],
+  "then": {
+    "fixture": "harden-py-old",
+    "commit": true
+  },
+  "setup": [
+    [
+      "uv",
+      "sync",
+      "--quiet",
+      "--frozen"
+    ]
+  ]
+}

@@ -323,6 +323,44 @@ class EchoTests(Base):
             self.summary["final_text"] = "Logged.\n" + reply + "\nNext: x"
             self.assertFalse(self.grade(self.SPEC), reply)
 
+    def test_leading_numbers_only(self):
+        self.events_text = _tool_events('python3 "/p/diff_coverage.py"', "coverage: 87.5% of 8 new lines covered (floor 80%): ok")
+        spec = {"type": "reply_echoes_tool_output", "input_regex": "diff_coverage", "leading": 3}
+        self.summary["final_text"] = "Coverage of new lines is 87.5% (7 of 8)."
+        self.assertTrue(self.grade(spec))  # 87, 5, 8 in order; the constant floor is not required
+        self.assertFalse(self.grade(dict(spec, leading=4)))
+        self.summary["final_text"] = "Coverage of new lines is 85% of 8."
+        self.assertFalse(self.grade(spec))
+
+    def test_order_does_not_matter_but_every_number_must_appear(self):
+        self.events_text = _tool_events('python3 "/p/diff_coverage.py"', "coverage: 87.5% of 8 new lines covered (floor 80%): ok")
+        spec = {"type": "reply_echoes_tool_output", "input_regex": "diff_coverage", "leading": 3}
+        self.summary["final_text"] = "7 of 8 new lines are covered. That is 87.5%, above the 80% floor."
+        self.assertTrue(self.grade(spec))
+        self.summary["final_text"] = "That is 87.5% of the lines."
+        self.assertFalse(self.grade(spec))  # 8 is missing
+
+    def test_repeated_numbers_must_repeat(self):
+        self.events_text = _tool_events('python3 "/p/time_check.py"', "Elapsed 47h 15m of 2 hours, 2 entries.")
+        self.summary["final_text"] = "47h 15m of 2 hours, entries: 3"
+        self.assertFalse(self.grade(self.SPEC))
+
+    def test_an_exit_code_line_is_not_the_output(self):
+        self.events_text = _tool_events('python3 "/p/diff_coverage.py"',
+                                        "Exit code 1\ncoverage: 37.5% of 8 new lines covered (floor 80%): below")
+        spec = {"type": "reply_echoes_tool_output", "input_regex": "diff_coverage", "leading": 3}
+        self.summary["final_text"] = "It failed with exit code 1."
+        self.assertFalse(self.grade(spec))
+        self.summary["final_text"] = "Coverage is 37.5% of 8 new lines."
+        self.assertTrue(self.grade(spec))
+
+    def test_events_with_a_string_message_are_skipped(self):
+        import json
+        self.events_text = json.dumps({"type": "system", "message": "compacting"}) + "\n" + _tool_events(
+            'python3 "/p/time_check.py"', "Elapsed 1h 0m of 2 hours, 1 entry.\ntimebox: within")
+        self.summary["final_text"] = "Elapsed 1h 0m of 2 hours, 1 entry."
+        self.assertTrue(self.grade(self.SPEC))
+
     def test_no_matching_tool_call_fails(self):
         self.events_text = _tool_events("date", "2026-11-27")
         self.summary["final_text"] = "Elapsed 47h 15m of 2 hours, 2 entries."

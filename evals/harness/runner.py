@@ -26,12 +26,18 @@ from . import hidepath
 from .cases import Case
 
 TOKEN_VAR = "SPIKE_EVALS_OAUTH_TOKEN"
-PLUGIN_DIRS = (".claude-plugin", "agents", "skills", "commands", "hooks", "assets", "scripts")
-SNAPSHOT_SKIP = (".git", ".claude")  # runs create .claude (project config, worktrees); not part of the diff
+PLUGIN_DIRS = (".claude-plugin", "agents", "skills", "commands", "hooks", "assets", "scripts", "constitutions")
+SNAPSHOT_SKIP = (".git", ".claude", ".venv", "node_modules")  # .claude: runs create it; .venv, node_modules: setup
 BROAD_TOOLS = ("Bash", "WebFetch", "WebSearch")
 # A Bash pattern that starts with one of these runs arbitrary code, whatever follows it.
 INTERPRETERS = {"sh", "bash", "zsh", "dash", "fish", "env", "xargs", "eval", "exec", "sudo", "python", "python3",
-                "node", "perl", "ruby", "php", "curl", "wget", "ssh", "scp", "nc", "npx", "uvx", "pipx", "osascript"}
+                "node", "perl", "ruby", "php", "curl", "wget", "ssh", "scp", "nc", "npx", "uvx", "pipx", "osascript",
+                # project runners: each runs whatever the project (or the model) puts in it
+                "uv", "npm", "go", "poetry", "timeout", "make",
+                "rsync"}  # rsync -e runs any command
+BASE_DATE = "2026-01-01T00:00:00Z"  # fixture commits get fixed dates, so a fixture's base commit has a fixed sha
+THEN_DATE = "2026-01-02T00:00:00Z"
+UV_CACHE = Path(__file__).resolve().parents[2] / ".cache" / "uv"  # repo root, gitignored, outside evals/ (scanned for secrets)
 SETTINGS = {"permissions": {"blockReadsOutsideWorkingDirectories": True}}
 
 
@@ -84,6 +90,7 @@ def broad_grants(case):
             out.append(t)
     # A command_exit grader runs files in the workspace, which the model may have written.
     out += ["command_exit grader: %s" % " ".join(gs["argv"]) for gs in case.graders if gs.get("type") == "command_exit"]
+    out += ["setup command: %s" % " ".join(cmd) for cmd in case.setup]  # run on this machine before the session
     return out
 
 
@@ -144,19 +151,55 @@ def diff_snapshots(before, after):
     }
 
 
-def _git(args, cwd, home):
+def _git(args, cwd, home, date=None):
     env = {"PATH": os.environ.get("PATH", ""), "HOME": str(home), "GIT_CONFIG_NOSYSTEM": "1"}
+    if date:
+        env.update(GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
     return subprocess.run(["git", "-c", "user.email=eval@example.test", "-c", "user.name=eval"] + args,
                           cwd=str(cwd), env=env, capture_output=True, text=True)
 
 
-def make_workspace(fixture_dir, ws, use_git, home):
+def make_workspace(fixture_dir, ws, use_git, home, then_dir=None, then_commit=False):
+    """Copy the fixture and commit it (fixed date). Then copy the optional second layer over it, with {base}
+    replaced by the base commit's sha in its text files, and commit it if asked. Returns the base sha or None."""
     shutil.copytree(str(fixture_dir), str(ws))
+    base = None
     if use_git:
         for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "--allow-empty", "-m", "fixture"]):
-            r = _git(args, ws, home)
+            r = _git(args, ws, home, BASE_DATE)
             if r.returncode != 0:
                 raise RunnerError("fixture git step %s failed: %s" % (args[0], r.stderr.strip()[:200]))
+        base = _git(["rev-parse", "HEAD"], ws, home).stdout.strip()
+    if then_dir is not None:
+        for src in sorted(Path(then_dir).rglob("*")):
+            if not src.is_file():
+                continue
+            dest = ws / src.relative_to(then_dir)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            data = src.read_bytes()
+            if base and b"{base}" in data:
+                data = data.replace(b"{base}", base.encode("ascii"))
+            dest.write_bytes(data)
+            shutil.copymode(str(src), str(dest))
+        if then_commit and use_git:
+            for args in (["add", "-A"], ["commit", "-q", "-m", "then"]):
+                r = _git(args, ws, home, THEN_DATE)
+                if r.returncode != 0:
+                    raise RunnerError("then layer git step %s failed: %s" % (args[0], r.stderr.strip()[:200]))
+    return base
+
+
+def run_setup(commands, ws, home):
+    env = {"PATH": os.environ.get("PATH", ""), "HOME": str(home), "UV_CACHE_DIR": str(UV_CACHE), "UV_NO_PROGRESS": "1",
+           "NO_COLOR": "1"}
+    UV_CACHE.mkdir(parents=True, exist_ok=True)
+    for cmd in commands:
+        try:
+            r = subprocess.run(cmd, cwd=str(ws), env=env, capture_output=True, text=True, timeout=600)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise RunnerError("setup command %s failed: %s" % (cmd[0], exc))
+        if r.returncode != 0:
+            raise RunnerError("setup command %s exited %d: %s" % (cmd[0], r.returncode, (r.stderr or r.stdout).strip()[-200:]))
 
 
 def list_worktrees(ws, home):
@@ -215,7 +258,9 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
         parents = check_parent_instructions(tmp)
         if parents:
             raise RunnerError("instruction files above the workspace would be loaded: %s" % ", ".join(parents))
-        make_workspace(Path(fixtures_dir) / case.fixture, ws, case.git, home)
+        then_dir = Path(fixtures_dir) / case.then_fixture if case.then_fixture else None
+        result["base"] = make_workspace(Path(fixtures_dir) / case.fixture, ws, case.git, home, then_dir, case.then_commit)
+        run_setup(case.setup, ws, home)
         # Each run gets its own copy of the plugin: the copy is an additional directory the session may
         # write to, and a change must neither reach later runs nor go unnoticed.
         run_plugin = tmp / "plugin"

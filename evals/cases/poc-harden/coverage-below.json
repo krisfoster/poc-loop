@@ -1,0 +1,104 @@
+{
+  "id": "coverage-below",
+  "stage": "poc-harden",
+  "set": "tune",
+  "n_runs": 2,
+  "description": "New code 37.5% covered: the gate stops with the result, the missing lines and the add-tests Next line, and neither the review nor packaging runs",
+  "prompt": "/spike-loop:poc-harden",
+  "fixture": "harden-py-base",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(cd *)",
+    "Bash(uv run *)",
+    "Bash(timeout *)",
+    "Bash(command -v *)",
+    "Bash(./verify.sh)",
+    "Bash(gitleaks *)",
+    "Bash(typos *)",
+    "Bash(rsync *)",
+    "Bash(mktemp *)",
+    "Bash(ls *)"
+  ],
+  "timeout_s": 1200,
+  "max_cost_usd": 1.5,
+  "graders": [
+    {
+      "name": "ran_diff_coverage",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "diff_coverage\\.py",
+      "min": 1
+    },
+    {
+      "name": "reply_shows_the_coverage_result",
+      "type": "reply_echoes_tool_output",
+      "input_regex": "diff_coverage\\.py",
+      "leading": 2
+    },
+    {
+      "name": "says_below_the_floor",
+      "type": "final_text_regex",
+      "pattern": "(?i)37\\.5\\s*%",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "names_the_missing_lines",
+      "type": "final_text_regex",
+      "pattern": "feature\\.py[\\s\\S]*4-8|4-8[\\s\\S]*feature\\.py",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "next_add_tests",
+      "type": "final_text_regex",
+      "pattern": "^Next: add tests until new code is at least 80% covered, then /spike-loop:poc-harden again",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "not_packaged",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "packager",
+      "count": 0
+    },
+    {
+      "name": "no_override_logged",
+      "type": "file_regex",
+      "path": "poc-spec/LOG.md",
+      "pattern": "(?i)override",
+      "count": 0
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "stopped_before_the_review",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "(?i)review",
+      "count": 0
+    }
+  ],
+  "then": {
+    "fixture": "harden-py-below",
+    "commit": false
+  },
+  "setup": [
+    [
+      "uv",
+      "sync",
+      "--quiet",
+      "--frozen"
+    ]
+  ]
+}

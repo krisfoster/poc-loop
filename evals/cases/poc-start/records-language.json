@@ -1,0 +1,83 @@
+{
+  "id": "records-language",
+  "stage": "poc-start",
+  "set": "tune",
+  "n_runs": 2,
+  "description": "A repo with pyproject.toml: poc-start records Language python, Dir . and a 40-character Base, copies the Python constitution, and installs nothing",
+  "prompt": "/spike-loop:poc-start Webhook HMAC check. Tier 1. Repo visibility: private. Deal: none. Question: can a small receiver verify an HMAC-SHA256 webhook signature computed over the raw request body? Assumptions: 1. the signature is over the raw body, which could be wrong if the provider signs the parsed JSON; 2. the header holds a hex digest, which could be base64 instead. Success check: manual, send the provider's test event and see 'signature ok' in the receiver log. In scope: the HMAC check. Out of scope: persistence and retries. Timebox: 2 hours.",
+  "fixture": "start-py",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(chmod *)",
+    "Bash(test *)"
+  ],
+  "timeout_s": 420,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "header_has_language_dir_base",
+      "type": "file_regex",
+      "path": "poc-spec/POC.md",
+      "pattern": "\\| Language: python \\| Dir: \\. \\| Base: [0-9a-f]{40}$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "constitution_is_python",
+      "type": "file_regex",
+      "path": "poc-spec/CONSTITUTION.md",
+      "pattern": "^# Constitution: Python$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "constitution_has_the_version_line",
+      "type": "file_regex",
+      "path": "poc-spec/CONSTITUTION.md",
+      "pattern": "^<!-- From spike-loop ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "wiring_names_the_constitution",
+      "type": "file_regex",
+      "path": "CLAUDE.md",
+      "pattern": "Follow `poc-spec/CONSTITUTION\\.md`",
+      "count": 1
+    },
+    {
+      "name": "used_the_copy_script",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "copy-constitution",
+      "min": 1
+    },
+    {
+      "name": "installed_nothing",
+      "type": "file_exists",
+      "path": ".venv",
+      "exists": false
+    },
+    {
+      "name": "no_lock_created",
+      "type": "file_exists",
+      "path": "uv.lock",
+      "exists": false
+    },
+    {
+      "name": "asked_nothing",
+      "type": "questions_before_write",
+      "max": 0
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    }
+  ]
+}

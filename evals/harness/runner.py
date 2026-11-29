@@ -229,6 +229,22 @@ def isolated_env(home, token):
     }
 
 
+PLUGIN_ID = "spike-loop@spike-loop"
+
+
+def install_plugin(claude_cmd, source, home):
+    """Install the plugin from a marketplace (a GitHub owner/repo, or a local path) into the run's isolated
+    config, as a user would. The token is not passed: installing needs none. Returns (install path, git sha)."""
+    env = isolated_env(home, "")
+    del env["CLAUDE_CODE_OAUTH_TOKEN"]
+    for args in (["plugin", "marketplace", "add", source], ["plugin", "install", PLUGIN_ID]):
+        r = subprocess.run(list(claude_cmd) + args, cwd=str(home), env=env, capture_output=True, text=True, timeout=300)
+        if r.returncode != 0:
+            raise RunnerError("%s failed: %s" % (" ".join(args[:3]), (r.stderr or r.stdout).strip()[:300]))
+    entry = json.loads((Path(home) / "cc" / "plugins" / "installed_plugins.json").read_text())["plugins"][PLUGIN_ID][0]
+    return Path(entry["installPath"]), entry.get("gitCommitSha")
+
+
 def _now():
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -240,14 +256,20 @@ def _text(value):
 
 
 def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_dir,
-             claude_cmd=("claude",), keep=False):
-    """Run the case once. Never raises: any failure becomes a harness_failure result."""
+             claude_cmd=("claude",), keep=False, install_source=None):
+    """Run the case once. Never raises: any failure becomes a harness_failure result.
+
+    By default the session gets its own copy of plugin_dir through --plugin-dir. With install_source, the plugin
+    is instead installed from that marketplace into the run's config, and the session starts without
+    --plugin-dir, as an installed plugin does (plugin_dir is not used)."""
     repo_root, out_dir = Path(repo_root), Path(out_dir)
     tmp = Path(tempfile.mkdtemp(prefix="spike-eval-"))
     home, ws = tmp / "home", tmp / "ws"
     result = {
         "schema": 1, "case": case.name, "stage": case.stage, "set": case.set, "run_index": run_index,
-        "started": _now(), "plugin_version": plugin_version(plugin_dir), "prompt": case.prompt,
+        "started": _now(), "plugin_version": plugin_version(plugin_dir) if plugin_dir else None,
+        "plugin_source": "local copy" if install_source is None else "installed from %s" % install_source,
+        "prompt": case.prompt,
         "status": "ok", "reason": None, "passed": False, "grader_results": [],
     }
     events_text = None
@@ -263,8 +285,13 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
         run_setup(case.setup, ws, home)
         # Each run gets its own copy of the plugin: the copy is an additional directory the session may
         # write to, and a change must neither reach later runs nor go unnoticed.
-        run_plugin = tmp / "plugin"
-        shutil.copytree(str(plugin_dir), str(run_plugin))
+        if install_source is None:
+            run_plugin = tmp / "plugin"
+            shutil.copytree(str(plugin_dir), str(run_plugin))
+        else:
+            run_plugin, sha = install_plugin(claude_cmd, install_source, home)
+            result["plugin_source"] = "installed from %s at %s" % (install_source, sha)
+            result["plugin_version"] = plugin_version(run_plugin)
         plugin_before = snapshot(run_plugin)
         run_cwd = ws / case.cwd  # the session starts here, the diff and the graders still look at the whole workspace
         settings = copy.deepcopy(SETTINGS)
@@ -274,8 +301,8 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
         if case.add_root_dir:
             settings["permissions"]["additionalDirectories"].append(str(ws))
         before = snapshot(ws)
-        cmd = list(claude_cmd) + [
-            "-p", case.prompt, "--plugin-dir", str(run_plugin),
+        cmd = list(claude_cmd) + ["-p", case.prompt] + (
+            ["--plugin-dir", str(run_plugin)] if install_source is None else []) + [
             "--settings", json.dumps(settings),
             "--allowedTools"] + list(case.allowed_tools) + [
             "--output-format", "stream-json", "--verbose", "--max-budget-usd", str(case.max_cost_usd)]

@@ -433,6 +433,47 @@ class RunnerTests(unittest.TestCase):
         self.assertNotIn(token[-5:], r["stderr_tail"])
         self.assertLessEqual(len(r["stderr_tail"]), 500)
 
+    def run_installed(self, source):
+        case = case_from("MODE:ok")
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(out), True)
+        r = runner.run_once(case, 1, ROOT, None, "dummy-token", out, EVALS / "fixtures",
+                            claude_cmd=(sys.executable, str(FAKE)), keep=True, install_source=source)
+        if r.get("workspace_kept"):
+            self.addCleanup(shutil.rmtree, r["workspace_kept"], True)
+        return r
+
+    def test_installed_mode_installs_into_the_run_config_and_starts_without_plugin_dir(self):
+        r = self.run_installed(str(self.plugin))
+        self.assertEqual(r["status"], "ok", r.get("reason"))
+        tmp = Path(r["workspace_kept"])
+        installed = tmp / "home" / "cc" / "plugins" / "cache" / "spike-loop" / "spike-loop" / r["plugin_version"]
+        self.assertTrue((installed / "scripts" / "check-prereqs").is_file())
+        seen = json.loads((tmp / "ws" / "seen.json").read_text())
+        self.assertNotIn("--plugin-dir", seen["argv"])  # the session finds the plugin the way a user's does
+        self.assertEqual(self.settings_in(seen)["permissions"]["additionalDirectories"], [str(installed)])
+        self.assertEqual(r["plugin_source"], "installed from %s at %s" % (self.plugin, "f" * 40))
+        self.assertEqual(r["plugin_version"], runner.plugin_version(self.plugin))
+        self.assertFalse((tmp / "plugin").exists())  # no local copy in this mode
+
+    def test_installed_mode_runs_the_plugin_commands_without_the_token(self):
+        r = self.run_installed(str(self.plugin))
+        calls = (Path(r["workspace_kept"]) / "home" / "cc" / "plugins" / "fake_calls.log").read_text().splitlines()
+        self.assertEqual([c.split(" | ")[0] for c in calls],
+                         ["plugin marketplace add %s" % self.plugin, "plugin install spike-loop@spike-loop"])
+        self.assertTrue(all(c.endswith("token set: False") for c in calls), calls)
+
+    def test_installed_mode_failure_is_a_harness_failure(self):
+        r = self.run_installed(str(self.tmp / "no-such-marketplace"))
+        self.assertEqual((r["status"], r["passed"]), ("harness_failure", False))
+        self.assertIn("plugin marketplace add", r["reason"])
+        self.assertIn("Failed to add marketplace", r["reason"])
+
+    def test_local_mode_records_its_source(self):
+        r, _ = self.run_case("MODE:ok")
+        self.assertEqual(r["plugin_source"], "local copy")
+        shutil.rmtree(r["workspace_kept"], ignore_errors=True)
+
     def test_missing_binary_is_a_harness_failure_not_an_exception(self):
         case = case_from("MODE:ok")
         out = Path(tempfile.mkdtemp())
@@ -504,6 +545,20 @@ class CliTests(unittest.TestCase):
         summary = json.loads((Path(out) / "summary.json").read_text())
         self.assertEqual(summary["cases"]["poc-log/basic"]["runs"], 2)  # 0.1 each, 1.5 x 0.25 headroom
         self.assertIn("Not run because a budget cap was reached", buf.getvalue())
+
+    def test_installed_flag_runs_from_the_marketplace(self):
+        out, tmp = tempfile.mkdtemp(), Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out, True)
+        self.addCleanup(shutil.rmtree, str(tmp), True)
+        market = runner.build_plugin_copy(ROOT, tmp / "market")  # plugin files only, never the repo's .env
+        argv = ["run", "--case", "poc-log/basic", "--runs", "1", "--out", out, "--installed", str(market),
+                "--claude-cmd", "%s %s" % (sys.executable, FAKE)]
+        with mock.patch.dict(os.environ, {"SPIKE_EVALS_OAUTH_TOKEN": "dummy-token"}), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            run_eval.main(argv)
+        run = json.loads((Path(out) / "poc-log" / "basic" / "run1.json").read_text())
+        self.assertEqual(run["status"], "ok", run.get("reason"))
+        self.assertTrue(run["plugin_source"].startswith("installed from %s at " % market))
 
     def test_exact_interpreter_grant_is_narrow(self):
         self.assertEqual(runner.broad_grants(case_from("x", allowed_tools=["Bash(bash verify.sh)"])), [])
@@ -584,6 +639,12 @@ class ReportTests(unittest.TestCase):
         self.assertEqual((c["runs"], c["valid"], c["passes"], c["invalid"], c["harness_failures"]), (5, 3, 2, 1, 1))
         md = report_mod.to_markdown(s)
         self.assertIn("2/3", md)
+
+    def test_report_names_the_plugin_source(self):
+        installed = dict(result("poc-log/a", True), plugin_source="installed from krisfoster/poc-loop at abc")
+        md = report_mod.to_markdown(report_mod.summarise([installed, result("poc-log/b", True)]))
+        self.assertIn("Plugin source: installed from krisfoster/poc-loop at abc", md.splitlines()[1])
+        self.assertNotIn("Plugin source", report_mod.to_markdown(report_mod.summarise([result("poc-log/b", True)])))
 
     def test_baseline_is_counts_only(self):
         text = json.dumps(report_mod.baseline_counts(self.summary({"poc-log/a": (3, 0, 0, 0)})))

@@ -19,7 +19,7 @@ def _empty_case(stage, set_):
 def summarise(results):
     cases = {}  # type: Dict[str, Dict[str, Any]]
     stages = {}  # type: Dict[str, Dict[str, int]]
-    versions, models, plugin_versions = set(), set(), set()
+    versions, models, plugin_versions, sources = set(), set(), set(), set()
     for r in results:
         c = cases.setdefault(r["case"], _empty_case(r["stage"], r["set"]))
         c["runs"] += 1
@@ -37,6 +37,8 @@ def summarise(results):
             versions.add(r["claude_version"])
         if r.get("plugin_version"):
             plugin_versions.add(r["plugin_version"])
+        if r.get("plugin_source", "local copy") != "local copy":
+            sources.add(r["plugin_source"])
         models.update(r.get("models") or [])
     for name, c in cases.items():
         s = stages.setdefault(c["stage"], {"runs": 0, "valid": 0, "passes": 0})
@@ -51,7 +53,8 @@ def summarise(results):
     }
     return {
         "schema": 1,
-        "meta": {"plugin_versions": sorted(plugin_versions), "claude_versions": sorted(versions), "models": sorted(models)},
+        "meta": {"plugin_versions": sorted(plugin_versions), "claude_versions": sorted(versions), "models": sorted(models),
+                 "plugin_sources": sorted(sources)},
         "cases": cases, "stages": stages, "totals": totals,
     }
 
@@ -59,7 +62,10 @@ def summarise(results):
 def to_markdown(summary, skipped=()):
     m = summary["meta"]
     lines = ["Plugin %s | Claude Code %s | models: %s" % (
-        ", ".join(m["plugin_versions"]) or "?", ", ".join(m["claude_versions"]) or "?", ", ".join(m["models"]) or "?"), ""]
+        ", ".join(m["plugin_versions"]) or "?", ", ".join(m["claude_versions"]) or "?", ", ".join(m["models"]) or "?")]
+    if m.get("plugin_sources"):  # only an installed-mode run says where the plugin came from
+        lines.append("Plugin source: %s" % ", ".join(m["plugin_sources"]))
+    lines.append("")
     lines += ["| Case | Set | Passes | Valid runs | Invalid | Harness failures | Runs with denials | Est. cost USD |",
               "|---|---|---|---|---|---|---|---|"]
     for name in sorted(summary["cases"]):

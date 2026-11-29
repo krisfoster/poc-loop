@@ -2,6 +2,16 @@
 
 Defects and doubtful claims found while building the evals. They are logged here and fixed on a separate branch, so a change in eval scores is never confused with a change to the evals.
 
+## Installed plugin, end to end (2026-11-29, issue #21)
+
+The harness gained `run --installed <marketplace>`: each run installs the plugin into its own isolated config with `claude plugin marketplace add` and `claude plugin install spike-loop@spike-loop`, and the session starts without `--plugin-dir`. Run with `--installed krisfoster/poc-loop` (the GitHub marketplace, installing 0.5.0 at `dd5e51a`) on Claude Code 2.1.325, 1 run each:
+
+- **All 5 passed** ($0.60): `poc-log/basic`, `poc-start/records-language`, `poc-harden/coverage-ok`, `poc-checkpoint/harden`, `poc-sources/missing-python`.
+- **Scripts ran from the installed cache** (`<config>/plugins/cache/spike-loop/spike-loop/0.5.0/`): `check-prereqs` in all five, `time_check.py`, `copy-constitution` and `diff_coverage.py` where the case uses them. `${CLAUDE_PLUGIN_ROOT}` resolved to the cache, and no call to a plugin script was denied, so the `allowed-tools` rules match an installed path. The `spike-loop:reviewer-lite` agent resolved from the installed plugin.
+- The 3 permission denials were the known kinds, the same as with a local copy: `cat >> LOG.md` and a `D=...; git ...` chain, both recovered from.
+- **Observed:** the install copies the whole repository into the user's plugin cache, because the marketplace source is `./`: 2.1 MB and 258 files, of which `evals/` (868 KB), `docs/` (640 KB) and `tests/` (224 KB) are never used by the plugin.
+- **Not checked:** an interactive session (trust and permission prompts), Windows, and a user setup without the harness's read block (the harness adds the install path to `additionalDirectories`, as it does for a local copy).
+
 ## F1: `/spike-loop:poc-build` does not run in a worktree (observed, headless only so far)
 
 - **Claim:** `README.md` ("in a git worktree"), `docs/workflow.md` ("own worktree") and `skills/poc-build/SKILL.md` ("in an isolated worktree") say the implementer runs isolated. `agents/implementer.md:7` sets `isolation: worktree`.

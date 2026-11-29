@@ -98,7 +98,7 @@ def cmd_run(args):
     claude_cmd = tuple(args.claude_cmd.split()) if args.claude_cmd else ("claude",)
     spent, skipped, results = 0.0, [], []
     try:
-        plugin_dir = runner.build_plugin_copy(REPO, plugin_tmp / "plugin")
+        plugin_dir = None if args.installed else runner.build_plugin_copy(REPO, plugin_tmp / "plugin")
         stopped = False
         for c in cases:
             n = args.runs or c.n_runs
@@ -110,7 +110,8 @@ def cmd_run(args):
                     skipped.append("%s (from run %d)" % (c.name, i))
                     stopped = True  # the suite stops when the cap is reached, later cases do not sneak in
                     break
-                r = runner.run_once(c, i, REPO, plugin_dir, token, out, FIXTURES_DIR, claude_cmd, args.keep)
+                r = runner.run_once(c, i, REPO, plugin_dir, token, out, FIXTURES_DIR, claude_cmd, args.keep,
+                                    install_source=args.installed)
                 results.append(r)
                 # Caps are soft and a run with no result may still have spent money, so an unknown cost counts as the cap.
                 spent += r["cost_usd"] if r.get("cost_usd") is not None else c.max_cost_usd
@@ -189,6 +190,9 @@ def main(argv=None):
     r.add_argument("--keep", action="store_true", help="keep each run's temporary workspace and print nothing secret")
     r.add_argument("--unsandboxed-ok", action="store_true", help="allow cases that grant Bash, WebFetch or WebSearch without a sandbox")
     r.add_argument("--claude-cmd", help="command to run instead of `claude` (used by the tests)")
+    r.add_argument("--installed", metavar="MARKETPLACE",
+                   help="install the plugin in each run from this marketplace (a GitHub owner/repo, or a local path) "
+                        "instead of passing a local copy with --plugin-dir")
     sub.add_parser("report").add_argument("result_dir")
     b = sub.add_parser("baseline")
     b.add_argument("result_dir")

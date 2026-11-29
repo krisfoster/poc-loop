@@ -49,9 +49,14 @@
 - **Wording, as for F2:** the harden replies summarised the coverage script's output instead of printing it as it is. Following the maintainer's F2 decision, the cases check the numbers, the files and the missing lines, not the wording.
 - Measured costs: a harden run that stops at the gate about $0.10 to $0.12 (Sonnet, no review); one that passes the gate and runs the review about $0.16 to $0.17; `poc-start/records-language` (Opus) about $0.26.
 
-## Open: an intermittent checker test error (2026-11-28)
+## Fixed: an intermittent checker test error (2026-11-28, root cause 2026-11-29)
 
-`tests/test_check_prereqs.py` `CheckerTests.test_output_holds_no_path_or_environment_value` errored in two full-suite runs (once while the mutation harness ran alongside, once alone) and passed in the next two full-suite runs, three runs of its file and a run on its own. No traceback was captured. The likeliest cause is its 60-second subprocess timeout under load (it probes ten system tools), but that is not confirmed, so nothing was changed to hide it.
+`tests/test_check_prereqs.py` `CheckerTests.test_output_holds_no_path_or_environment_value` errored in two full-suite runs and passed in others. The first guess, its 60-second subprocess timeout, was wrong.
+
+- **Symptom:** the test passed; its `tearDown` raised `OSError: [Errno 66] Directory not empty` on `<tmp>/Library/Application Support/go/telemetry`, so unittest reported an error, not a failure. Reproduced 2 in 25 and 1 in 40 runs of the test alone.
+- **Cause:** the test points `HOME` at its temporary directory and probes the real `go`. Since Go 1.23 every `go` command starts telemetry, and unless the mode is `off` it starts a detached child (`GO_TELEMETRY_CHILD=1`, `x/telemetry/start.go`) that does not hold stdout, so the checker's `$(go version)` returns at once while the child keeps writing (`go/telemetry/upload` appeared after `go` exited in 40 of 40 runs). When the child adds an entry between `rmtree` listing a directory and removing it, `rmtree` fails. Any delay in `tearDown` hides it (0 in 30 with one `ps` call first), and a slower child recreates the directory after a clean `rmtree`, leaving a stray `Library/` in the system temp directory.
+- **Fix:** `tests/go_telemetry.py` writes `off` to the telemetry mode file (macOS and Linux locations) in the temporary HOME before any real `go` runs, in `CheckerTests` and in `test_diff_coverage.py` `test_real_go_profile` (same race, with `go test`). With it, no entry was written after `go` exited in 40 of 40 runs, and the test passed 60 of 60. A new test, `test_go_leaves_nothing_running_in_the_temporary_home`, fails 5 of 5 with the helper made a no-op and passes 5 of 5 with it.
+- Real use is not affected: the checker runs with the user's own HOME, where Go's telemetry files belong.
 
 ## Phase 7: implementation review fixes (2026-11-28)
 

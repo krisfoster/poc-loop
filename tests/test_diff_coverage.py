@@ -12,6 +12,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tests"))
+import go_telemetry  # noqa: E402
 SCRIPT = ROOT / "scripts" / "diff_coverage.py"
 HAVE_GIT = shutil.which("git") is not None
 
@@ -400,6 +402,7 @@ class RealReportTests(Base):
                                         "func TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal()\n\t}\n}\n")
         env = dict(self.env, GOFLAGS="-mod=mod", GOCACHE=str(self.tmp / "gocache"), GOPATH=str(self.tmp / "gopath"),
                    GOTOOLCHAIN="local")
+        go_telemetry.switch_off(self.tmp)  # HOME: no telemetry child racing tearDown
         r = subprocess.run(["go", "test", "-coverprofile=coverage.out", "./..."], cwd=str(self.repo), env=env,
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout[-500:] + r.stderr[-500:])

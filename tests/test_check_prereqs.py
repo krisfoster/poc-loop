@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -15,6 +16,9 @@ ROOT = HERE.parent
 CHECKER = ROOT / "scripts" / "check-prereqs"
 sys.path.insert(0, str(ROOT / "evals"))
 from harness import hidepath  # noqa: E402
+
+sys.path.insert(0, str(HERE))
+import go_telemetry  # noqa: E402
 
 SYSTEM_TOOLS = ("git", "python3", "rsync", "gitleaks", "typos", "uv", "node", "npm", "go", "golangci-lint")
 PROJECT_TOOLS = ("python-test", "ruff", "mypy", "prettier", "eslint", "tsc")
@@ -31,6 +35,7 @@ def commands():
 class CheckerTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
+        go_telemetry.switch_off(self.tmp)  # HOME for the checker, which runs the real go
         self.before = set(os.listdir(str(self.tmp)))
 
     def tearDown(self):
@@ -148,6 +153,18 @@ class CheckerTests(unittest.TestCase):
             self.assertNotIn(str(self.tmp), text)
             self.assertNotIn("do-not-print-me", text)
             self.assertNotIn(os.path.expanduser("~"), text)
+
+    @unittest.skipUnless(shutil.which("go"), "go needed")
+    def test_go_leaves_nothing_running_in_the_temporary_home(self):
+        # With telemetry on, go starts a detached child that writes under HOME after go exits, and
+        # tearDown's rmtree raced it (docs/constitutions/findings.md).
+        def entries():
+            return sorted(os.path.join(r, n) for r, ds, fs in os.walk(str(self.tmp)) for n in ds + fs)
+        subprocess.run(["go", "version"], env={"PATH": os.environ.get("PATH", ""), "HOME": str(self.tmp)},
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60)
+        at_exit = entries()
+        time.sleep(1)
+        self.assertEqual(entries(), at_exit)
 
     def test_writes_nothing(self):
         self.run_checker("poc-harden", "git", "rsync", hide=["rsync"])

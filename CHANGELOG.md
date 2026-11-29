@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Evals: `run --installed <marketplace>`** installs the plugin in each run from a marketplace (GitHub `owner/repo` or a local path) and starts the session without `--plugin-dir`, to test the plugin as a user gets it. First use (#21): 5 cases, plugin 0.5.0 installed from `krisfoster/poc-loop`, all passed; the plugin scripts ran from the installed cache with no denials. See `docs/evals/findings.md`.
 - **Eval fixture: pytest advisory fixed** (#30, GHSA-6w46-j5rx-g56g). The `harden-py-base` fixture allowed Python 3.9, so its lock held pytest 8.4.2 for 3.9 (pytest 9, which has the fix, needs 3.10). The fixture now requires Python 3.10 or later and locks pytest 9.2.0 only; the re-lock removed only the 3.9 entries. The fixture's base commit changed, so `poc-harden/coverage-old-poc` and its self-check are re-pinned. A new test, `tests/test_fixture_locks.py`, fails if a fixture lock holds a version with a known advisory. Nothing shipped in the plugin used this lock.
 
 ## 0.5.0

@@ -28,6 +28,8 @@ python3 evals/run_eval.py compare evals/baselines/<version>.json evals/results/<
 
 `compare` exits 0 when nothing fell, 1 on a regression, and 3 when a case could not be judged (no valid runs, absent from the new results unless `--allow-missing`, or needing a rerun). Exit 3 is not a pass. Stage pools use only cases present on both sides in the same set.
 
+`run --installed <marketplace>` tests the plugin as a user gets it: each run installs it into its own isolated config with `claude plugin marketplace add <marketplace>` and `claude plugin install spike-loop@spike-loop` (no token passed), and the session starts without `--plugin-dir`. The marketplace is a GitHub `owner/repo` (`krisfoster/poc-loop` installs what is on its default branch, not your working tree) or a local path. The run's JSON records `plugin_source` with the installed commit, and the report prints it.
+
 Runs write per-run JSON and an event log under `evals/results/` (gitignored). The token is redacted from both, but model output, prompts and tool inputs are kept, so treat results as private. `summary.md` is the table. A committed baseline holds counts only. `run` exits 2 if the suite cap stopped it, and always writes the summary for the runs it did.
 
 ## How a run is isolated

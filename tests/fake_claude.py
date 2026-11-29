@@ -16,8 +16,40 @@ def emit(obj):
     print(json.dumps(obj), flush=True)
 
 
+def plugin_command(argv):
+    """`plugin marketplace add <path>` and `plugin install <id>`, for a local-path marketplace only. Install copies
+    the marketplace into the config's plugin cache and records it in installed_plugins.json, as Claude Code does.
+    A source that is not a directory fails, like an unreachable marketplace."""
+    plugins = os.path.join(os.environ["CLAUDE_CONFIG_DIR"], "plugins")
+    os.makedirs(plugins, exist_ok=True)
+    record = os.path.join(plugins, "fake_marketplace")
+    with open(os.path.join(plugins, "fake_calls.log"), "a") as f:
+        f.write(" ".join(argv) + " | token set: %s\n" % bool(os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")))
+    if argv[:3] == ["plugin", "marketplace", "add"]:
+        if not os.path.isdir(argv[3]):
+            sys.stderr.write("Failed to add marketplace: %s\n" % argv[3])
+            sys.exit(1)
+        with open(record, "w") as f:
+            f.write(argv[3])
+        return
+    if argv[:2] == ["plugin", "install"]:
+        source = open(record).read()
+        with open(os.path.join(source, ".claude-plugin", "plugin.json")) as f:
+            version = json.load(f)["version"]
+        dest = os.path.join(plugins, "cache", "spike-loop", "spike-loop", version)
+        shutil.copytree(source, dest, ignore=shutil.ignore_patterns(".git"))
+        with open(os.path.join(plugins, "installed_plugins.json"), "w") as f:
+            json.dump({"version": 2, "plugins": {argv[2]: [{"scope": "user", "installPath": dest, "version": version,
+                                                           "gitCommitSha": "f" * 40}]}}, f)
+        return
+    sys.exit(2)
+
+
 def main():
     argv = sys.argv[1:]
+    if argv[:1] == ["plugin"]:
+        plugin_command(argv)
+        return
     prompt = argv[argv.index("-p") + 1] if "-p" in argv else ""
     mode = prompt.split()[0].replace("MODE:", "") if prompt.startswith("MODE:") else "ok"
     plugin_dir = argv[argv.index("--plugin-dir") + 1] if "--plugin-dir" in argv else ""

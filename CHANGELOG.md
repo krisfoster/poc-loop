@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Eval fixture: pytest advisory fixed** (#30, GHSA-6w46-j5rx-g56g). The `harden-py-base` fixture allowed Python 3.9, so its lock held pytest 8.4.2 for 3.9 (pytest 9, which has the fix, needs 3.10). The fixture now requires Python 3.10 or later and locks pytest 9.2.0 only; the re-lock removed only the 3.9 entries. The fixture's base commit changed, so `poc-harden/coverage-old-poc` and its self-check are re-pinned. A new test, `tests/test_fixture_locks.py`, fails if a fixture lock holds a version with a known advisory. Nothing shipped in the plugin used this lock.
+
 ## 0.5.0
 
 - **Language constitutions.** A PoC in Python, Node/TypeScript or Go now follows a constitution for its language (`constitutions/`): its formatter, linter, type checker, test runner and coverage report, with `uv` as the default for Python and `npm exec --no` (never bare `npx`) for Node. Python code must be fully typed, tests included, and avoid `Any`: the type check is `mypy --strict --disallow-any-explicit` (plain `mypy` passes untyped code, checked with mypy 2.4.1), a justified `Any` is marked `# type: ignore[explicit-any]` with a reason, and an existing untyped codebase can exempt its old modules in `pyproject.toml`. `/spike-loop:poc-start` records the PoC's `Language`, `Dir` and the commit it starts from (`Base`) on the `POC.md` header line, copies the constitution to `poc-spec/CONSTITUTION.md` (`scripts/copy-constitution`, never overwriting), and the `CLAUDE.md` wiring tells every session to follow it. `/spike-loop:poc-build` passes its Tooling and Tests rules to the implementer.

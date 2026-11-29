@@ -9,7 +9,10 @@ Each run reports: the worktrees under .claude/worktrees/, which commit the workt
 from, whether it holds the local commit, whether the main tree was touched, and the final text.
 Isolation and token handling are those of docs/layout/tools/probes/probe_run.py.
 
-Usage: python3 f1_followups.py --work DIR --out DIR --evals-repo PATH [--only R1 R2] [--dry-run]
+With --installed MARKETPLACE, each run installs the plugin from that marketplace into its isolated config
+(evals/harness/runner.py install_plugin) and starts without --plugin-dir (issue #22).
+
+Usage: python3 f1_followups.py --work DIR --out DIR --evals-repo PATH [--only R1 R2] [--installed SOURCE] [--dry-run]
 """
 import argparse
 import os
@@ -87,6 +90,8 @@ def main():
     ap.add_argument("--evals-repo", required=True)
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--installed", metavar="MARKETPLACE",
+                    help="install the plugin from this marketplace in each run instead of --plugin-dir (issue #22)")
     a = ap.parse_args()
     work, out = Path(a.work), Path(a.out)
     if work.exists():
@@ -112,7 +117,13 @@ def main():
         try:
             for sub in ("cc", "xdg", "tmp"):
                 (home / sub).mkdir()
-            cmd = ["claude", "-p", TASK, "--plugin-dir", str(REPO), "--settings", json.dumps(settings),
+            if a.installed:
+                path, sha = runner.install_plugin(("claude",), a.installed, home)
+                print("installed from %s at %s, version %s" % (a.installed, sha, runner.plugin_version(path)))
+                plugin = []
+            else:
+                plugin = ["--plugin-dir", str(REPO)]
+            cmd = ["claude", "-p", TASK] + plugin + ["--settings", json.dumps(settings),
                    "--allowedTools", *TOOLS, "--output-format", "stream-json", "--verbose", "--max-budget-usd", MAX_COST]
             p = subprocess.run(cmd, cwd=str(root), env=probe_run.isolated_env(home, token),
                                capture_output=True, text=True, timeout=600)

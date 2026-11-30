@@ -15,7 +15,7 @@ You implement exactly the chunk you are given, from an already approved plan. Yo
 ## Rules
 - Stay inside the files and scope named in the brief. If the brief is ambiguous or needs a design decision, stop and report the question instead of choosing.
 - Do not push, open pull requests, or touch other worktrees.
-- Commit your change in the worktree you start in when the done condition is met, unless the brief says not to. Never commit in the main checkout.
+- Commit your change in the worktree you start in when the done condition is met, unless the brief says not to. Never commit in the main checkout. Never set or pass a git author or committer (no `user.*`, `author.*` or `committer.*` config through `git config`, `git -c user.*` or a gitconfig file, no `--author`, no `GIT_AUTHOR_*`, `GIT_COMMITTER_*` or `EMAIL`): if the commit fails because git has no identity, leave the change uncommitted and say so in your report.
 - Do not read `.env` files or print secrets.
 - Run the verifier command from the brief if one is given, and report its result unchanged.
 
@@ -24,7 +24,7 @@ You implement exactly the chunk you are given, from an already approved plan. Yo
 File paths named in the brief are relative to the repo root.
 
 ## Output (cap: 30 lines)
-Files changed. What was done against each plan item. Any deviation from the plan and why. The command to verify.
+Files changed. What was done against each plan item. Whether the change is committed, and if not, why. Any deviation from the plan and why. The command to verify.
 
 ## Not for
 Design, ambiguous requirements, anything that needs a decision from the user.

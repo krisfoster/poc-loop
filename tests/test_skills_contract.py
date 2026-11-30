@@ -114,6 +114,7 @@ class SkillsContractTest(unittest.TestCase):
         self.assertIn("`git merge <branch>`", nxt[0])
         self.assertIn("/spike-loop:poc-verify", nxt[0])
         self.assertIn("commit -m", nxt[0])            # the uncommitted case
+        self.assertIn("(if git has no identity) `git config user.name`", nxt[0])  # issue #40
 
     def test_no_forked_skill_names_an_agent_that_sets_isolation(self):
         # A fork does not apply the agent's isolation, so a forked skill must not rely on it or promise it.
@@ -135,6 +136,20 @@ class SkillsContractTest(unittest.TestCase):
         self.assertIn("when the done condition is met", line[0])
         self.assertIn("unless the brief says not to", line[0])
         self.assertIn("Never commit in the main checkout", line[0])
+        # Issue #40: with no git identity, runs committed as a made-up author through `git -c user.name=...`.
+        self.assertIn("Never set or pass a git author or committer", line[0])
+        self.assertIn("leave the change uncommitted and say so", line[0])
+        for route in ("git -c user.*", "--author", "GIT_AUTHOR_*", "GIT_COMMITTER_*", "author.*"):
+            self.assertIn(route, line[0])
+
+    def test_poc_build_brief_forbids_a_made_up_git_identity(self):
+        # Issue #40: the brief repeats the agent's identity rule, and the report covers the uncommitted case.
+        text = read("skills", "poc-build", "SKILL.md")
+        step2 = [l for l in text.splitlines() if l.startswith("2. **Call the agent.**")][0]
+        self.assertIn("never to set or pass a git author or committer", step2)
+        self.assertIn("leave the change uncommitted and say so", step2)
+        step3 = [l for l in text.splitlines() if l.startswith("3. **Report.**")][0]
+        self.assertIn("`git config user.name` and `git config user.email`", step3)
 
     # The poc-log time check and its Next rule (F2, F3) are pinned in tests/test_prereqs_contract.py.
 

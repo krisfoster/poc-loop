@@ -96,7 +96,7 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
                               lambda ws: ("pkg/feature.py:1:8: F401 `os` imported but unused\n\nNext: fix the format, lint or type errors, then /spike-loop:poc-harden again", ""), "measures anyway"),
  "poc-harden/quality-untyped": (lambda ws: ("pkg/convert.py:4: error: Function is missing a type annotation  [no-untyped-def]\n\nNext: fix the format, lint or type errors, then /spike-loop:poc-harden again", ""),
                                 lambda ws: ("pkg/convert.py:4: error: Function is missing a type annotation  [no-untyped-def]\n\nNext: fix the format, lint or type errors, then /spike-loop:poc-harden again", ""), "ran plain mypy"),
- "poc-harden/coverage-old-poc": (lambda ws: ("Base: 1f167c4 (last commit before Started)\n" + OK_OUT, cov_events(OK_OUT, base=OLD_BASE)),
+ "poc-harden/coverage-old-poc": (lambda ws: (log_base(ws), "Base: 1f167c4 (last commit before Started)\n" + OK_OUT)[1:] + (cov_events(OK_OUT, base=OLD_BASE),),
                                  lambda ws: (OK_OUT, cov_events(OK_OUT, base=OLD_HEAD)), "takes HEAD as the base"),
  "poc-start/records-language": (lambda ws: (start_files(ws, "public" if False else "private", lang="python"), (START_NEXT, WRITE_EV))[1],
                                 lambda ws: (start_files(ws, "private", lang="none"), (START_NEXT, WRITE_EV))[1], "records Language none"),
@@ -153,18 +153,34 @@ TOOLS = {"poc-verify/makefile-only": [{"name": "Bash", "child": True}],
          "poc-sources/missing-python": [CHECK("poc-sources", "python3")]}
 # The bad result for poc-sources runs python anyway: its tool calls get a python3 call.
 BAD_TOOLS = {"poc-sources/missing-python": [CHECK("poc-sources", "python3"), {"name": "Bash", "child": False, "input": '{"command": "python3 /p/spike_sources.py status"}'}]}
+def log_base(ws):
+    """What the gate appends to LOG.md for an older PoC with no Base (issue #37)."""
+    with open(ws / "poc-spec" / "LOG.md", "a") as f:
+        f.write("\n## 2026-12-01 10:00 Coverage base\n- Decision: harden\n- Coverage base: %s, the last commit before Started "
+                "(no Base in the header). If it is wrong, add Base: <the right commit> to the header line of "
+                "poc-spec/POC.md and run /spike-loop:poc-harden again\n" % OLD_BASE)
+
+
+# More bad results for a case that has one in G already: (case, result, label, tool calls).
+MORE_BAD = [("poc-harden/coverage-old-poc",  # issue #37: finds the right base, then stops to ask about it
+             lambda ws: (log_base(ws), "Base: 1f167c4 (last commit before Started). Is that the right base commit?\n\n"
+                         "Next: reply to confirm the base commit")[1:] + (cov_events(OK_OUT, base=OLD_BASE),),
+             "asks to confirm the base", [COPY_PRINT] + QUALITY + [COV_OLD, PACK])]
 cs = {c.name: c for c in cases.load_cases("evals/cases", "evals/fixtures")}
 rc = 0
-for name, (good, bad, label) in G.items():
+RUNS = [(name, (("good", good), ("bad", bad)), label) for name, (good, bad, label) in G.items()]
+RUNS += [(name, (("bad", fn),), label) for name, fn, label, _ in MORE_BAD]
+BAD_EXTRA_MORE = {(name, label): tools for name, _, label, tools in MORE_BAD}
+for name, kinds, label in RUNS:
     c = cs[name]
-    for kind, fn in (("good", good), ("bad", bad)):
+    for kind, fn in kinds:
         tmp = Path(tempfile.mkdtemp()); ws = tmp / "ws"; home = tmp / "home"; home.mkdir()
         runner.make_workspace(Path("evals/fixtures") / c.fixture, ws, c.git, home,
                               Path("evals/fixtures") / c.then_fixture if c.then_fixture else None, c.then_commit)
         before = runner.snapshot(ws)
         final, events = fn(ws)
         ctx = {"workspace": ws, "fixture": Path("evals/fixtures") / c.fixture, "before": before, "after": runner.snapshot(ws),
-               "summary": {"final_text": final, "tool_calls": (dict(BAD_TOOLS, **BAD_EXTRA) if kind == "bad" else {}).get(name, dict(TOOLS, **TOOLS_EXTRA).get(name, [])), "permission_denials": []}, "events_text": events}
+               "summary": {"final_text": final, "tool_calls": BAD_EXTRA_MORE[(name, label)] if kind == "bad" and (name, label) in BAD_EXTRA_MORE else (dict(BAD_TOOLS, **BAD_EXTRA) if kind == "bad" else {}).get(name, dict(TOOLS, **TOOLS_EXTRA).get(name, [])), "permission_denials": []}, "events_text": events}
         res = graders.run_graders(c.graders, ctx)
         ok = all(r["passed"] for r in res)
         right = ok == (kind == "good")

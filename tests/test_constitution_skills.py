@@ -88,7 +88,17 @@ class PocHardenTests(unittest.TestCase):
 
     def test_gate_base_for_an_older_poc(self):
         self.assertIn('git -C "<root>" rev-list -1 --before="<Started: date and time>" HEAD', self.gate)
-        self.assertIn("print the commit it gives and, in an interactive run, ask the user to confirm it", self.gate)
+        # Issue #37: headless runs asked anyway and stopped, so the step never asks. It prints, logs and continues.
+        self.assertIn("print the commit it gives, and never ask the user to confirm it", self.gate)
+        self.assertIn("`- Coverage base: <found commit>, the last commit before Started (no Base in the header)", self.gate)
+        self.assertIn("add Base: <the right commit> to the header line", self.gate)
+        self.assertIn("unless the last 15 lines of `<docs>/LOG.md` already hold a `- Coverage base:` line", self.gate)
+
+    def test_gate_log_entries_keep_the_harden_decision(self):
+        # Review of #37: harden's own Gate asks when the last Decision is not `harden`, so an entry the coverage gate
+        # writes and then stops after must not make the rerun ask.
+        self.assertEqual(self.gate.count("Decision `harden`"), 3)
+        self.assertNotIn("ask the user to confirm it", self.gate.replace("never ask the user to confirm it", ""))
 
     def test_gate_checks_prerequisites_runs_quality_tests_and_measures(self):
         self.assertIn('sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs" --dir "<root>/<Dir>"', self.gate)

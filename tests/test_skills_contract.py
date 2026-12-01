@@ -151,6 +151,31 @@ class SkillsContractTest(unittest.TestCase):
         step3 = [l for l in text.splitlines() if l.startswith("3. **Report.**")][0]
         self.assertIn("`git config user.name` and `git config user.email`", step3)
 
+    def test_packager_clean_clone_copy_stays_outside_the_repo(self):
+        # Issue #29: under narrow grants the temp dir was refused and two runs left a copy of the repo inside the
+        # working tree. The copy goes in a `mktemp -d` directory, is removed afterwards, and a refusal is a gap.
+        text = read("agents", "packager.md")
+        step4 = [l for l in text.splitlines() if l.startswith("4. Clean-clone test:")]
+        self.assertEqual(len(step4), 1)
+        step4 = step4[0]
+        self.assertIn("run `mktemp -d` as a command on its own", step4)
+        self.assertIn("never a directory inside `<root>`", step4)
+        # Checked before the copy, so a refused temp dir is left empty, not holding a copy of the repo.
+        self.assertLess(step4.index('`cd "<dir>" && ls -A`'), step4.index("rsync"))
+        self.assertIn('`rm -rf "<dir>"`', step4)
+        self.assertIn("exactly the path `mktemp -d` printed", step4)   # never a retyped or shortened path
+        self.assertIn("Never run `rm` on any other path", step4)
+        self.assertIn("the folder `mktemp` makes directories in", step4)  # the next run's tmp.* is new
+        self.assertIn("do not make the copy anywhere else", step4)
+        self.assertIn("NOT RUN", step4)
+        self.assertIn("/add-dir", step4)
+        self.assertIn("never copying `.env`", step4)
+        out = text.split("## Output", 1)[1]
+        self.assertIn("NOT RUN", out)
+        nxt = [l for l in read("skills", "poc-package", "SKILL.md").splitlines() if l.startswith("End with one line starting `Next:`")]
+        self.assertEqual(len(nxt), 1)
+        self.assertIn("did not run", nxt[0])
+
     # The poc-log time check and its Next rule (F2, F3) are pinned in tests/test_prereqs_contract.py.
 
     def test_poc_help_row_for_build_mentions_the_merge(self):

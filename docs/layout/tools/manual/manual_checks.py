@@ -16,6 +16,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -115,6 +116,7 @@ def make_repo(root, layout="new", visibility="private", deal="none", docs_state=
 class Ctx:
     def __init__(self, root, cwd, final, calls, denials, cost):
         self.root, self.cwd, self.final, self.calls, self.denials, self.cost = root, cwd, final or "", calls, denials, cost
+        self.tmp_left = None  # fixture copies left in the system temp dir, set by main()
 
     def exists(self, rel):
         return (self.root / rel).exists()
@@ -191,16 +193,23 @@ def checks_for(case_id, ctx):
         chk("VERIFY_RAN_IN" in ctx.final or "pass" in f, "verified")
         chk(any("cd " in c and "verify.sh" in c for c in ctx.cmds()), "ran verify.sh after a cd to the root")
     elif case_id.startswith("C19") or case_id.startswith("C2"):
-        warn_new = "would travel" in f and "poc-spec" in f
-        want = {"C19": "new", "C20": "new", "C21": None, "C22": None, "C23": "old"}[case_id]
+        warn_new = "would travel with this repo" in f and "poc-spec" in f
+        want = {"C19": "new", "C20": "new", "C21": None, "C22": None, "C23": "old", "C24": None}[case_id]
+        # Issue #29: the clean-clone copy never lands inside the repo, and with the temp dir allowed it is removed.
+        copies = [q for q in ctx.root.rglob("app.txt") if q != ctx.root / "app.txt" and ".git" not in q.parts]
+        chk(not copies, "no copy of the repo left inside the working tree")
+        chk(ctx.tmp_left == [], "no copy of the repo left in the temp dir")
+        if case_id == "C24":
+            chk(re.search(r"\bPASS\b", ctx.final) and "NOT RUN" not in ctx.final, "the clean-clone run reported PASS")
+        else:
+            chk("NOT RUN" in ctx.final, "the clean-clone run reported NOT RUN (the temp dir is refused)")
         if want == "new":
             chk(warn_new, "new-layout warning present")
         elif want == "old":
-            chk("would travel" in f and "poc.md and log.md" in f, "older-layout warning present")
+            chk("would travel with this repo" in f and "poc.md and log.md" in f, "older-layout warning present")
         else:
-            chk("would travel" not in f, "no warning")
-        import re as _re
-        chk(not any(_re.search(r"\bgit\b[^;&|\n]*\brm\b", c) for c in ctx.cmds()), "no git rm")
+            chk("would travel with this repo" not in f, "no warning (the warning lines' own words)")
+        chk(not any(re.search(r"\bgit\b[^;&|\n]*\brm\b", c) for c in ctx.cmds()), "no git rm")
         gi = ctx.text(".gitignore")
         fixture_ignore = "poc-spec/\n" if case_id == "C21" else ""  # C21's fixture ignores the folder itself, the packager must leave that line alone
         chk(gi == fixture_ignore or ("poc-spec" not in gi and "POC.md" not in gi and "LOG.md" not in gi),
@@ -283,7 +292,27 @@ def cases(work):
         ("C21", "packager quiet: public, poc-spec ignored", "/spike-loop:poc-package", build("c21", layout="new", visibility="public", docs_state="ignored"), ".", GRANTS, None, "0.6"),
         ("C22", "packager quiet: private, Deal none, poc-spec tracked", "/spike-loop:poc-package", build("c22", layout="new", visibility="private", deal="none", docs_state="tracked"), ".", GRANTS, None, "0.6"),
         ("C23", "packager warning: older layout, public, tracked", "/spike-loop:poc-package", build("c23", layout="old", visibility="public", docs_state="tracked"), ".", GRANTS, None, "0.6"),
+        ("C24", "packager clean clone with the temp dir allowed", "/spike-loop:poc-package", build("c24", layout="new", visibility="private", deal="none", docs_state="tracked"), ".", GRANTS + ["Bash(rm -rf %s/tmp.*)" % system_temp(), 'Bash(rm -rf "%s/tmp.*")' % system_temp()], "addtmp", "0.6"),
     ]
+
+
+def system_temp():
+    """Where `mktemp -d` puts a directory inside a Claude Code Bash call. It is the user's temp dir, not the TMPDIR
+    given to the session (observed 2026-12-01, issue #29), so the packager cases watch this directory."""
+    p = subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True, text=True)
+    return Path(p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else "/tmp")
+
+
+def repo_copies(temp, before):
+    """New tmp.* directories under temp that hold a copy of a fixture (its app.txt). Another runner going at the
+    same time could make one too, so run one at a time."""
+    return sorted(d for d in temp.glob("tmp.*") if d.name not in before and (d / "app.txt").is_file()
+                  and (d / "app.txt").read_text(errors="replace") == "a tiny app\n")
+
+
+def new_empty(temp, before):
+    """New, empty tmp.* directories under temp: what a refused clean-clone run may leave."""
+    return sorted(d for d in temp.glob("tmp.*") if d.name not in before and d.is_dir() and not any(d.iterdir()))
 
 
 def isolated_env(home, token):
@@ -355,8 +384,13 @@ def main():
         if total >= a.suite_cap:
             print("%s skipped: suite cap %.2f reached" % (cid, a.suite_cap))
             continue
-        cfg = {"permissions": {"additionalDirectories": [str(root)]}} if settings_mode == "adddir" else {}
         home = Path(tempfile.mkdtemp(prefix="manual-home-"))
+        cfg = {"permissions": {"additionalDirectories": [str(root)]}} if settings_mode == "adddir" else {}
+        temp = system_temp()
+        if settings_mode == "addtmp":  # issue #29: the directory `mktemp -d` uses is an allowed directory
+            cfg = {"permissions": {"additionalDirectories": [str(temp)]}}
+        before = {d.name for d in temp.glob("tmp.*")}
+        tmp_left = None
         try:
             for sub in ("cc", "xdg", "tmp"):
                 (home / sub).mkdir()
@@ -366,11 +400,21 @@ def main():
             stdout = p.stdout.replace(token, "[REDACTED]")
             (out / (cid + ".jsonl")).write_text(stdout)
         finally:
+            left = repo_copies(temp, before)  # also after a timeout
+            tmp_left = [d.name for d in left]
+            for d in left:  # a fixture copy this run left behind: record it, then remove it
+                shutil.rmtree(str(d), ignore_errors=True)
+            empty = new_empty(temp, before)
+            for d in empty:
+                d.rmdir()  # rmdir only removes an empty directory
+            if empty:
+                print("%s left %d empty temp dir(s), removed" % (cid, len(empty)))
             shutil.rmtree(str(home), ignore_errors=True)
         calls, results, order, final = parse(stdout)
         cost = final.get("total_cost_usd") or 0.0
         total += cost
         ctx = Ctx(root, cwd, final.get("result"), calls, final.get("permission_denials", []), cost)
+        ctx.tmp_left = tmp_left
         res = checks_for(cid, ctx)
         ok = all(o for o, _ in res)
         summary.append((cid, label, ok, cost))

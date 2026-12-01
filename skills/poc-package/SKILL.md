@@ -19,4 +19,4 @@ Package the PoC. Path from the user: "$ARGUMENTS". If that is empty, use the rep
 
 You have no conversation history. Resolve the docs folder by the docs-folder rule above and read `<docs>/POC.md` and `<docs>/LOG.md` if present (carry on without them if no file exists), then follow your steps and output contract. If the docs-folder rule stops on a half-migrated PoC, report that and end with `Next:` naming the fix: keep one layout, then run `/spike-loop:poc-package` again. Do not stage or commit anything.
 
-End with one line starting `Next:` (inside your line cap). If the clean-clone run failed or gaps are open: fix them (the packager never edits application code), then run `/spike-loop:poc-package` again. Otherwise `/spike-loop:poc-checkpoint harden` to write `SUMMARY.md`.
+End with one line starting `Next:` (inside your line cap). If the clean-clone run failed or did not run, or gaps are open: fix them (the packager never edits application code), then run `/spike-loop:poc-package` again. Otherwise `/spike-loop:poc-checkpoint harden` to write `SUMMARY.md`.

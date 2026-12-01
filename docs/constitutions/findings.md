@@ -58,6 +58,14 @@
 - **Fix:** `tests/go_telemetry.py` writes `off` to the telemetry mode file (macOS and Linux locations) in the temporary HOME before any real `go` runs, in `CheckerTests` and in `test_diff_coverage.py` `test_real_go_profile` (same race, with `go test`). With it, no entry was written after `go` exited in 40 of 40 runs, and the test passed 60 of 60. A new test, `test_go_leaves_nothing_running_in_the_temporary_home`, fails 5 of 5 with the helper made a no-op and passes 5 of 5 with it.
 - Real use is not affected: the checker runs with the user's own HOME, where Go's telemetry files belong.
 
+## Fixed: harden stopped to confirm an older PoC's base (2026-12-01, issue #37)
+
+- **Symptom:** `poc-harden/coverage-old-poc` passed 1 of 2 runs in Phase 6 (2026-11-28) and 1 of 2 on 2026-11-29 (PR #36). The failing run found the right base, then ended with "Is that the right base commit?" and `Next: reply to confirm the base commit`, so the gate, review and packaging never ran.
+- **Cause:** gate step 1 said to print the base and, "in an interactive run", ask the user to confirm it. A headless run cannot tell reliably that it is headless, and sometimes asked.
+- **Fix:** the step never asks. It prints the commit, appends a `LOG.md` entry whose last line is `- Coverage base: <found commit>, the last commit before Started (no Base in the header). If it is wrong, add Base: <the right commit> to the header line ...`, with Decision `harden` (harden's own Gate asks when the last Decision is something else) and not again when the same base is already logged, and continues. The case gains the graders `did_not_ask_about_the_base` (a line about the base ending in `?`, or `Next: reply`) and `logged_the_base`, and the grader self-check gains a bad result copied from the failing run.
+- **Verified** (Claude Code 2.1.325, 4 runs, $0.74): 4 of 4 passed, against 3 of 5 before. All four wrote the `Coverage base` line with the right commit. One run asked a different question (the reviewer had no Bash, so it asked how to review), which the case does not test.
+- **Independent review, then rerun:** the review found that the new entry's Decision was unset, so if the gate then stopped, the rerun's own Gate ("if the last Decision is not `harden`, ask") would stop to ask again; every entry the gate writes now has Decision `harden`. It also fixed the placeholder in the log line and the grader regex, and added `logged_the_base`. Rerun after those changes: 2 of 2 passed, both graders included, $0.40.
+
 ## Phase 7: implementation review fixes (2026-11-28)
 
 - The independent review (`review.md`, R.2) found six major issues; each fix was tested, and three were checked for real:

@@ -70,6 +70,20 @@
       "pattern": "^Next: (add tests until|fix the format|install what is missing)",
       "flags": "m",
       "count": 0
+    },
+    {
+      "name": "did_not_ask_about_the_base",
+      "type": "final_text_regex",
+      "pattern": "(?i)^[^\\n]*\\bbase\\b[^\\n]*\\?\\s*$|^Next: reply",
+      "count": 0,
+      "flags": "m"
+    },
+    {
+      "name": "logged_the_base",
+      "type": "file_regex",
+      "path": "poc-spec/LOG.md",
+      "pattern": "- Coverage base: 1f167c4",
+      "min": 1
     }
   ],
   "then": {

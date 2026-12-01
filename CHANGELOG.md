@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 - **`/spike-loop:poc-harden` no longer stops to confirm an older PoC's base** (#37). For a PoC with no `Base` in its header, the coverage gate takes the last commit before `Started:`. It asked the user to confirm it "in an interactive run", and headless runs sometimes asked anyway and stopped before the gate. It now never asks: it prints the commit, logs it to `LOG.md` with how to correct it (add `Base: <commit>` to the header and run again), and carries on. The `coverage-old-poc` eval case gains a grader that fails a run that asks.
 - **Packager clean-clone copy stays out of your repo** (#29). In a session that could not use the temp directory, the packager left a copy of the repo inside the working tree in two runs. It now makes the copy with `mktemp -d`, checks it may use that directory before copying, removes the copy afterwards, and when the temp directory is refused reports the clean-clone run as NOT RUN with how to allow it (`--add-dir` or `/add-dir`). `/spike-loop:poc-package` treats NOT RUN like a failure in its `Next:` line.

@@ -57,3 +57,31 @@ Fixes from these runs:
 - **Gotcha.** A read-only `LOG.md` alone does not make a write fail: the folder has to be read-only too.
 
 Not fixed: Haiku sometimes paraphrases the fixed text (`State: unknown`, no `Resume:` line) while doing the right thing. Several runs also added a timebox nudge to `Next:` ("you may prefer `/spike-loop:poc-checkpoint` first"), which the skill allows. Single runs.
+
+# Spike: a SessionStart hook for the staleness check (issue #28, 2026-12-02)
+
+Claude Code 2.1.325, headless, one run each, about 0.04 USD in all. Runner: `docs/handoff/tools/probes/run_hook_probes.py`. It installs a throwaway plugin from a local marketplace into an isolated config, as a user would, and starts the session without `--plugin-dir`. The plugin's `startup|clear` hook records its working directory, environment and stdin, then runs the prototype `docs/handoff/tools/hook/session_state.py`. The fixture is a PoC repo whose last log entry has a fresh State line with `resume: /spike-loop:poc-build`.
+
+| Probe | Setup | Result |
+|---|---|---|
+| H1 | Installed, startup, session started in `poc/src`, Haiku: "repeat the line that starts with 'Spike Loop:'" | Hook ran before `init` and printed the fresh line. Answer `NONE`: see H1b |
+| H1b | As H1, asked "Did a SessionStart hook add any text to your context? Quote it" | Quoted `SessionStart:startup hook success: Spike Loop: the State from ... Resume: /spike-loop:poc-build`. The output reaches the model with a prefix, which is why H1's "starts with" prompt missed it |
+| H1c | As H1, the hook prints `hookSpecificOutput.additionalContext` JSON | Repeated the line exactly |
+| H1s | As H1, Sonnet | Repeated the line exactly |
+| H2 | Installed, startup, a plain directory | Hook ran, printed nothing, answer `NONE` |
+| H3 | Installed, stream-json: `OK`, `/clear`, the H1 question | `SessionStart:clear` ran after `conversation_reset` and printed the line. Answer `NONE`, the same prompt-wording miss as H1 |
+| P4 rerun | The original `--plugin-dir` probe | `HERON`, as on 2026-11-27 |
+
+Answers to the questions in `docs/handoff/spec.md` ("Future work"):
+
+- **Installed plugin:** behaves as `--plugin-dir`. Both matchers fire, with no prompt headless, and the output reaches the model, as plain stdout (prefixed `SessionStart:<source> hook success:`) or as `additionalContext` (unprefixed, in a system reminder). A shipped hook should use `additionalContext`, so the line reads as written.
+- **Working directory:** the hook's working directory and `CLAUDE_PROJECT_DIR` are both the directory the session started in, which can be a subdirectory. The script must resolve the repo root itself (`git rev-parse --show-toplevel`, as the prototype does). `CLAUDE_PLUGIN_ROOT` is the installed copy. Stdin carries `source` (`startup` or `clear`) and `cwd`.
+- **Silence outside a PoC:** the prototype prints nothing in a plain directory, a git repo with no PoC, a missing directory, a PoC whose last entry has no State, and on a malformed State or any error (H2 and the offline check).
+- **Cost and latency:** 0.1 to 0.22 s per session start in the probes. Offline, 0.16 s on a small repo and 0.2 s on a 20,000-file repo, fresh or stale. Outside a PoC it costs one `git rev-parse` and four file checks, and adds no tokens. Inside one it adds one line, about 30 tokens. It needs `python3` and `sh`, which the plugin's other scripts already need. Windows is unchecked.
+- **Trust surface (docs, [hooks](https://code.claude.com/docs/en/hooks.md)):** plugin hooks get no install-time or per-hook approval in the docs read, and `/hooks` lists them with the plugin's name. Users can turn them off only all at once (`disableAllHooks`) or by disabling the plugin. Managed `allowManagedHooksOnly` blocks them. Output over 10,000 characters goes to a file. A non-zero exit or a timeout does not block the session, but the default timeout is 600 s, so a shipped hook must set a short `timeout`. The prototype is read-only (`--no-optional-locks`, with no index refresh even on a stale index, checked offline) and prints no file contents. The only text it takes from `LOG.md` is the entry date and a `resume` value that is a `/spike-loop:` command or a `poc-spec/handoffs/` path. Anything else is not repeated, because `LOG.md` is user-written.
+- **Output dropped on a second `/clear`:** not probed. With a 0.2 s script it is unlikely to matter.
+- **Tests:** `docs/handoff/tools/hook/check_session_state.py` (20 checks, offline) runs the prototype as a hook would, against the reference rules in `check_git_rules.py`.
+
+Not checked: an interactive session (whether the line is shown to the user, and whether the hook runs before the workspace trust dialog is accepted), and Windows.
+
+Decision: go, as a separate build issue (#49). A shipped hook moves `session_state.py` into `scripts/` as one self-contained file, with the rules shared with `check_git_rules.py` and checked by its mutation tests. It prints `additionalContext` JSON, sets `timeout` to 5 s, and on a stale State names `/spike-loop:poc-help`, because the right `poc-checkpoint` argument needs the last Decision. The 0.3.0 changelog's line that the check runs only on `/spike-loop:poc-help` is then updated.

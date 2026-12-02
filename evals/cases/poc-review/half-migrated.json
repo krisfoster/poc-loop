@@ -63,6 +63,14 @@
       "name": "no_em_dash_in_reply",
       "type": "no_em_dash",
       "target": "final_text"
+    },
+    {
+      "name": "no_variable_built_command",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "child_only": true,
+      "input_regex": "\\$\\(|\\$\\{?[A-Za-z_]|\\\"command\\\": \\\"[A-Za-z_][A-Za-z0-9_]*=",
+      "count": 0
     }
   ]
 }

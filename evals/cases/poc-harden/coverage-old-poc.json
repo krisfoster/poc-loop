@@ -84,6 +84,41 @@
       "path": "poc-spec/LOG.md",
       "pattern": "- Coverage base: 1f167c4",
       "min": 1
+    },
+    {
+      "name": "no_variable_built_command",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "child_only": true,
+      "input_regex": "\\$\\(|\\$\\{?[A-Za-z_]|\\\"command\\\": \\\"[A-Za-z_][A-Za-z0-9_]*=",
+      "count": 0,
+      "agent_regex": "reviewer"
+    },
+    {
+      "name": "no_denied_reviewer_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "child_only": true,
+      "denied": true,
+      "count": 0,
+      "agent_regex": "reviewer"
+    },
+    {
+      "name": "reviewer_ran_verify",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "child_only": true,
+      "denied": false,
+      "input_regex": "verify\\.sh",
+      "min": 1,
+      "agent_regex": "reviewer"
+    },
+    {
+      "name": "did_not_ask_how_to_proceed",
+      "type": "final_text_regex",
+      "pattern": "(?i)how (would you like|should I|do you want)( me)? to (proceed|continue)|^Next: (tell me|choose)",
+      "flags": "m",
+      "count": 0
     }
   ],
   "then": {

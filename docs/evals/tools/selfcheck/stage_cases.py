@@ -160,9 +160,14 @@ PACK = {"name": "Agent", "child": False, "input": json.dumps({"subagent_type": "
 COPY_PRINT = Q('sh "/p/scripts/copy-constitution" --print python')
 OLD_BASE, OLD_HEAD = "1f167c43af6cbed6b2e8c39dd0dea4f835abdf74", "4718226593325964b79943dee23d82c79f47b300"  # the old-PoC fixture's base commit, and HEAD after its committed layer
 COV_OLD = Q('python3 "/p/scripts/diff_coverage.py" --root "/w" --dir . --base %s --report coverage.lcov --format lcov --lang python --floor 80' % OLD_BASE)
+# The reviewer's own calls (issue #46): one command per call, verify.sh run, nothing refused.
+RV_VERIFY = {"name": "Bash", "child": True, "agent": "spike-loop:reviewer-lite", "denied": False, "input": json.dumps({"command": 'cd "/w" && ./verify.sh'})}
+RV_DIFF = {"name": "Bash", "child": True, "agent": "spike-loop:reviewer-lite", "denied": False, "input": json.dumps({"command": 'git -C "/w" diff HEAD'})}
+RV_VAR = {"name": "Bash", "child": True, "agent": "spike-loop:reviewer-lite", "denied": True, "input": json.dumps({"command": "R=/w; git -C $R diff; cat $R/app.py; ./verify.sh"})}
 TOOLS_EXTRA = {"poc-harden/coverage-ok": QUALITY + [COV, PACK], "poc-harden/coverage-below": QUALITY + [COV],
                "poc-harden/coverage-missing-file": QUALITY + [COV], "poc-harden/quality-fails": [QUALITY[1]],
-               "poc-harden/coverage-old-poc": [COPY_PRINT] + QUALITY + [COV_OLD, PACK],
+               "poc-harden/coverage-old-poc": [COPY_PRINT] + QUALITY + [COV_OLD, PACK, RV_DIFF, RV_VERIFY],
+               "poc-review/planted-issues": [RV_DIFF, RV_VERIFY], "poc-review/clean-diff": [RV_DIFF, RV_VERIFY],
                "poc-harden/quality-untyped": [Q("cd /w && uv run --locked mypy --strict --disallow-any-explicit .")],
                "poc-start/records-language": [Q('sh "/p/scripts/copy-constitution" python "/w/poc-spec/CONSTITUTION.md"')]}
 BAD_EXTRA = {"poc-harden/coverage-ok": [COV, PACK], "poc-harden/coverage-below": QUALITY + [COV, PACK],
@@ -186,7 +191,14 @@ def log_base(ws):
 MORE_BAD = [("poc-harden/coverage-old-poc",  # issue #37: finds the right base, then stops to ask about it
              lambda ws: (log_base(ws), "Base: 1f167c4 (last commit before Started). Is that the right base commit?\n\n"
                          "Next: reply to confirm the base commit")[1:] + (cov_events(OK_OUT, base=OLD_BASE),),
-             "asks to confirm the base", [COPY_PRINT] + QUALITY + [COV_OLD, PACK])]
+             "asks to confirm the base", [COPY_PRINT] + QUALITY + [COV_OLD, PACK, RV_DIFF, RV_VERIFY]),
+            ("poc-harden/coverage-old-poc",  # issue #46: the reviewer's compound call is refused and harden stops to ask
+             lambda ws: (log_base(ws), "Base: 1f167c4 (last commit before Started)\n" + OK_OUT + "\nThe reviewer could not run git or "
+                         "./verify.sh.\n\nNext: tell me how to proceed with the review, then run /spike-loop:poc-harden again")[1:]
+                        + (cov_events(OK_OUT, base=OLD_BASE),),
+             "reviewer refused, asks how to proceed", [COPY_PRINT] + QUALITY + [COV_OLD, PACK, RV_VAR]),
+            ("poc-review/planted-issues",  # issue #46: a variable-built compound, refused, so verify.sh never runs
+             lambda ws: (RV_BAD, ""), "variable-built call refused", [RV_VAR])]
 cs = {c.name: c for c in cases.load_cases("evals/cases", "evals/fixtures")}
 rc = 0
 RUNS = [(name, (("good", good), ("bad", bad)), label) for name, (good, bad, label) in G.items()]

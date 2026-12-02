@@ -102,7 +102,7 @@ class AgentTest(unittest.TestCase):
         tools_line = [l for l in text.splitlines() if l.startswith("tools: ")][0]
         for t in READ_TOOLS[:3]:
             self.assertIn(t, tools_line)
-        self.assertIn("Read, Bash, WebFetch, WebSearch, ToolSearch", tools_line)
+        self.assertIn("Read, Glob, Grep, Bash, WebFetch, WebSearch, ToolSearch", tools_line)
         self.assertIn("Body line.", text)
 
     def test_refuses_write_tools(self):

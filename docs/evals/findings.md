@@ -2,6 +2,14 @@
 
 Defects and doubtful claims found while building the evals. They are logged here and fixed on a separate branch, so a change in eval scores is never confused with a change to the evals.
 
+## Agents send one shell command per call (2026-12-02, issue #46)
+
+Every agent gained a "Shell calls" rule (one command per call, paths in full, `mktemp -d` instead of `$TMPDIR`, Read, Glob and Grep for files, `cd "<root>" && ./verify.sh`, a refused call reported), and the read-only agents gained Glob and Grep. Plugin 0.5.1 plus this change, Claude Code 2.1.325.
+
+- **Graders first, checked on saved runs.** Tool calls are now marked denied from the final denials list or from a refused tool result, because the final list missed the reviewer's denial in 10 of 11 saved `coverage-old-poc` runs. Child calls carry the subagent type that made them. Regraded with the new graders, the saved runs from before the fix fail: in `coverage-old-poc`, `reviewer_ran_verify` fails 11 of 11, `no_denied_reviewer_call` 10 of 11 and `did_not_ask_how_to_proceed` 6 of 11; in the #23 review runs, `no_denied_reviewer_call` fails 4 of 4 and `no_variable_built_command` 2 of 4.
+- **Runs after the fix** (`evals/results/fix46-20261202` and `fix46-harden-20261202`, 11 runs, about 1.79 USD): the reviewer and debugger used no variable-built command, and no reviewer call was refused. In every review and `coverage-old-poc` run the reviewer ran `cd "<root>" && ./verify.sh`, and both harden runs ended with `Next: /spike-loop:poc-checkpoint harden` without asking. The harness scored 7 of 9 and 0 of 2. All four failures came from the graders, not the plugin. `clean-diff` wrote "I found no blocking issues" and "no blocking or major issues", not the exact `No blocking issues`; that grader now ignores case and accepts "or major". `coverage-old-poc`'s denial grader counted the packager's refused `cd <tmp> && ls -A` and `rm -rf <tmp>` (the temp directory is outside the case's directories, the #29 path); those graders now take `agent_regex: reviewer`. Regraded after both changes, all 11 runs pass every new grader. They were regraded, not rerun.
+- **Still seen:** the packager's clean-clone cleanup is refused when the temp directory is outside the session's directories. It reports the clean-clone run as designed (#29), so it is not a new issue.
+
 ## Commands never run before: poc-review, poc-debug, poc-research (2026-12-01, issue #23)
 
 `/spike-loop:poc-review` and `/spike-loop:poc-debug` had never been run, and `/spike-loop:poc-research` had one Phase 0 run that predates the layout and prerequisite rules. Claude Code 2.1.325, headless, `--plugin-dir`, one run per case.

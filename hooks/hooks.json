@@ -1,0 +1,17 @@
+{
+  "description": "Spike Loop: at startup and after /clear, say whether the State recorded by /spike-loop:poc-checkpoint still matches the repo. Read-only, silent outside a PoC.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/session_state.py\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

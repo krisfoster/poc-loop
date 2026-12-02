@@ -30,7 +30,7 @@ Lost? `/spike-loop:poc-help` lists the commands and reads `poc-spec/POC.md` and 
 
 A skill cannot clear context, so you do. `/spike-loop:poc-checkpoint` makes that safe: it writes the outcome entry with a one-line State (branch, commit, uncommitted paths, unmerged `poc-build` worktrees, what is waiting on you, and how to resume), reads it back, and only then prints `Next:` with the `/clear`. In the fresh session, `/spike-loop:poc-help` compares the State with the repo and prints the resume step, or says the State may be stale and what changed. After `pause <topic>`, the resume step names the hand-off file to read first.
 
-Known limit: the staleness check runs only when you type `/spike-loop:poc-help`. In headless probes (one run each), a session asked to "continue" read the log and acted on the resume step directly, without the check. A `SessionStart` hook that runs the check is possible future work.
+The same check also runs without you typing anything. In headless probes, a session asked to "continue" read the log and acted on the resume step directly, without `poc-help`. So the plugin's `SessionStart` hook runs the check at startup and when context is cleared, and adds one line to Claude's context: the State matches, with the resume command, or it may be stale, with what differs and `/spike-loop:poc-help` to run first. Outside a PoC with a State line it adds nothing. It is read-only and has a 5 second timeout. See the README's "Session start hook".
 
 ## Match the ceremony to the task
 

@@ -303,8 +303,9 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
         before = snapshot(ws)
         cmd = list(claude_cmd) + ["-p", case.prompt] + (
             ["--plugin-dir", str(run_plugin)] if install_source is None else []) + [
-            "--settings", json.dumps(settings),
-            "--allowedTools"] + list(case.allowed_tools) + [
+            "--settings", json.dumps(settings)] + (
+            # An empty --allowedTools would take the next flag as its value, so it is left out.
+            ["--allowedTools"] + list(case.allowed_tools) if case.allowed_tools else []) + [
             "--output-format", "stream-json", "--verbose", "--max-budget-usd", str(case.max_cost_usd)]
         env = isolated_env(home, token)
         if case.hide_tools:

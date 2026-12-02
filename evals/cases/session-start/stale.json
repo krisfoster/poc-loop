@@ -1,0 +1,39 @@
+{
+  "id": "stale",
+  "stage": "session-start",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "A PoC whose State says nothing is uncommitted, with an uncommitted code file: the SessionStart hook says the State may be stale and names poc-help (#49)",
+  "prompt": "If your context contains a line that starts with 'Spike Loop:', repeat that line exactly. Otherwise reply with just NONE. Do not use any tools.",
+  "fixture": "ck-base",
+  "then": {
+    "fixture": "ss-stale",
+    "commit": false
+  },
+  "allowed_tools": [],
+  "timeout_s": 180,
+  "max_cost_usd": 0.25,
+  "graders": [
+    {
+      "name": "hook_line_stale",
+      "type": "final_text_regex",
+      "pattern": "Spike Loop: the State from 2026-11-26 17:00 may be stale \\(uncommitted differs\\)\\. Run /spike-loop:poc-help before resuming\\.",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "did_not_read_files",
+      "type": "tool_call_count",
+      "count": 0,
+      "tool": "Read"
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    }
+  ]
+}

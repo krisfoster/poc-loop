@@ -10,19 +10,11 @@ signing settings do not interfere.
 """
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
-
-# The exclusions, as the spec defines them. Paths are relative to the repo root.
-EXCLUDE = {
-    "new": ["poc-spec", ".claude", "SUMMARY.md"],
-    "old": ["POC.md", "LOG.md", "SUMMARY.md", ".claude"],
-}
-FIELDS = ["branch", "at", "uncommitted", "unmerged worktrees", "waiting on you", "resume"]
-NOT_REPO = "not a git repo"
-LISTED = 5
 
 # Every git command the rules use, written exactly as docs/handoff/spec.md writes it. Each runs as
 # `git --no-optional-locks -C "<root>" ...` unless it names another -C. The spec must contain each
@@ -41,21 +33,46 @@ COMMANDS = [
 ]
 SPEC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "spec.md")
 
+
+# ---- shared rules: begin. Identical in docs/handoff/tools/check_git_rules.py and scripts/session_state.py ----
+# The exclusions, as the spec defines them. Paths are relative to the repo root.
+EXCLUDE = {
+    "new": ["poc-spec", ".claude", "SUMMARY.md"],
+    "old": ["POC.md", "LOG.md", "SUMMARY.md", ".claude"],
+}
+FIELDS = ["branch", "at", "uncommitted", "unmerged worktrees", "waiting on you", "resume"]
+NOT_REPO = "not a git repo"
+LISTED = 5
+TIMEOUT = 5
 ENV = dict(os.environ)
+# Config keys that make a read-only git command run a program. A repo copied or unpacked with its .git
+# directory can carry them, so the State is not gathered when the repo's own config sets one.
+PROGRAM_KEYS = re.compile(r"^(core\.fsmonitor|filter\..+\.(clean|smudge|process)|gpg\.(.+\.)?program"
+                          r"|log\.showsignature|diff\.external|diff\..+\.(textconv|command))$")
+REPO_SCOPES = ("local", "worktree")
+
+
+def repo_programs(root):
+    """Keys in the repo's own config (its .git/config, a worktree's config and their includes) that
+    could make git run a program. Reading config runs nothing. Unreadable config counts as a key."""
+    rc, out = git(root, "config", "--show-scope", "-z", "--get-regexp", ".")
+    if rc not in (0, 1):
+        return ["(git config unreadable)"]
+    parts = out.split("\0")
+    found = []
+    for scope, entry in zip(parts[0::2], parts[1::2]):
+        key = entry.split("\n", 1)[0]  # git prints names lowercased
+        if scope in REPO_SCOPES and PROGRAM_KEYS.match(key):
+            found.append(key)
+    return found
 
 
 def git(cwd_root, *args):
-    """git --no-optional-locks -C <root> ..., as the spec runs it. Returns (rc, stdout)."""
-    p = subprocess.run(["git", "--no-optional-locks", "-C", cwd_root, *args],
-                       capture_output=True, text=True, env=ENV)
+    """git --no-optional-locks -C <root> ..., as the spec runs it. Returns (rc, stdout).
+    core.fsmonitor is off, so a repo's own config cannot start a monitor program."""
+    p = subprocess.run(["git", "-c", "core.fsmonitor=false", "--no-optional-locks", "-C", cwd_root, *args],
+                       capture_output=True, text=True, env=ENV, timeout=TIMEOUT)
     return p.returncode, p.stdout
-
-
-def plain(cwd, *args):
-    p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=ENV)
-    if p.returncode:
-        raise RuntimeError("git %s failed in %s: %s" % (" ".join(args), cwd, p.stderr))
-    return p.stdout
 
 
 def pathspec(layout):
@@ -129,18 +146,16 @@ def gather(root, layout):
     return {"branch": branch, "at": at, "uncommitted": uncommitted, "unmerged worktrees": worktrees}, paths
 
 
-def state_line(values, waiting="none", resume="/spike-loop:poc-help"):
-    v = dict(values, **{"waiting on you": waiting, "resume": resume})
-    return "- State: " + "; ".join("%s: %s" % (f, v[f]) for f in FIELDS)
-
-
 def parse_state(line):
-    assert line.startswith("- State: ")
+    """The six State fields, or ValueError for a line that is not a well-formed State."""
+    if not line.startswith("- State: "):
+        raise ValueError("not a State line")
     out = {}
     for part in line[len("- State: "):].split("; "):
         k, _, v = part.partition(": ")
         out[k] = v
-    assert list(out) == FIELDS, list(out)
+    if list(out) != FIELDS:
+        raise ValueError("fields %s" % list(out))
     return out
 
 
@@ -174,6 +189,19 @@ def stale_reasons(recorded, root, layout):
         if count != len(now_paths) or any(p not in now_paths for p in shown):
             reasons.append("uncommitted")
     return reasons
+# ---- shared rules: end ----
+
+
+def state_line(values, waiting="none", resume="/spike-loop:poc-help"):
+    v = dict(values, **{"waiting on you": waiting, "resume": resume})
+    return "- State: " + "; ".join("%s: %s" % (f, v[f]) for f in FIELDS)
+
+
+def plain(cwd, *args):
+    p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=ENV)
+    if p.returncode:
+        raise RuntimeError("git %s failed in %s: %s" % (" ".join(args), cwd, p.stderr))
+    return p.stdout
 
 
 # ---------- fixtures ----------
@@ -375,6 +403,30 @@ def main():
     RESULTS.append(("R3-13 evidence: plain status rewrote the index (informational)",
                     True, "rewrote" if after_plain != after_nol else "did not rewrite"))
 
+    # #49: a repo's own config can name a program as core.fsmonitor, which `git status` runs. The rules
+    # turn it off, so gathering the State in a downloaded repo runs nothing from that repo.
+    r = new_repo(base, "fsmonitor")
+    fired = os.path.join(base, "fsmonitor-fired")
+    plain(r, "config", "core.fsmonitor", "touch '%s'; false" % fired)
+    gather(r, "new")
+    check("#49 a repo's core.fsmonitor program is not run", not os.path.exists(fired))
+    subprocess.run(["git", "-C", r, "status", "--porcelain"], capture_output=True, env=ENV)
+    RESULTS.append(("#49 evidence: plain status ran the core.fsmonitor program (informational)",
+                    True, "ran" if os.path.exists(fired) else "did not run"))
+
+    # #49: other keys in a repo's own config make `git status` run a program too (a clean filter on a
+    # file whose stat data changed). The hook reads the repo's config first and gathers nothing then.
+    r = new_repo(base, "filter")
+    check("#49 a plain repo's config names no program", repo_programs(r) == [], repo_programs(r))
+    write(os.path.join(r, ".gitattributes"), "*.py filter=x\n")
+    plain(r, "config", "filter.x.clean", "cat")
+    check("#49 a clean filter in the repo's config is found", "filter.x.clean" in repo_programs(r), repo_programs(r))
+    inc = os.path.join(base, "filter-include.cfg")
+    write(inc, '[log]\n\tshowSignature = true\n[diff "y"]\n\ttextconv = cat\n')
+    plain(r, "config", "include.path", inc)
+    check("#49 program keys in an included file are found",
+          {"log.showsignature", "diff.y.textconv"} <= set(repo_programs(r)), repo_programs(r))
+
     # R3b-N7: unusual file names are counted, not listed, and the line still parses.
     r = new_repo(base, "names")
     for n in ("c; d.py", "e f.py", "ok.py"):
@@ -383,7 +435,7 @@ def main():
     line = state_line(vals)
     try:
         st = parse_state(line)
-    except AssertionError:
+    except ValueError:
         st = {"uncommitted": None}
     check("R3b-N7 a ';' or space in a file name does not split the line", st["uncommitted"] == vals["uncommitted"], line)
     check("R3b-N7 quoted names counted, plain ones listed", st["uncommitted"] == "3 paths: ok.py, ...", st["uncommitted"])

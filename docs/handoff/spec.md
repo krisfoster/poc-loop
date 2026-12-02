@@ -2,7 +2,7 @@
 
 Status: draft 6, revised after the second independent review of 2026-11-27 (R.3) and a check of draft 5 the same day (R.3b), see `docs/handoff/review.md`. Branch: `handoff-state-spec`, off `main` at `0317448` (v0.2.1). Implemented on this branch for 0.3.0 (plan Phases 1 and 2). The plan is `docs/handoff/plan.md`. The git rules below are checked free by `docs/handoff/tools/check_git_rules.py`.
 
-Maintainer decisions (2026-11-26): `pause` is a new outcome of `poc-checkpoint` and not a new command; only `poc-checkpoint` writes State; only branch names are stored, never worktree paths; the version is 0.3.0; a `SessionStart` hook (option C) is built later and only if the cold-start check shows it is needed.
+Maintainer decisions (2026-11-26): `pause` is a new outcome of `poc-checkpoint` and not a new command; only `poc-checkpoint` writes State; only branch names are stored, never worktree paths; the version is 0.3.0; a `SessionStart` hook (option C) is built later and only if the cold-start check shows it is needed (it did, and #49 built it).
 
 How to read the evidence. Statements about the plugin come from reading `skills/poc-checkpoint`, `skills/poc-log`, `skills/poc-help`, `skills/poc-start`, `skills/poc-build`, `agents/packager.md`, `docs/workflow.md` and `docs/layout/spec.md` on `main` at `0317448`. Statements about git were run in scratch repos on git 2.55.0 by the check script. Statements about Claude Code come from its docs and are marked **(docs)**: they are untested until the plan's probes run them, and the docs were read through a summarising fetch, so check the wording before quoting it outside this repo.
 
@@ -37,7 +37,7 @@ A skill cannot clear context. The docs describe `/clear` only as a user command 
 ## Non-goals
 
 - Clearing context from a skill or a hook. Not documented as possible.
-- A `SessionStart` hook in this change (option C below). It is recorded as future work (see "Future work").
+- A `SessionStart` hook in this change (option C below). It was built later, in #49 (see "The `SessionStart` hook for the staleness check").
 - Changing what `POC.md` or `SUMMARY.md` contain.
 - Changing the `CLAUDE.md` wiring text that `poc-start` appends. It is carried word for word in three places and checked verbatim by the layout tests, and this design does not need a new sentence in it.
 - Hand-offs for this plugin's own development (the maintainer's own notes). This spec governs the PoC repos the plugin creates.
@@ -202,7 +202,7 @@ Manual and cold-start (paid, single runs, headless): see the plan.
 
 - **A longer closing ritual.** Mitigation: one line, gathered with read-only git calls.
 - **Model-written State is wrong.** Git facts are read, not recalled. "Waiting on you" is the only judgement, and stale or missing State is flagged, not trusted.
-- **The unchecked route.** A session that acts on `resume:` straight from the log tail, or a user who skips `poc-help`, gets no staleness check. The plugin's own `Next:` lines always go through `poc-help`. P1a and P2 measure whether a session acts on `resume:` unprompted, and option C is the fix if that turns out to matter.
+- **The unchecked route.** A session that acts on `resume:` straight from the log tail, or a user who skips `poc-help`, gets no staleness check. The plugin's own `Next:` lines always go through `poc-help`. P1a and P2 showed sessions act on `resume:` unprompted, so the `SessionStart` hook (option C, below) now runs the check at startup and after a clear. A session that resumes without a clear or restart still skips it.
 - **Uncommitted comparison is approximate.** Further edits to an already uncommitted file, and changes hidden behind unlisted paths, are missed. Stated in the staleness check.
 - **`pause` is a new loop word.** Every reader that maps Decisions needs a rule for it. The outcome-list test above holds the places.
 - **The model may not follow a `resume:` pointer** from the log tail after a clear. The probes measure it, interactively unmeasured.
@@ -210,23 +210,23 @@ Manual and cold-start (paid, single runs, headless): see the plan.
 - **Worktrees outside `.claude/worktrees/`.** The Claude Code docs say the Desktop app's `worktree.location` setting (Desktop SSH sessions) can put worktrees elsewhere **(docs, 2026-11-27)**. The State would then miss them.
 - **Interactive behaviour is unmeasured.** Everything measured so far is headless on Claude Code 2.1.325.
 
-## Future work: a `SessionStart` hook for the staleness check (option C)
+## The `SessionStart` hook for the staleness check (option C, built in #49)
 
-Decided 2026-11-27, after Phase 0: 0.3.0 ships option A, and the 0.3.0 changelog states that the staleness check runs only when the user types `/spike-loop:poc-help`. A hook is possible later work, a separate change (0.4.0 or later), once 0.3.0 has been used.
+History. 0.3.0 shipped option A, and its changelog said the staleness check runs only when the user types `/spike-loop:poc-help` (decided 2026-11-27). In every Phase 0 task run the model acted on `resume:` straight from the log and never ran `poc-help`, which the model cannot run (`disable-model-invocation: true`), so the check was skipped on the route a session actually takes (findings 4). Spike #28 (findings, "Spike: a SessionStart hook") settled the open questions headless and as an installed plugin, and #49 built the hook.
 
-Why it is worth doing. In every Phase 0 task run the model acted on `resume:` straight from the log and never ran `poc-help`, and the model cannot run it (`disable-model-invocation: true`). So the check the spec relies on is skipped on the route a session actually takes (findings 4).
+What ships:
+- `hooks/hooks.json`: one `SessionStart` entry, matcher `startup|clear`, command `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/session_state.py"`, `timeout` 5 s (the default is 600 s).
+- `scripts/session_state.py`, standard library only. It resolves the repo root with `git rev-parse --show-toplevel` from `CLAUDE_PROJECT_DIR` (the directory the session started in, which can be a subdirectory), finds the docs layout, reads the last `LOG.md` entry and, when it has a well-formed State line, runs the staleness check above. It prints one line as `hookSpecificOutput.additionalContext` JSON (plain stdout would reach the model prefixed `SessionStart:<source> hook success:`):
+  - fresh: `Spike Loop: the State from <date> matches the repo. Resume: <resume>`, with `Resume:` only when the value is a `/spike-loop:` command or a `poc-spec/handoffs/` path;
+  - stale: `Spike Loop: the State from <date> may be stale (<what> differs). Run /spike-loop:poc-help before resuming.` It names `poc-help`, not `poc-checkpoint <Decision>`, because the right argument needs the last Decision;
+  - both layouts present: the half-migrated line, naming `poc-help`.
+- Silent, exit 0, in every other case: not a PoC, no State in the last entry, a malformed State, any error or timeout.
+- Read-only: every git call is `git -c core.fsmonitor=false --no-optional-locks -C <root> ...` with a 5 s timeout. `--no-optional-locks` stops the index refresh. `core.fsmonitor=false` stops `git status` running a program named in the repo's own `.git/config`, which a repo copied with its `.git` directory can carry (checked by `check_git_rules.py`). Before any status it reads the repo's own config (`git config --show-scope -z --get-regexp .`, local and worktree scope, includes too): a clean, smudge or process filter, `core.fsmonitor`, a gpg program, `log.showSignature` or a diff command there means it prints nothing, for the main checkout and every worktree (checked by both scripts, with mutations). It prints no file contents. From `LOG.md` it repeats only the entry date and the vetted resume value.
+- One set of rules: the block between the `shared rules` markers is identical in `scripts/session_state.py` and `docs/handoff/tools/check_git_rules.py`. `tests/test_session_hook.py` fails if they differ, so `check_git_rules.py` and `mutate_git_rules.py` test the shipped rules.
 
-What is already known (findings P4, P4b, one run each, headless, `--plugin-dir`): a plugin `SessionStart` hook fires on both the `startup` and the `clear` matcher, with no trust prompt, and its stdout reaches the model.
+Tests: `docs/handoff/tools/check_session_state.py` runs the shipped script as the hook does, offline (unit tests run it). The eval cases `session-start/fresh`, `stale` and `no-state` run a real headless session with the plugin, by `--plugin-dir` or installed with `run --installed`.
 
-Sketch. A `hooks/hooks.json` entry on `startup|clear` running a small script shipped with the plugin. The script finds the repo root and docs folder, reads the last `LOG.md` entry, and if it has a State line, runs the same comparison as `docs/handoff/tools/check_git_rules.py` and prints one or two lines: the resume command, or "State may be stale: <what differs>, run `/spike-loop:poc-checkpoint <Decision>`". That moves the check from skill prose into code, which the check script already tests.
-
-To settle before building it:
-- Behaviour as an installed plugin (not `--plugin-dir`) and in an interactive session, including any trust or approval prompt.
-- The hook's working directory and `CLAUDE_PROJECT_DIR`, and what it does outside a PoC repo (it must print nothing).
-- Cost and latency at every session start, in every repo, for every user of the plugin.
-- The trust surface: a public plugin that runs a script at every session start. The script must be read-only (`--no-optional-locks`), print no file contents, and never print secrets.
-- Output dropped if `/clear` runs again while the hook is running **(docs)**.
-- Tests: the script shares the reference implementation and its mutation checks, plus a headless cold-start case.
+Still unmeasured: an interactive session (whether the user sees the line, and whether the hook runs before the workspace trust dialog is accepted), Windows, and output dropped when `/clear` runs again while the hook is running **(docs)**.
 
 ## Open questions
 

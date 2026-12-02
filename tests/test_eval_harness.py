@@ -419,6 +419,19 @@ class RunnerTests(unittest.TestCase):
         self.assertTrue((out / "poc-log" / "basic" / "run1.json").is_file())
         self.assertNotIn("dummy-token", (out / "poc-log" / "basic" / "run1.events.jsonl").read_text())
 
+    def test_no_grants_leaves_out_allowed_tools(self):
+        # An empty --allowedTools took --output-format as its value, and the session printed plain text.
+        case = case_from("MODE:ok")
+        case.allowed_tools = []
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(out), True)
+        r = runner.run_once(case, 1, ROOT, self.plugin, "dummy-token", out, EVALS / "fixtures",
+                            claude_cmd=(sys.executable, str(FAKE)), keep=True)
+        argv = json.loads((Path(r["workspace_kept"]) / "ws" / "seen.json").read_text())["argv"]
+        shutil.rmtree(r["workspace_kept"], ignore_errors=True)
+        self.assertNotIn("--allowedTools", argv)
+        self.assertEqual(argv[argv.index("--output-format") + 1], "stream-json")
+
     def test_failure_classification(self):
         for prompt, status, reason in (
             ("MODE:budget", "harness_failure", "budget_exhausted"),

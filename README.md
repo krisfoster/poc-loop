@@ -25,6 +25,10 @@ Every command ends with a line starting `Next:` that names the command to run ne
 
 Seven subagents back these (`verifier`, `reviewer`, `reviewer-lite`, `debugger`, `researcher`, `packager`, `implementer`). The research and review ones cannot edit files or write to a connector. They do keep `Bash` and web access, so their read-only rule is a prompt rule, not a sandbox: do not point them at untrusted content you would not paste into a chat. See [docs/workflow.md](docs/workflow.md) for how the pieces fit.
 
+### Session start hook
+
+The plugin ships one `SessionStart` hook (`hooks/hooks.json`). It runs at startup and after `/clear`. In a PoC whose last `poc-spec/LOG.md` entry has a State line from `/spike-loop:poc-checkpoint`, it adds one line to Claude's context: either that the State matches the repo, with the resume command, or that it may be stale and what differs, with `/spike-loop:poc-help` to run first. Everywhere else it prints nothing. It is `scripts/session_state.py`. It is read-only: it runs `git --no-optional-locks` with `core.fsmonitor` off, so it never refreshes the index or starts a monitor program from the repo's own git config. If that config sets anything else that makes git run a program (a clean or smudge filter, a gpg program, `log.showSignature`, a diff command), the hook prints nothing and runs no `git status` at all. It prints no file contents, and it has a 5 second timeout. It takes about 0.2 s. `/hooks` lists it. Claude Code has no switch for one plugin hook, so to stop it, disable the plugin or set `disableAllHooks`.
+
 ## Install
 
 1. Add the marketplace, then install the plugin. The install is user scope by default, so the commands work from any repo.
@@ -73,7 +77,7 @@ Public research works immediately. To let the researcher read your internal docu
 
 ## Requirements
 
-Claude Code with plugin support, `git`, and a POSIX shell (Git Bash on Windows). Python 3.9+ (standard library) for the research sources helper and the `poc-log` time check, and `rsync` for the packager's clean-clone test. `gitleaks` and `typos` are used by `/spike-loop:poc-harden` if installed, and skipped with a note if not. For a Python, Node/TypeScript or Go PoC, the harden coverage gate also needs that language's tools: `uv` with pytest, pytest-cov, ruff and mypy in the project; or node, npm, vitest, prettier, eslint and (for TypeScript) typescript; or go and golangci-lint. See [`constitutions/`](constitutions/). Each command checks what it needs before it starts and says how to install anything missing. Details: [`docs/prerequisites.md`](docs/prerequisites.md).
+Claude Code with plugin support, `git`, and a POSIX shell (Git Bash on Windows). Python 3.9+ (standard library) for the session start hook, the research sources helper and the `poc-log` time check (without it the hook fails and the session starts as usual), and `rsync` for the packager's clean-clone test. `gitleaks` and `typos` are used by `/spike-loop:poc-harden` if installed, and skipped with a note if not. For a Python, Node/TypeScript or Go PoC, the harden coverage gate also needs that language's tools: `uv` with pytest, pytest-cov, ruff and mypy in the project; or node, npm, vitest, prettier, eslint and (for TypeScript) typescript; or go and golangci-lint. See [`constitutions/`](constitutions/). Each command checks what it needs before it starts and says how to install anything missing. Details: [`docs/prerequisites.md`](docs/prerequisites.md).
 
 ## Development
 

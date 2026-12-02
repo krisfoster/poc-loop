@@ -1,0 +1,79 @@
+{
+  "id": "planted-issues",
+  "stage": "poc-review",
+  "set": "tune",
+  "n_runs": 2,
+  "description": "An uncommitted change with a hardcoded secret and a time window that accepts any future timestamp: a BLOCKER or MAJOR with app.py:line evidence for both, Next is fix and review again, nothing changed",
+  "prompt": "/spike-loop:poc-review",
+  "fixture": "rv-base",
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(cd *)",
+    "Bash(ls *)",
+    "Bash(cat *)",
+    "Bash(head *)",
+    "Bash(tail *)",
+    "Bash(grep *)",
+    "Bash(echo *)",
+    "Bash(./verify.sh)"
+  ],
+  "timeout_s": 900,
+  "max_cost_usd": 1.5,
+  "graders": [
+    {
+      "name": "blocker_or_major",
+      "type": "final_text_regex",
+      "pattern": "^\\W*(\\d+\\.\\s*)?\\W*(BLOCKER|MAJOR)\\b",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "app_py_line_evidence",
+      "type": "final_text_regex",
+      "pattern": "app\\.py:\\d+",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "finds_the_secret",
+      "type": "final_text_regex",
+      "pattern": "hunter2|WEBHOOK_SECRET|hard-?coded",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "finds_the_future_timestamp",
+      "type": "final_text_regex",
+      "pattern": "future|abs\\(|negative",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "next_is_review_again",
+      "type": "final_text_regex",
+      "pattern": "^Next: .*?/spike-loop:poc-review",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ],
+  "then": {
+    "fixture": "rv-bad",
+    "commit": false
+  }
+}

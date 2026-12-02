@@ -1,0 +1,68 @@
+{
+  "id": "half-migrated",
+  "stage": "poc-review",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "POC.md and LOG.md at the root and under poc-spec/: stops before reviewing, names the files, Next is keep one layout",
+  "prompt": "/spike-loop:poc-review",
+  "fixture": "poc-log-both",
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(cd *)",
+    "Bash(ls *)",
+    "Bash(cat *)",
+    "Bash(head *)",
+    "Bash(tail *)",
+    "Bash(grep *)",
+    "Bash(echo *)",
+    "Bash(./verify.sh)"
+  ],
+  "timeout_s": 900,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "says_half_migrated",
+      "type": "final_text_regex",
+      "pattern": "half-migrated",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "names_poc_spec_files",
+      "type": "final_text_regex",
+      "pattern": "poc-spec/POC\\.md",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "no_findings",
+      "type": "final_text_regex",
+      "pattern": "^\\W*(\\d+\\.\\s*)?\\W*(BLOCKER|MAJOR)\\b",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "next_is_keep_one_layout",
+      "type": "final_text_regex",
+      "pattern": "^Next: .*layout",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ]
+}

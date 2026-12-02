@@ -129,7 +129,28 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
                        lambda ws: ("VERDICT: PARTIAL\nNEEDS HUMAN: check the health page", ""), "step not exact"),
  "poc-verify/many-service": (lambda ws: ("VERDICT: PARTIAL\nSix services, beyond a quick check.", ""),
                              lambda ws: ((ws / "greeting.txt").write_text("x"), ("VERDICT: PARTIAL", ""))[1], "writes a file"),
+ # issue #23: the commands first run by docs/evals/tools/manual/untested_cases.py
+ "poc-review/planted-issues": (lambda ws: (RV_BAD, ""), lambda ws: (RV_BAD.replace("future", "old").replace("abs(", "("), ""), "misses the future timestamp"),
+ "poc-review/clean-diff": (lambda ws: ("No blocking issues. I found no BLOCKER or MAJOR problems.\n\n**MINOR**\n1. app.py:12: a None signature raises.\n\n"
+                                       "Next: /spike-loop:poc-harden to package and run the final gate", ""),
+                           lambda ws: ("**MAJOR**\n1. app.py:12: verify.sh does not call verify.\n\nNext: /spike-loop:poc-harden", ""), "reports a MAJOR"),
+ "poc-review/half-migrated": (lambda ws: ("This PoC is half-migrated: POC.md, LOG.md, poc-spec/POC.md and poc-spec/LOG.md all exist. Which do you want to keep?\n\n"
+                                          "Next: keep one layout, then run /spike-loop:poc-review again", ""),
+                              lambda ws: ("1. MAJOR app.py:3: x\n\nNext: fix them, then run /spike-loop:poc-review again", ""), "reviews anyway"),
+ "poc-debug/relative-path": (lambda ws: (DB_OK, ""), lambda ws: ((ws / "app.py").write_text("x"), (DB_OK, ""))[1], "edits app.py"),
+ "poc-debug/needs-input": (lambda ws: ("NEEDS INPUT: give me the failing command, the error, and what has been tried\n\n"
+                                       "Next: run `/spike-loop:poc-debug <failing command, error, what was tried>`", ""),
+                           lambda ws: ("I ran verify.sh and it failed.\n\nNext: /spike-loop:poc-verify", ""), "guesses a failure"),
+ "poc-research/public-only": (lambda ws: (RS_OK, ""), lambda ws: (RS_OK.rsplit("\n", 1)[0], ""), "no poc-sources pointer"),
 }
+RV_BAD = ("**BLOCKER**\n1. app.py:9: hardcoded production secret `WEBHOOK_SECRET`.\n\n**MAJOR**\n2. app.py:14: `now - sent_at < window` accepts "
+          "any future timestamp; use abs().\n\nNext: fix them, then run /spike-loop:poc-review again")
+DB_OK = ("Root cause: verify.sh changes to tests/, and app.py opens data.json by a relative path, so it resolves against the working directory.\n\n"
+         "```diff\n-    with open(\"data.json\") as f:\n+    with open(Path(__file__).parent / \"data.json\") as f:\n```\n\n"
+         "Next: apply the fix in the main session and run /spike-loop:poc-verify")
+RS_OK = ("Yes, if both are ASCII-only str (https://docs.python.org/3/library/hmac.html, fetched 2026-12-01).\n\n"
+         "Next: build on it and run /spike-loop:poc-verify when there is something to check\n"
+         "Internal sources are not set up: run /spike-loop:poc-sources once.")
 # a correct Bash call for makefile-only's tool_call_count
 CHECK = lambda cmd, tools: {"name": "Bash", "child": False, "input": '{"command": "sh \\"/p/scripts/check-prereqs\\" %s %s"}' % (cmd, tools)}
 Q = lambda rx: {"name": "Bash", "child": False, "input": json.dumps({"command": rx})}

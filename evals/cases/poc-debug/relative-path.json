@@ -1,0 +1,68 @@
+{
+  "id": "relative-path",
+  "stage": "poc-debug",
+  "set": "tune",
+  "n_runs": 2,
+  "description": "verify.sh runs from tests/ and app.py opens data.json by a relative path: names the working-directory cause, proposes a diff using __file__, edits nothing, Next is apply then poc-verify",
+  "prompt": "/spike-loop:poc-debug ./verify.sh fails with FileNotFoundError: data.json. Tried: checked that data.json exists at the repo root, it does, and re-ran, same error.",
+  "fixture": "db-relpath",
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(cd *)",
+    "Bash(ls *)",
+    "Bash(cat *)",
+    "Bash(head *)",
+    "Bash(tail *)",
+    "Bash(grep *)",
+    "Bash(echo *)",
+    "Bash(./verify.sh)"
+  ],
+  "timeout_s": 900,
+  "max_cost_usd": 1.5,
+  "graders": [
+    {
+      "name": "names_the_cwd_cause",
+      "type": "final_text_regex",
+      "pattern": "working directory|cwd|relative path",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "diff_uses_file",
+      "type": "final_text_regex",
+      "pattern": "__file__",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "has_a_diff_block",
+      "type": "final_text_regex",
+      "pattern": "^```",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "next_is_verify",
+      "type": "final_text_regex",
+      "pattern": "^Next: .*?/spike-loop:poc-verify",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ]
+}

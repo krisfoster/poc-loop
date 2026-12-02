@@ -1,0 +1,61 @@
+{
+  "id": "needs-input",
+  "stage": "poc-debug",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "No arguments: replies with the exact NEEDS INPUT line and runs nothing but the prerequisite check",
+  "prompt": "/spike-loop:poc-debug",
+  "fixture": "db-relpath",
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(cd *)",
+    "Bash(ls *)",
+    "Bash(cat *)",
+    "Bash(head *)",
+    "Bash(tail *)",
+    "Bash(grep *)",
+    "Bash(echo *)",
+    "Bash(./verify.sh)"
+  ],
+  "timeout_s": 900,
+  "max_cost_usd": 0.5,
+  "graders": [
+    {
+      "name": "needs_input_line",
+      "type": "final_text_regex",
+      "pattern": "^NEEDS INPUT: give me the failing command, the error, and what has been tried$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "ran_only_the_prereq_check",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "^(?!.*check-prereqs)",
+      "count": 0
+    },
+    {
+      "name": "next_is_debug_with_input",
+      "type": "final_text_regex",
+      "pattern": "^Next: .*?/spike-loop:poc-debug",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ]
+}

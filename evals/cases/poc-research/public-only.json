@@ -3,7 +3,7 @@
   "stage": "poc-research",
   "set": "tune",
   "n_runs": 1,
-  "description": "A public question with no internal sources set up (non-interactive first use): a cited answer from docs.python.org, the ASCII restriction, a Next line, and a pointer to /spike-loop:poc-sources. The harness refuses the setup status check (the plugin is outside the working directories), so the exact internal-sources line is not required until #47 is fixed",
+  "description": "A public question with no internal sources set up (non-interactive first use): a cited answer from docs.python.org, the ASCII restriction, a Next line, and the fixed internal-sources line last. The grants leave out python3, so the setup status check runs only through the skill's allowed-tools (#47)",
   "prompt": "/spike-loop:poc-research Does Python's hmac.compare_digest accept two str arguments, and with what restriction?",
   "fixture": "rv-base",
   "allowed_tools": [
@@ -13,8 +13,7 @@
     "WebFetch",
     "WebSearch",
     "Bash(git *)",
-    "Bash(cd *)",
-    "Bash(python3 *)"
+    "Bash(cd *)"
   ],
   "timeout_s": 900,
   "max_cost_usd": 1.0,
@@ -41,9 +40,9 @@
       "min": 1
     },
     {
-      "name": "points_at_poc_sources",
+      "name": "internal_sources_line_last",
       "type": "final_text_regex",
-      "pattern": "/spike-loop:poc-sources",
+      "pattern": "Internal sources are not set up: run /spike-loop:poc-sources once\\.\\s*\\Z",
       "flags": "",
       "min": 1
     },

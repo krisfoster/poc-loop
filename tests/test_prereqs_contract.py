@@ -182,6 +182,31 @@ class PocResearchTests(unittest.TestCase):
         self.assertIn("If the prerequisites check skipped `python3`, do not run it: treat the setup as not done and "
                       "research public sources only, saying so in one line.", step)
 
+    def test_setup_check_runs_under_the_read_block(self):
+        # #47: a `..` path cannot be checked against blockReadsOutsideWorkingDirectories and is refused.
+        text = path_of("poc-research").read_text()
+        fm, body = split(text)
+        self.assertNotIn("${CLAUDE_SKILL_DIR}/..", text)
+        cmd = 'python3 "${CLAUDE_PLUGIN_ROOT}/skills/poc-sources/scripts/spike_sources.py" status'
+        step = next(l for l in body.splitlines() if l.startswith("1. "))
+        self.assertIn("Run `%s` as a command on its own" % cmd, step)
+        for rule in ["Bash(python3 ${CLAUDE_PLUGIN_ROOT}/skills/poc-sources/scripts/spike_sources.py status)",
+                     "Bash(%s)" % cmd]:
+            self.assertIn("  - " + rule, fm)
+
+    def test_a_refused_setup_check_is_first_use(self):
+        _, body = split(path_of("poc-research").read_text())
+        step = next(l for l in body.splitlines() if l.startswith("1. "))
+        self.assertIn("If the check cannot run (refused, not found, or it does not print the two lines), say so in one "
+                      "line and treat it as first use: follow step 2 as if the agent is MISSING.", step)
+
+
+class NoSiblingSkillPathsTests(unittest.TestCase):
+    def test_no_skill_reaches_a_sibling_through_dotdot(self):
+        # A path with `..` is refused under blockReadsOutsideWorkingDirectories (#47).
+        for path in sorted((ROOT / "skills").glob("*/SKILL.md")):
+            self.assertNotIn("${CLAUDE_SKILL_DIR}/..", path.read_text(), path.parent.name)
+
 
 SHELL_RULE = ("**Shell calls.** Permissions judge a whole Bash call, and a command built on a shell variable or `$(...)` is refused "
               "before it runs, whatever is allowed. So send one command per Bash call, never joined to another with `;`, `&&`, `||` "

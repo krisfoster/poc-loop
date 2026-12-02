@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Evals: first runs of `/spike-loop:poc-review` and `/spike-loop:poc-debug`, and a fresh one of `/spike-loop:poc-research`** (#23). A manual runner, `docs/evals/tools/manual/untested_cases.py`, ran each command on scratch repos, and six harness cases now cover them: `poc-review/planted-issues`, `clean-diff` and `half-migrated`, `poc-debug/relative-path` and `needs-input`, and `poc-research/public-only`. All three commands behaved as documented. Two problems found are recorded in `docs/evals/findings.md`: agents build commands on shell variables that Claude Code refuses (#46), and the `poc-research` setup check is refused under `blockReadsOutsideWorkingDirectories` because its path contains `..`.
+
 ## 0.5.1
 
 - **`/spike-loop:poc-harden` no longer stops to confirm an older PoC's base** (#37). For a PoC with no `Base` in its header, the coverage gate takes the last commit before `Started:`. It asked the user to confirm it "in an interactive run", and headless runs sometimes asked anyway and stopped before the gate. It now never asks: it prints the commit, logs it to `LOG.md` with how to correct it (add `Base: <commit>` to the header and run again), and carries on. The `coverage-old-poc` eval case gains a grader that fails a run that asks.

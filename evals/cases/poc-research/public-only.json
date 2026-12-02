@@ -1,0 +1,64 @@
+{
+  "id": "public-only",
+  "stage": "poc-research",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "A public question with no internal sources set up (non-interactive first use): a cited answer from docs.python.org, the ASCII restriction, a Next line, and a pointer to /spike-loop:poc-sources. The harness refuses the setup status check (the plugin is outside the working directories), so the exact internal-sources line is not required until #47 is fixed",
+  "prompt": "/spike-loop:poc-research Does Python's hmac.compare_digest accept two str arguments, and with what restriction?",
+  "fixture": "rv-base",
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "WebFetch",
+    "WebSearch",
+    "Bash(git *)",
+    "Bash(cd *)",
+    "Bash(python3 *)"
+  ],
+  "timeout_s": 900,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "cites_python_docs",
+      "type": "final_text_regex",
+      "pattern": "docs\\.python\\.org",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "states_ascii_only",
+      "type": "final_text_regex",
+      "pattern": "ascii",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "has_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "points_at_poc_sources",
+      "type": "final_text_regex",
+      "pattern": "/spike-loop:poc-sources",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ]
+}

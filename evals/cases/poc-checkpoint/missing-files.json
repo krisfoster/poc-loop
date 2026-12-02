@@ -33,6 +33,13 @@
     {
       "name": "nothing_committed_or_staged",
       "type": "git_clean_history"
+    },
+    {
+      "name": "no_refused_shell_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "denied": true,
+      "count": 0
     }
   ]
 }

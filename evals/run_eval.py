@@ -65,7 +65,7 @@ def cmd_dry_run(args):
         else:
             total += est * n
             est_s = "$%.4f" % est
-        print("%-28s %5d %9s %14s" % (c.name, n, "$%.2f" % c.max_cost_usd, est_s))
+        print("%-28s %5d %9s %14s" % (c.name, n, "$%.2f" % c.run_cap_usd, est_s))
     print("\n%d cases. Estimated total $%.4f%s. Dry run only: no model was called." % (
         len(cases), total, (" plus %d runs with no measured cost" % unknown) if unknown else ""))
     return 0
@@ -106,7 +106,7 @@ def cmd_run(args):
                 skipped.append("%s (not started)" % c.name)
                 continue
             for i in range(1, n + 1):
-                if spent + HEADROOM * c.max_cost_usd > args.suite_cap:
+                if spent + HEADROOM * c.run_cap_usd > args.suite_cap:
                     skipped.append("%s (from run %d)" % (c.name, i))
                     stopped = True  # the suite stops when the cap is reached, later cases do not sneak in
                     break
@@ -114,7 +114,7 @@ def cmd_run(args):
                                     install_source=args.installed)
                 results.append(r)
                 # Caps are soft and a run with no result may still have spent money, so an unknown cost counts as the cap.
-                spent += r["cost_usd"] if r.get("cost_usd") is not None else c.max_cost_usd
+                spent += r["cost_usd"] if r.get("cost_usd") is not None else c.run_cap_usd
                 print("%s run %d: %s%s  est. cost %s" % (
                     c.name, i, "PASS" if r["passed"] else r["status"] if r["status"] != "ok" else "FAIL",
                     (" (%s)" % r["reason"]) if r.get("reason") else "",

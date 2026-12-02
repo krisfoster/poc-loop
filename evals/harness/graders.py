@@ -137,6 +137,41 @@ def final_text_regex(ctx, spec):
     return ok, "%d matches in the final text (expected %s)" % (n, want)
 
 
+def _check_echo(spec):
+    out = []
+    try:
+        if re.compile(spec.get("pattern", "")).groups < 1:
+            out.append("'pattern' needs a group: the value to look for")
+    except (re.error, TypeError):
+        pass  # reported by check_spec
+    if "echo" in spec and (not isinstance(spec["echo"], str) or "{value}" not in spec["echo"]):
+        out.append("'echo' must be a regular expression holding {value}")
+    return out
+
+
+@grader("final_text_echoes_file", required=["path", "pattern"], check=_check_echo)
+def final_text_echoes_file(ctx, spec):
+    """The final text repeats a value read from a workspace file: group 1 of the last match of 'pattern'
+    in 'path' (a value an earlier session wrote, so it is not known when the case is written), stripped of
+    backticks and spaces. 'echo' is a regular expression with {value} in it (default: just the value); the
+    value is escaped before it is put in. Count rules as for final_text_regex, default at least 1."""
+    text = (Path(ctx["workspace"]) / spec["path"]).read_text(encoding="utf-8", errors="replace") \
+        if (Path(ctx["workspace"]) / spec["path"]).is_file() else None
+    if text is None:
+        raise FileNotFoundError("%s is missing" % spec["path"])
+    found = re.findall(spec["pattern"], text, _flags(spec))
+    if not found:
+        return False, "no match for the pattern in %s" % spec["path"]
+    value = found[-1][0] if isinstance(found[-1], tuple) else found[-1]
+    value = value.strip().strip("`").strip()
+    if not value:
+        return False, "the value read from %s is empty" % spec["path"]
+    echo = spec.get("echo", "{value}").replace("{value}", re.escape(value))
+    n = len(re.findall(echo, ctx["summary"].get("final_text") or "", _flags(spec)))
+    ok, want = _count_ok(n, spec)
+    return ok, "%d matches of %r in the final text (expected %s)" % (n, value[:80], want)
+
+
 def _headings(text):
     out, fenced = [], False
     for line in text.splitlines():

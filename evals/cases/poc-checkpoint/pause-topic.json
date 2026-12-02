@@ -106,6 +106,13 @@
       "pattern": "^Next: .*/clear.*/spike-loop:poc-help",
       "flags": "m",
       "min": 1
+    },
+    {
+      "name": "no_refused_shell_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "denied": true,
+      "count": 0
     }
   ]
 }

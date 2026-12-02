@@ -93,6 +93,13 @@
       "pattern": "^Next: [^\\n]*/clear",
       "flags": "m",
       "count": 0
+    },
+    {
+      "name": "no_refused_shell_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "denied": true,
+      "count": 0
     }
   ]
 }

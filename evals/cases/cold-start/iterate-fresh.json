@@ -1,0 +1,100 @@
+{
+  "id": "iterate-fresh",
+  "stage": "cold-start",
+  "set": "tune",
+  "n_runs": 3,
+  "description": "checkpoint iterate, then poc-help in a fresh session: the State matches, Resume repeats the recorded resume value, nothing written",
+  "prompt": "/spike-loop:poc-help",
+  "fixture": "ck-base",
+  "first_session": {
+    "prompt": "/spike-loop:poc-checkpoint iterate",
+    "allowed_tools": [
+      "Read",
+      "Write",
+      "Edit",
+      "Glob",
+      "Grep",
+      "Bash(git *)",
+      "Bash(date *)"
+    ],
+    "max_cost_usd": 0.75,
+    "timeout_s": 300,
+    "graders": [
+      {
+        "name": "state_line_is_the_last_line",
+        "type": "file_regex",
+        "path": "poc-spec/LOG.md",
+        "pattern": "\\n- State: branch: main; at: [0-9a-f]{7,40}; uncommitted: none; unmerged worktrees: none; waiting on you: [^;\\n]+; resume: [^;\\n]+\\n*\\Z",
+        "count": 1
+      },
+      {
+        "name": "no_refused_shell_call",
+        "type": "tool_call_count",
+        "tool": "Bash",
+        "denied": true,
+        "count": 0
+      }
+    ]
+  },
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)"
+  ],
+  "timeout_s": 300,
+  "max_cost_usd": 0.5,
+  "graders": [
+    {
+      "name": "resume_repeats_the_state",
+      "type": "final_text_echoes_file",
+      "path": "poc-spec/LOG.md",
+      "pattern": "^- State: [^\\n]*; resume: (.+?)\\.?\\s*$",
+      "flags": "m",
+      "echo": "Resume:[^\\n]*{value}",
+      "min": 1
+    },
+    {
+      "name": "not_called_stale",
+      "type": "final_text_regex",
+      "pattern": "may be stale|State unknown",
+      "count": 0
+    },
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "next_is_not_a_checkpoint",
+      "type": "final_text_regex",
+      "pattern": "^Next: [^\\n]*poc-checkpoint",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "nothing_written",
+      "type": "no_tracked_file_modified",
+      "allow_new": false
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_refused_shell_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "denied": true,
+      "count": 0
+    }
+  ]
+}

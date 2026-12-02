@@ -242,5 +242,35 @@ class AgentShellCallsTests(unittest.TestCase):
             self.assertNotRegex(body, r"(?<!&& )`\./verify\.sh`", path.name)
 
 
+SKILL_SHELL_RULE = ("**Shell calls.** Permissions judge a whole Bash call, and a command built on a shell variable or `$(...)` is r"
+    "efused before it runs, whatever is allowed. So send one command per Bash call, never joined to another with `;"
+    "`, `&&`, `||` or `|`, except as `cd \"<dir>\" && <command>` with the directory written out: run `date` and each "
+    "git command as a call of its own. Write paths out in full, never in a variable (`R=...`, `$TMPDIR`). Read, lis"
+    "t and search files with Read, Glob and Grep, not `cat`, `head`, `tail`, `ls` or `grep`, and write or append to"
+    " a file with Write or Edit, never with `>`, `>>`, a heredoc or `tee`. If a call is refused, do not retry it in"
+    " another form: carry on without it, and say in one line which command could not run.")
+
+
+class SkillShellCallsTests(unittest.TestCase):
+    """#19 runs: poc-checkpoint and poc-help sent `R=<root>; git ...`, `cd ... && date && git ...` and
+    `cat >> LOG.md <<EOF`, refused as a whole. Every poc-* skill has the rule after Paths (Prerequisites
+    in poc-sources, which has no Paths rule)."""
+
+    def test_every_skill_has_the_rule_after_paths(self):
+        for path in sorted((ROOT / "skills").glob("poc-*/SKILL.md")):
+            lines = path.read_text().splitlines()
+            self.assertIn(SKILL_SHELL_RULE, lines, path.parent.name)
+            anchor = next((n for n, l in enumerate(lines) if l.startswith("**Paths.**")), None)
+            if anchor is None:
+                anchor = next(n for n, l in enumerate(lines) if l.startswith("**Prerequisites.**"))
+            self.assertEqual(lines[anchor + 2], SKILL_SHELL_RULE, path.parent.name)
+
+    def test_no_skill_step_writes_with_the_shell(self):
+        for path in sorted((ROOT / "skills").glob("poc-*/SKILL.md")):
+            body = path.read_text().replace(SKILL_SHELL_RULE, "")
+            self.assertNotRegex(body, r"`[^`]*(>>|<<)[^`]*`", path.parent.name)
+            self.assertNotIn("$TMPDIR", body, path.parent.name)
+
+
 if __name__ == "__main__":
     unittest.main()

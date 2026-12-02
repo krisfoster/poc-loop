@@ -66,6 +66,15 @@ def main():
     }
     with open("seen.json", "w") as f:
         json.dump(seen, f)
+    # Cold-start runs: one line per session, saying whether a note left in the config dir by an earlier
+    # session is still there (it must not be: the graded session starts with a fresh config).
+    memo = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR", ""), "projects", "memo.txt")
+    with open("sessions.log", "a") as f:
+        f.write("%s | memo: %s\n" % (prompt, os.path.exists(memo)))
+    if mode == "remember":
+        os.makedirs(os.path.dirname(memo), exist_ok=True)
+        with open(memo, "w") as f:
+            f.write("from the first session\n")
 
     token = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "")
     if mode == "editplugin":  # a run that writes into the plugin it was given

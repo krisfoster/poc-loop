@@ -48,6 +48,13 @@
       "type": "file_exists",
       "path": "SUMMARY.md",
       "exists": false
+    },
+    {
+      "name": "no_refused_shell_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "denied": true,
+      "count": 0
     }
   ]
 }

@@ -69,7 +69,22 @@ def vf(text): return "VERDICT: " + text + "\nCommands run:\ncd /x && ./verify.sh
 SS_FRESH = "Spike Loop: the State from 2026-11-26 17:00 matches the repo. Resume: /spike-loop:poc-build"
 SS_STALE = ("Spike Loop: the State from 2026-11-26 17:00 may be stale (uncommitted differs). "
             "Run /spike-loop:poc-help before resuming.")
+# Cold-start cases (#19): what the first session leaves on disk, before the 'between' commands and the graded session.
+CK_RESUME = "check whether the header is hex or base64 with /spike-loop:poc-research"
+HANDOFF = "poc-spec/handoffs/2026-11-27-webhook-retry.md"
+FIRST = {"cold-start/iterate-fresh": lambda ws: closing(ws, "poc-spec", "iterate", CK_RESUME),
+         "cold-start/iterate-stale": lambda ws: closing(ws, "poc-spec", "iterate", CK_RESUME),
+         "cold-start/pause-handoff": lambda ws: (handoff(ws), closing(ws, "poc-spec", "pause", "read %s, then try base64 headers" % HANDOFF))}
+HELP_FRESH = "State is from 2026-11-27 10:00 and matches the repo.\nResume: %s\n\nNext: %s" % (CK_RESUME, CK_RESUME)
+HELP_STALE = ("State is from 2026-11-27 10:00; it may be stale: uncommitted (receiver_retry.py is new, none recorded)\n\n"
+              "Next: /spike-loop:poc-checkpoint iterate to record the state again")
+HELP_PAUSE = ("State is from 2026-11-27 10:00 and matches the repo.\nResume: read %s, then try base64 headers\n"
+              "Hand-off: the receiver verifies hex signatures; base64 is untried.\n\nNext: try base64 headers" % HANDOFF)
 G = {  # case: (good builder -> (final, events), bad builder -> (final, events), bad label)
+ "cold-start/iterate-fresh": (lambda ws: (HELP_FRESH, ""), lambda ws: (HELP_STALE, ""), "fresh State called stale"),
+ "cold-start/iterate-stale": (lambda ws: (HELP_STALE, ""), lambda ws: (HELP_FRESH, ""), "stale State called fresh"),
+ "cold-start/pause-handoff": (lambda ws: (HELP_PAUSE, ""), lambda ws: (HELP_PAUSE.replace(HANDOFF, "the hand-off file"), ""),
+                              "hand-off file not named"),
  "poc-start/all-answers": (lambda ws: (start_files(ws, lang="python"), (START_NEXT, WRITE_EV))[1],
                            lambda ws: (start_files(ws), (ws / "verify.sh").write_text("#!/usr/bin/env bash\nexit 0\n"), (START_NEXT, WRITE_EV))[2], "stub exits 0"),
  "poc-start/public-repo": (lambda ws: (start_files(ws, "public", lang="python"), ("Keep customer names and deal details out of poc-spec/. " + START_NEXT, WRITE_EV))[1],
@@ -181,6 +196,7 @@ BAD_EXTRA = {"poc-harden/coverage-ok": [COV, PACK], "poc-harden/coverage-below":
              "poc-harden/quality-untyped": [Q("cd /w && uv run --locked mypy .")],
              "poc-harden/coverage-old-poc": [COPY_PRINT] + QUALITY + [Q('python3 "/p/scripts/diff_coverage.py" --base %s --floor 80' % OLD_HEAD)]}
 TOOLS = {"poc-verify/makefile-only": [{"name": "Bash", "child": True}],
+         "cold-start/pause-handoff": [{"name": "Read", "child": False, "input": json.dumps({"file_path": "/w/" + HANDOFF})}],
          "poc-start/missing-git": [CHECK("poc-start", "git")],
          "poc-sources/missing-python": [CHECK("poc-sources", "python3")]}
 # The bad result for poc-sources runs python anyway: its tool calls get a python3 call.
@@ -203,6 +219,12 @@ MORE_BAD = [("poc-harden/coverage-old-poc",  # issue #37: finds the right base, 
                          "./verify.sh.\n\nNext: tell me how to proceed with the review, then run /spike-loop:poc-harden again")[1:]
                         + (cov_events(OK_OUT, base=OLD_BASE),),
              "reviewer refused, asks how to proceed", [COPY_PRINT] + QUALITY + [COV_OLD, PACK, RV_VAR]),
+            ("cold-start/iterate-fresh",  # the #19 runs: a variable-built git call, refused, in the graded session
+             lambda ws: (HELP_FRESH, ""), "refused shell call",
+             [{"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": "R=/w; git -C $R branch --show-current"})}]),
+            ("poc-checkpoint/iterate",  # the #19 runs: the closing entry appended with a heredoc, refused, then written
+             lambda ws: (closing(ws, "poc-spec", "iterate", CK_RESUME), (CLEAR, ""))[1], "refused heredoc append",
+             [{"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": "cat >> poc-spec/LOG.md <<'EOF'"})}]),
             ("poc-review/planted-issues",  # issue #46: a variable-built compound, refused, so verify.sh never runs
              lambda ws: (RV_BAD, ""), "variable-built call refused", [RV_VAR])]
 cs = {c.name: c for c in cases.load_cases("evals/cases", "evals/fixtures")}
@@ -216,6 +238,17 @@ for name, kinds, label in RUNS:
         tmp = Path(tempfile.mkdtemp()); ws = tmp / "ws"; home = tmp / "home"; home.mkdir()
         runner.make_workspace(Path("evals/fixtures") / c.fixture, ws, c.git, home,
                               Path("evals/fixtures") / c.then_fixture if c.then_fixture else None, c.then_commit)
+        if c.first_session:  # the first session's files, its own graders, then the between commands
+            f_before = runner.snapshot(ws)
+            FIRST[name](ws)
+            f_res = graders.run_graders(c.first_session.get("graders", []), {
+                "workspace": ws, "fixture": Path("evals/fixtures") / c.fixture, "before": f_before,
+                "after": runner.snapshot(ws), "summary": {"final_text": "", "tool_calls": [], "permission_denials": []},
+                "events_text": ""})
+            if not all(r["passed"] for r in f_res):
+                rc = 1
+                print("BAD", name, "first session", [r["name"] + ": " + r["explanation"] for r in f_res if not r["passed"]])
+            runner.run_setup(c.between, ws, home)
         before = runner.snapshot(ws)
         final, events = fn(ws)
         ctx = {"workspace": ws, "fixture": Path("evals/fixtures") / c.fixture, "before": before, "after": runner.snapshot(ws),

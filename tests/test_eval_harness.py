@@ -432,6 +432,72 @@ class RunnerTests(unittest.TestCase):
         self.assertNotIn("--allowedTools", argv)
         self.assertEqual(argv[argv.index("--output-format") + 1], "stream-json")
 
+    def cold_case(self, first_prompt="MODE:remember first", first_graders=None, between=None, **first):
+        raw = dict(GOOD, prompt="MODE:ok second", first_session=dict(
+            {"prompt": first_prompt, "allowed_tools": ["Bash(date *)"],
+             "graders": first_graders if first_graders is not None else [{"type": "file_regex", "path": "LOG.md",
+                                                                          "pattern": "HMAC fake entry", "count": 1}]},
+            **first))
+        if between is not None:
+            raw["between"] = between
+        case, errs = cases_mod.validate(raw, str(EVALS / "cases" / "poc-log" / "basic.json"), EVALS / "fixtures")
+        assert case, errs
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(out), True)
+        r = runner.run_once(case, 1, ROOT, self.plugin, "dummy-token", out, EVALS / "fixtures",
+                            claude_cmd=(sys.executable, str(FAKE)), keep=True)
+        self.addCleanup(shutil.rmtree, r["workspace_kept"], True)
+        return r, out, Path(r["workspace_kept"]) / "ws"
+
+    def test_cold_start_runs_two_sessions_and_the_second_sees_only_files(self):
+        r, out, ws = self.cold_case(between=[["cp", "LOG.md", "between.md"]])
+        self.assertEqual(r["status"], "ok", r.get("reason"))
+        self.assertTrue(r["passed"], r["grader_results"])
+        # Both sessions ran in the same workspace, in order; the note the first left in its config is gone.
+        self.assertEqual((ws / "sessions.log").read_text().splitlines(),
+                         ["MODE:remember first | memo: False", "MODE:ok second | memo: False"])
+        self.assertEqual((ws / "LOG.md").read_text().count("HMAC fake entry"), 2)
+        # The between command ran after the first session (it copied the first session's entry).
+        self.assertEqual((ws / "between.md").read_text().count("HMAC fake entry"), 1)
+        self.assertEqual([g["name"] for g in r["grader_results"]], ["first: file_regex", "file_exists"])
+        self.assertEqual(r["first_session"]["status"], "ok")
+        self.assertIn("LOG.md", r["first_session"]["workspace_changes"]["modified"])
+        self.assertNotIn("between.md", r["workspace_changes"]["added"])  # made before the graded session started
+        self.assertAlmostEqual(r["cost_usd"], 0.2)
+        self.assertTrue((out / "poc-log" / "basic" / "run1.first.events.jsonl").is_file())
+        self.assertTrue((out / "poc-log" / "basic" / "run1.events.jsonl").is_file())
+
+    def test_cold_start_first_session_grader_failure_skips_the_graded_session(self):
+        r, _, ws = self.cold_case(first_graders=[{"type": "file_exists", "path": "nothing-here.md"}])
+        self.assertEqual((r["status"], r["passed"]), ("ok", False))
+        self.assertIn("graded session was not run", r["reason"])
+        self.assertEqual([g["name"] for g in r["grader_results"]], ["first: file_exists"])
+        self.assertEqual(len((ws / "sessions.log").read_text().splitlines()), 1)
+
+    def test_cold_start_first_session_failure_is_a_harness_failure(self):
+        r, _, ws = self.cold_case(first_prompt="MODE:crash")
+        self.assertEqual((r["status"], r["passed"]), ("harness_failure", False))
+        self.assertTrue(r["reason"].startswith("first session: no init or result event"), r["reason"])
+        r, _, _ = self.cold_case(first_prompt="MODE:editplugin")
+        self.assertEqual(r["status"], "invalid")
+        self.assertIn("first session: the run changed its plugin copy", r["reason"])
+
+    def test_cold_start_fields_are_validated_and_count_as_grants(self):
+        path = str(EVALS / "cases" / "poc-log" / "basic.json")
+        for over, field in (({"between": [["true"]]}, "between"),
+                            ({"first_session": {"allowed_tools": []}}, "first_session.prompt"),
+                            ({"first_session": {"prompt": "x", "allowed_tools": [], "model": "y"}}, "first_session.model"),
+                            ({"first_session": {"prompt": "x", "allowed_tools": [], "max_cost_usd": 0.01}}, "first_session.max_cost_usd"),
+                            ({"first_session": {"prompt": "x", "allowed_tools": [], "graders": [{"type": "nope"}]}},
+                             "first_session.graders[0].type")):
+            case, errs = cases_mod.validate(dict(GOOD, **over), path, EVALS / "fixtures")
+            self.assertIsNone(case, over)
+            self.assertTrue(any("'%s'" % field in e for e in errs), errs)
+        case, errs = cases_mod.validate(dict(GOOD, first_session={"prompt": "x", "allowed_tools": ["Bash(*)"]},
+                                             between=[["cp", "a", "b"]]), path, EVALS / "fixtures")
+        self.assertEqual(errs, [])
+        self.assertEqual(runner.broad_grants(case), ["Bash(*)", "between command: cp a b"])
+
     def test_failure_classification(self):
         for prompt, status, reason in (
             ("MODE:budget", "harness_failure", "budget_exhausted"),

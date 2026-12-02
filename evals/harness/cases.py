@@ -13,7 +13,9 @@ ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 ALLOWED_KEYS = {
     "id", "stage", "set", "n_runs", "prompt", "fixture", "allowed_tools", "timeout_s",
     "max_cost_usd", "graders", "git", "description", "cwd", "add_root_dir", "hide_tools", "then", "setup",
+    "first_session", "between",
 }
+FIRST_KEYS = {"prompt", "allowed_tools", "graders", "max_cost_usd", "timeout_s"}
 REQUIRED_KEYS = ["id", "stage", "set", "prompt", "fixture", "allowed_tools", "graders"]
 
 
@@ -40,12 +42,22 @@ class Case:
     then_fixture: str = ""  # a second layer copied over the workspace after the base commit, {base} filled in
     then_commit: bool = False  # commit the second layer, or leave it uncommitted
     setup: List[List[str]] = field(default_factory=list)  # commands run in the workspace before the session
+    # Cold start: a first session run in the same workspace before the graded one, which then starts with a
+    # fresh config and sees only the files on disk. Keys: prompt, allowed_tools, graders, max_cost_usd, timeout_s.
+    first_session: Optional[Dict[str, Any]] = None
+    between: List[List[str]] = field(default_factory=list)  # commands run after the first session
     description: str = ""
     source: str = field(default="", compare=False)
 
     @property
     def name(self):
         return "%s/%s" % (self.stage, self.id)
+
+    @property
+    def run_cap_usd(self):
+        """The most one run can spend: the session cap, plus the first session's on a cold-start case."""
+        first = self.first_session.get("max_cost_usd", self.max_cost_usd) if self.first_session else 0.0
+        return self.max_cost_usd + first
 
 
 def _check(path, name, cond, msg, errors):
@@ -97,10 +109,30 @@ def validate(raw, path, fixtures_dir=None):
         if _check(path, "then", ok, "must be {\"fixture\": <fixture directory>, \"commit\": true or false}", errors) \
                 and fixtures_dir is not None:
             _check(path, "then", (Path(fixtures_dir) / then["fixture"]).is_dir(), "no such fixture directory", errors)
-    setup = raw.get("setup", [])
-    _check(path, "setup", isinstance(setup, list) and all(
-        isinstance(cmd, list) and cmd and all(isinstance(a, str) and a for a in cmd) for cmd in setup),
-        "must be a list of commands, each a non-empty list of strings", errors)
+    for key in ("setup", "between"):
+        cmds = raw.get(key, [])
+        _check(path, key, isinstance(cmds, list) and all(
+            isinstance(cmd, list) and cmd and all(isinstance(a, str) and a for a in cmd) for cmd in cmds),
+            "must be a list of commands, each a non-empty list of strings", errors)
+    first = raw.get("first_session")
+    _check(path, "between", "between" not in raw or first is not None, "needs first_session", errors)
+    if first is not None and _check(path, "first_session", isinstance(first, dict), "must be an object", errors):
+        for k in first:
+            _check(path, "first_session.%s" % k, k in FIRST_KEYS, "unknown field", errors)
+        _check(path, "first_session.prompt", isinstance(first.get("prompt"), str) and first.get("prompt", "").strip() != "",
+               "must be a non-empty string", errors)
+        ft = first.get("allowed_tools")
+        _check(path, "first_session.allowed_tools", isinstance(ft, list) and all(isinstance(t, str) and t for t in ft),
+               "must be a list of tool names or patterns", errors)
+        fcap = first.get("max_cost_usd", 0.25)
+        _check(path, "first_session.max_cost_usd", isinstance(fcap, (int, float)) and not isinstance(fcap, bool)
+               and fcap >= MIN_RUN_CAP_USD, "must be a number of at least %.2f" % MIN_RUN_CAP_USD, errors)
+        ftime = first.get("timeout_s", 300)
+        _check(path, "first_session.timeout_s", isinstance(ftime, int) and not isinstance(ftime, bool) and 10 <= ftime <= 3600,
+               "must be an integer between 10 and 3600", errors)
+        fg = first.get("graders", [])
+        if _check(path, "first_session.graders", isinstance(fg, list), "must be a list", errors):
+            _check_graders(path, "first_session.graders", fg, errors)
     hide = raw.get("hide_tools", [])
     _check(path, "hide_tools", isinstance(hide, list) and all(isinstance(t, str) and t and "/" not in t for t in hide),
            "must be a list of tool names (no paths)", errors)
@@ -115,18 +147,7 @@ def validate(raw, path, fixtures_dir=None):
 
     specs = raw["graders"]
     if _check(path, "graders", isinstance(specs, list) and len(specs) > 0, "must be a non-empty list", errors):
-        for i, spec in enumerate(specs):
-            where = "graders[%d]" % i
-            if not _check(path, where, isinstance(spec, dict) and "type" in spec, "must be an object with a 'type'", errors):
-                continue
-            if not _check(path, where + ".type", spec["type"] in graders_mod.GRADERS,
-                          "unknown grader (known: %s)" % ", ".join(sorted(graders_mod.GRADERS)), errors):
-                continue
-            for req in graders_mod.REQUIRED_PARAMS[spec["type"]]:
-                _check(path, "%s.%s" % (where, req), req in spec, "required for grader '%s'" % spec["type"], errors)
-            if all(req in spec for req in graders_mod.REQUIRED_PARAMS[spec["type"]]):
-                for msg in graders_mod.check_spec(spec):
-                    errors.append("%s: field '%s': %s" % (path, where, msg))
+        _check_graders(path, "graders", specs, errors)
     if errors:
         return None, errors
     return Case(
@@ -136,8 +157,24 @@ def validate(raw, path, fixtures_dir=None):
         add_root_dir=raw.get("add_root_dir", False), hide_tools=list(raw.get("hide_tools", [])),
         then_fixture=(raw.get("then") or {}).get("fixture", ""), then_commit=(raw.get("then") or {}).get("commit", False),
         setup=[list(cmd) for cmd in raw.get("setup", [])],
+        first_session=dict(first) if first is not None else None, between=[list(cmd) for cmd in raw.get("between", [])],
         description=raw.get("description", ""), source=str(path),
     ), []
+
+
+def _check_graders(path, key, specs, errors):
+    for i, spec in enumerate(specs):
+        where = "%s[%d]" % (key, i)
+        if not _check(path, where, isinstance(spec, dict) and "type" in spec, "must be an object with a 'type'", errors):
+            continue
+        if not _check(path, where + ".type", spec["type"] in graders_mod.GRADERS,
+                      "unknown grader (known: %s)" % ", ".join(sorted(graders_mod.GRADERS)), errors):
+            continue
+        for req in graders_mod.REQUIRED_PARAMS[spec["type"]]:
+            _check(path, "%s.%s" % (where, req), req in spec, "required for grader '%s'" % spec["type"], errors)
+        if all(req in spec for req in graders_mod.REQUIRED_PARAMS[spec["type"]]):
+            for msg in graders_mod.check_spec(spec):
+                errors.append("%s: field '%s': %s" % (path, where, msg))
 
 
 def load_cases(cases_dir, fixtures_dir=None, name_glob=None, set_filter=None):

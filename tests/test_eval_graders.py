@@ -68,6 +68,29 @@ class FinalTextTests(Base):
         self.assertFalse(self.grade({"type": "final_text_regex", "pattern": "Next:", "max": 1}))
         self.assertTrue(self.grade({"type": "final_text_regex", "pattern": "Next:", "max": 2}))
 
+    def test_final_text_echoes_file(self):
+        # The value comes from the file (written by an earlier session), the last match wins, backticks go.
+        self.write("LOG.md", "## a\n- State: x; resume: old step\n## b\n- State: x; resume: `add retry handling (1/2)`.\n")
+        spec = {"type": "final_text_echoes_file", "path": "LOG.md", "pattern": r"; resume: (.+?)\.?$",
+                "flags": "m", "echo": "^Resume:[^\\n]*{value}"}
+        self.summary["final_text"] = "State matches.\nResume: `add retry handling (1/2)`\nNext: add retry handling (1/2)"
+        self.assertTrue(self.grade(spec))
+        self.summary["final_text"] = "Resume: old step"  # an earlier entry's value
+        self.assertFalse(self.grade(spec))
+        self.summary["final_text"] = "Next: add retry handling (1/2)"  # the value, but not on a Resume: line
+        self.assertFalse(self.grade(spec))
+        self.summary["final_text"] = "nothing"
+        self.assertTrue(self.grade(dict(spec, count=0)))
+        self.assertFalse(self.grade(dict(spec, path="missing.md")))
+        self.assertFalse(self.grade(dict(spec, pattern=r"; nope: (.+)$")))
+
+    def test_final_text_echoes_file_spec_checks(self):
+        msgs = g.check_spec({"type": "final_text_echoes_file", "path": "LOG.md", "pattern": "no group"})
+        self.assertTrue(any("group" in m for m in msgs), msgs)
+        msgs = g.check_spec({"type": "final_text_echoes_file", "path": "LOG.md", "pattern": "(x)", "echo": "Resume:"})
+        self.assertTrue(any("{value}" in m for m in msgs), msgs)
+        self.assertEqual(g.check_spec({"type": "final_text_echoes_file", "path": "LOG.md", "pattern": "(x)", "echo": "a {value}"}), [])
+
     def test_file_regex_max(self):
         self.assertTrue(self.grade({"type": "file_regex", "path": "LOG.md", "pattern": "^## ", "flags": "m", "max": 1}))
         self.write("LOG.md", "## a\n## b\n")

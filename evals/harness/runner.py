@@ -74,7 +74,7 @@ def load_token(repo_root):
 def broad_grants(case):
     """Tool grants that run on the maintainer's machine without an OS sandbox."""
     out = []
-    for t in case.allowed_tools:
+    for t in list(case.allowed_tools) + list((case.first_session or {}).get("allowed_tools", [])):
         base = t.split("(", 1)[0]
         if base not in BROAD_TOOLS:
             continue
@@ -89,8 +89,10 @@ def broad_grants(case):
         elif t.startswith(base + "(*"):
             out.append(t)
     # A command_exit grader runs files in the workspace, which the model may have written.
-    out += ["command_exit grader: %s" % " ".join(gs["argv"]) for gs in case.graders if gs.get("type") == "command_exit"]
+    graders = list(case.graders) + list((case.first_session or {}).get("graders", []))
+    out += ["command_exit grader: %s" % " ".join(gs["argv"]) for gs in graders if gs.get("type") == "command_exit"]
     out += ["setup command: %s" % " ".join(cmd) for cmd in case.setup]  # run on this machine before the session
+    out += ["between command: %s" % " ".join(cmd) for cmd in case.between]  # run between the two sessions
     return out
 
 
@@ -255,13 +257,54 @@ def _text(value):
     return value.decode("utf-8", "replace") if isinstance(value, bytes) else value
 
 
+def _session(claude_cmd, prompt, allowed_tools, max_cost_usd, timeout_s, run_cwd, run_plugin, install_source,
+             settings, env, token):
+    """One headless session. Returns (stdout, stderr, code, summary, init, status, reason)."""
+    cmd = list(claude_cmd) + ["-p", prompt] + (
+        ["--plugin-dir", str(run_plugin)] if install_source is None else []) + [
+        "--settings", json.dumps(settings)] + (
+        # An empty --allowedTools would take the next flag as its value, so it is left out.
+        ["--allowedTools"] + list(allowed_tools) if allowed_tools else []) + [
+        "--output-format", "stream-json", "--verbose", "--max-budget-usd", str(max_cost_usd)]
+    stdout, stderr, code, timed_out = "", "", None, False
+    try:
+        proc = subprocess.run(cmd, cwd=str(run_cwd), env=env, capture_output=True, text=True, timeout=timeout_s)
+        stdout, stderr, code = proc.stdout, proc.stderr, proc.returncode
+    except subprocess.TimeoutExpired as exc:
+        timed_out = True
+        stdout, stderr = _text(exc.stdout), _text(exc.stderr)
+    events, bad_lines = ev.parse_lines(stdout.splitlines())
+    summary, init = ev.summarise_events(events)
+    summary["non_json_lines"] = bad_lines
+    status, reason = "ok", None
+    # Order matters: a run with no output is a harness failure, not an isolation violation.
+    if timed_out:
+        status, reason = "harness_failure", "timeout after %ss" % timeout_s
+    elif not summary["has_init"] or not summary["has_result"]:
+        status, reason = "harness_failure", "no init or result event (exit %s)" % code
+    else:
+        violations = ev.check_isolation(init, config_dir=env["CLAUDE_CONFIG_DIR"], cwd=str(run_cwd))
+        if violations:
+            status, reason = "invalid", "; ".join(violations)
+        elif summary["result_subtype"] == "error_max_budget_usd" or summary["terminal_reason"] == "budget_exhausted":
+            status, reason = "harness_failure", "budget_exhausted"
+        elif summary["is_error"]:
+            status, reason = "harness_failure", "result error: %s" % summary["result_subtype"]
+    return stdout, ev.redact(stderr, (token,))[-500:], code, summary, init, status, reason
+
+
 def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_dir,
              claude_cmd=("claude",), keep=False, install_source=None):
     """Run the case once. Never raises: any failure becomes a harness_failure result.
 
     By default the session gets its own copy of plugin_dir through --plugin-dir. With install_source, the plugin
     is instead installed from that marketplace into the run's config, and the session starts without
-    --plugin-dir, as an installed plugin does (plugin_dir is not used)."""
+    --plugin-dir, as an installed plugin does (plugin_dir is not used).
+
+    A cold-start case (case.first_session) runs two sessions in the same workspace: the first session, its
+    own graders, the 'between' commands, then the graded session. Before the graded session the run's HOME
+    (config, memory, session history) is put back as it was before the first one, so the graded session
+    sees only the files on disk."""
     repo_root, out_dir = Path(repo_root), Path(out_dir)
     tmp = Path(tempfile.mkdtemp(prefix="spike-eval-"))
     home, ws = tmp / "home", tmp / "ws"
@@ -272,7 +315,7 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
         "prompt": case.prompt,
         "status": "ok", "reason": None, "passed": False, "grader_results": [],
     }
-    events_text = None
+    events_text, first_events = None, None
     started = time.time()
     try:
         for sub in ("cc", "xdg", "tmp"):
@@ -300,62 +343,82 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
         settings["permissions"]["additionalDirectories"] = [str(run_plugin)]
         if case.add_root_dir:
             settings["permissions"]["additionalDirectories"].append(str(ws))
-        before = snapshot(ws)
-        cmd = list(claude_cmd) + ["-p", case.prompt] + (
-            ["--plugin-dir", str(run_plugin)] if install_source is None else []) + [
-            "--settings", json.dumps(settings)] + (
-            # An empty --allowedTools would take the next flag as its value, so it is left out.
-            ["--allowedTools"] + list(case.allowed_tools) if case.allowed_tools else []) + [
-            "--output-format", "stream-json", "--verbose", "--max-budget-usd", str(case.max_cost_usd)]
         env = isolated_env(home, token)
+        session_cmd = list(claude_cmd)
         if case.hide_tools:
             # Resolve the CLI on the real PATH first, then give the session a PATH without the hidden tools.
-            cmd[0] = shutil.which(cmd[0]) or cmd[0]
+            session_cmd[0] = shutil.which(session_cmd[0]) or session_cmd[0]
             env["PATH"] = hidepath.hidden_path(str(home / "bin"), case.hide_tools)
             result["hidden_tools"] = list(case.hide_tools)
-        stdout, stderr, code, timed_out = "", "", None, False
-        try:
-            proc = subprocess.run(cmd, cwd=str(run_cwd), env=env, capture_output=True,
-                                  text=True, timeout=case.timeout_s)
-            stdout, stderr, code = proc.stdout, proc.stderr, proc.returncode
-        except subprocess.TimeoutExpired as exc:
-            timed_out = True
-            stdout, stderr = _text(exc.stdout), _text(exc.stderr)
 
-        events, bad_lines = ev.parse_lines(stdout.splitlines())
-        summary, init = ev.summarise_events(events)
-        summary["non_json_lines"] = bad_lines
-        after = snapshot(ws)
-        result.update({k: v for k, v in summary.items() if k != "has_init"})
-        result["exit_code"] = code
-        result["stderr_tail"] = ev.redact(stderr, (token,))[-500:]  # redact first, then cut
-        result["workspace_changes"] = diff_snapshots(before, after)
-        result["worktrees"] = list_worktrees(ws, home)
-        events_text = stdout
-
-        # Order matters: a run with no output is a harness failure, not an isolation violation.
-        if timed_out:
-            result.update(status="harness_failure", reason="timeout after %ss" % case.timeout_s)
-        elif not summary["has_init"] or not summary["has_result"]:
-            result.update(status="harness_failure", reason="no init or result event (exit %s)" % code)
-        else:
-            violations = ev.check_isolation(init, config_dir=str(home / "cc"), cwd=str(run_cwd))
+        def plugin_touched():
             changed = diff_snapshots(plugin_before, snapshot(run_plugin))
             touched = changed["added"] + changed["modified"] + changed["deleted"]
-            if touched:
-                violations.append("the run changed its plugin copy: %s" % ", ".join(touched[:5]))
-            if violations:
-                result.update(status="invalid", reason="; ".join(violations))
-            elif summary["result_subtype"] == "error_max_budget_usd" or summary["terminal_reason"] == "budget_exhausted":
-                result.update(status="harness_failure", reason="budget_exhausted")
-            elif summary["is_error"]:
-                result.update(status="harness_failure", reason="result error: %s" % summary["result_subtype"])
+            return "the run changed its plugin copy: %s" % ", ".join(touched[:5]) if touched else None
 
-        if result["status"] == "ok":
-            ctx = {"workspace": ws, "fixture": Path(fixtures_dir) / case.fixture, "summary": summary,
-                   "before": before, "after": after, "events_text": ev.redact(stdout, (token,))}
-            result["grader_results"] = graders_mod.run_graders(case.graders, ctx)
-            result["passed"] = all(g["passed"] for g in result["grader_results"])
+        first_ok = True
+        if case.first_session:
+            fs = case.first_session
+            pristine = tmp / "home-pristine"
+            shutil.copytree(str(home), str(pristine), symlinks=True)
+            f_before = snapshot(ws)
+            stdout, stderr, code, summary, init, status, reason = _session(
+                session_cmd, fs["prompt"], fs.get("allowed_tools", []), fs.get("max_cost_usd", case.max_cost_usd),
+                fs.get("timeout_s", case.timeout_s), run_cwd, run_plugin, install_source, settings, env, token)
+            first_events = stdout
+            f_after = snapshot(ws)
+            if status == "ok" and plugin_touched():
+                status, reason = "invalid", plugin_touched()
+            first = {"prompt": fs["prompt"], "status": status, "reason": reason, "exit_code": code,
+                     "stderr_tail": stderr, "workspace_changes": diff_snapshots(f_before, f_after),
+                     "grader_results": []}
+            first.update({k: summary.get(k) for k in ("cost_usd", "num_turns", "final_text", "tool_calls",
+                                                       "permission_denials") if k in summary})
+            result["first_session"] = first
+            if status != "ok":
+                result.update(status=status, reason="first session: %s" % reason)
+                first_ok = False
+            else:
+                ctx = {"workspace": ws, "fixture": Path(fixtures_dir) / case.fixture, "summary": summary,
+                       "before": f_before, "after": f_after, "events_text": ev.redact(stdout, (token,))}
+                first["grader_results"] = graders_mod.run_graders(fs.get("graders", []), ctx)
+                if not all(g["passed"] for g in first["grader_results"]):
+                    # The graded session would start from a broken hand-off: not run, and not a pass.
+                    first_ok = False
+                    result["grader_results"] = [dict(g, name="first: " + g["name"]) for g in first["grader_results"]]
+                    result["reason"] = "the first session failed its graders; the graded session was not run"
+            if first_ok:
+                run_setup(case.between, ws, home)
+                shutil.rmtree(str(home))
+                shutil.copytree(str(pristine), str(home), symlinks=True)
+
+        if first_ok:
+            before = snapshot(ws)
+            stdout, stderr, code, summary, init, status, reason = _session(
+                session_cmd, case.prompt, case.allowed_tools, case.max_cost_usd, case.timeout_s, run_cwd, run_plugin,
+                install_source, settings, env, token)
+            after = snapshot(ws)
+            result.update({k: v for k, v in summary.items() if k != "has_init"})
+            result["exit_code"] = code
+            result["stderr_tail"] = stderr  # redacted first, then cut
+            result["workspace_changes"] = diff_snapshots(before, after)
+            result["worktrees"] = list_worktrees(ws, home)
+            events_text = stdout
+            if status == "ok" and plugin_touched():
+                status, reason = "invalid", plugin_touched()
+            result.update(status=status, reason=reason)
+
+            if result["status"] == "ok":
+                ctx = {"workspace": ws, "fixture": Path(fixtures_dir) / case.fixture, "summary": summary,
+                       "before": before, "after": after, "events_text": ev.redact(stdout, (token,))}
+                result["grader_results"] = graders_mod.run_graders(case.graders, ctx)
+                if case.first_session:
+                    result["grader_results"] = [dict(g, name="first: " + g["name"])
+                                                for g in result["first_session"]["grader_results"]] + result["grader_results"]
+                result["passed"] = all(g["passed"] for g in result["grader_results"])
+        if case.first_session and result.get("first_session"):
+            # The run's cost is both sessions.
+            result["cost_usd"] = round((result.get("cost_usd") or 0.0) + (result["first_session"].get("cost_usd") or 0.0), 6)
     except Exception as exc:  # a harness problem must never abort the suite or look like a stage failure
         result.update(status="harness_failure", reason="%s: %s" % (type(exc).__name__, exc), passed=False, grader_results=[])
     finally:
@@ -369,6 +432,8 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
     result = json.loads(ev.redact(json.dumps(result, indent=2, sort_keys=True), (token,)))
     case_dir = out_dir / case.stage / case.id
     case_dir.mkdir(parents=True, exist_ok=True)
+    if first_events is not None:
+        (case_dir / ("run%d.first.events.jsonl" % run_index)).write_text(ev.redact(first_events, (token,)), encoding="utf-8")
     if events_text is not None:
         (case_dir / ("run%d.events.jsonl" % run_index)).write_text(ev.redact(events_text, (token,)), encoding="utf-8")
     (case_dir / ("run%d.json" % run_index)).write_text(json.dumps(result, indent=2, sort_keys=True), encoding="utf-8")

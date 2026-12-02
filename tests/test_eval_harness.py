@@ -119,6 +119,42 @@ class EventTests(unittest.TestCase):
         self.assertEqual([(c["name"], c["child"]) for c in s["tool_calls"]], [("Agent", False), ("Read", True)])
         self.assertEqual(len(s["permission_denials"]), 1)
 
+    def test_denied_calls_are_marked_by_tool_use_id(self):
+        events = [
+            {"type": "assistant", "parent_tool_use_id": "t", "message": {"content": [
+                {"type": "tool_use", "id": "u1", "name": "Bash", "input": {"command": "R=/x; git -C $R diff"}},
+                {"type": "tool_use", "id": "u2", "name": "Bash", "input": {"command": "git -C /x diff"}}]}},
+            {"type": "result", "permission_denials": [{"tool_name": "Bash", "tool_use_id": "u1", "tool_input": {}}]},
+        ]
+        s, _ = ev.summarise_events(events)
+        self.assertEqual([c["denied"] for c in s["tool_calls"]], [True, False])
+
+    def test_child_calls_name_their_agent(self):
+        events = [
+            {"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "id": "a1", "name": "Agent", "input": {"subagent_type": "spike-loop:reviewer-lite"}},
+                {"type": "tool_use", "id": "a2", "name": "Agent", "input": {"subagent_type": "spike-loop:packager"}}]}},
+            {"type": "assistant", "parent_tool_use_id": "a1", "message": {"content": [{"type": "tool_use", "id": "u1", "name": "Bash", "input": {}}]}},
+            {"type": "assistant", "parent_tool_use_id": "a2", "message": {"content": [{"type": "tool_use", "id": "u2", "name": "Bash", "input": {}}]}},
+        ]
+        s, _ = ev.summarise_events(events)
+        self.assertEqual([c["agent"] for c in s["tool_calls"]], [None, None, "spike-loop:reviewer-lite", "spike-loop:packager"])
+
+    def test_a_refused_tool_result_marks_the_call_denied(self):
+        # The final permission_denials list can miss a subagent's denial (seen in coverage-old-poc).
+        events = [
+            {"type": "assistant", "parent_tool_use_id": "t", "message": {"content": [
+                {"type": "tool_use", "id": "u1", "name": "Bash", "input": {"command": "cat a; ./verify.sh"}},
+                {"type": "tool_use", "id": "u2", "name": "Bash", "input": {"command": "./verify.sh"}}]}},
+            {"type": "user", "message": {"content": [
+                {"type": "tool_result", "tool_use_id": "u1", "is_error": True,
+                 "content": "This Bash command contains multiple operations. The following part requires approval: cat a"},
+                {"type": "tool_result", "tool_use_id": "u2", "is_error": True, "content": "Exit code 1 check failed"}]}},
+            {"type": "result", "permission_denials": []},
+        ]
+        s, _ = ev.summarise_events(events)
+        self.assertEqual([c["denied"] for c in s["tool_calls"]], [True, False])
+
     def test_isolation_check(self):
         ok = {"mcp_servers": [], "tools": ["Bash"], "plugins": [{"name": "spike-loop"}], "agents": ["claude", "spike-loop:x"], "apiKeySource": "none"}
         self.assertEqual(ev.check_isolation(ok), [])

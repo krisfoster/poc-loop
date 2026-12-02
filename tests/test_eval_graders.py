@@ -237,6 +237,14 @@ class EventGraderTests(Base):
         self.assertTrue(self.grade({"type": "tool_call_count", "tool": "Read", "max": 2}))
         self.assertFalse(self.grade({"type": "tool_call_count", "tool": "Read", "max": 1}))
         self.assertTrue(self.grade({"type": "tool_call_count", "tool": "Read", "max": 1, "include_child": False}))
+        self.assertTrue(self.grade({"type": "tool_call_count", "tool": "Read", "count": 1, "child_only": True}))
+        self.assertFalse(self.grade({"type": "tool_call_count", "tool": "Agent", "min": 1, "child_only": True}))
+        self.summary["tool_calls"][2]["denied"] = True
+        self.assertFalse(self.grade({"type": "tool_call_count", "tool": "Read", "child_only": True, "denied": True, "count": 0}))
+        self.assertTrue(self.grade({"type": "tool_call_count", "tool": "Read", "denied": False, "count": 1}))
+        self.summary["tool_calls"][2]["agent"] = "spike-loop:reviewer-lite"
+        self.assertTrue(self.grade({"type": "tool_call_count", "tool": "Read", "agent_regex": "reviewer", "count": 1}))
+        self.assertTrue(self.grade({"type": "tool_call_count", "tool": "Read", "agent_regex": "packager", "count": 0}))
         self.assertTrue(self.grade({"type": "tool_call_count", "tool": "*", "max": 3}))
         self.assertFalse(self.grade({"type": "tool_call_count", "tool": "*", "max": 2}))
 

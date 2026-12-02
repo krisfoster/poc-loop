@@ -46,6 +46,10 @@ def _short(value, limit=200):
     return s if len(s) <= limit else s[:limit] + "..."
 
 
+DENIED_RE = re.compile(r"requires approval|has been denied|can't be checked before it runs|"
+                       r"cannot be checked against the read block|was blocked")
+
+
 def summarise_events(events):
     init = next((e for e in events if e.get("type") == "system" and e.get("subtype") == "init"), None)
     results = [e for e in events if e.get("type") == "result"]
@@ -53,15 +57,34 @@ def summarise_events(events):
     if results:
         final = max(enumerate(results), key=lambda p: (p[1].get("result_index", p[0]), p[0]))[1]
 
+    denied_ids = {d.get("tool_use_id") for d in (final.get("permission_denials") or [])} if final else set()
+    # The final list can miss a subagent's denials, so a refused tool result counts too.
+    for e in events:
+        content = (e.get("message") or {}).get("content") if e.get("type") == "user" else None
+        for item in content if isinstance(content, list) else []:
+            if isinstance(item, dict) and item.get("type") == "tool_result" and item.get("is_error"):
+                text = item.get("content")
+                if DENIED_RE.search(text if isinstance(text, str) else json.dumps(text)):
+                    denied_ids.add(item.get("tool_use_id"))
+    denied_ids.discard(None)
+    # The subagent type each Agent call started, so a child call can be traced to its agent.
+    agent_of = {}
+    for e in events:
+        content = (e.get("message") or {}).get("content") if e.get("type") == "assistant" else None
+        for item in content if isinstance(content, list) else []:
+            if isinstance(item, dict) and item.get("type") == "tool_use" and item.get("name") in ("Agent", "Task"):
+                agent_of[item.get("id")] = (item.get("input") or {}).get("subagent_type")
     tool_calls = []
     for e in events:
         if e.get("type") != "assistant":
             continue
         child = bool(e.get("parent_tool_use_id"))
+        agent = agent_of.get(e.get("parent_tool_use_id")) if child else None
         content = (e.get("message") or {}).get("content") or []
         for item in content if isinstance(content, list) else []:
             if isinstance(item, dict) and item.get("type") == "tool_use":
-                tool_calls.append({"name": item.get("name"), "child": child, "input": _short(item.get("input", {}), 600)})
+                tool_calls.append({"name": item.get("name"), "child": child, "input": _short(item.get("input", {}), 600),
+                                   "denied": item.get("id") in denied_ids, "agent": agent})
 
     denials = []
     if final is not None:

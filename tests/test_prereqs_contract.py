@@ -183,5 +183,39 @@ class PocResearchTests(unittest.TestCase):
                       "research public sources only, saying so in one line.", step)
 
 
+SHELL_RULE = ("**Shell calls.** Permissions judge a whole Bash call, and a command built on a shell variable or `$(...)` is refused "
+              "before it runs, whatever is allowed. So send one command per Bash call, never joined to another with `;`, `&&`, `||` "
+              "or `|`, except as `cd \"<root>\" && <command>`. Write paths out in full, never in a variable (`R=...`, `$TMPDIR`): run "
+              "`mktemp -d` as a command on its own when you need a scratch directory and use the path it prints. Read, list and "
+              "search files with Read, Glob and Grep, not `cat`, `head`, `tail`, `ls` or `grep`. Run the repo's check as "
+              "`cd \"<root>\" && ./verify.sh`. If a call is refused, do not retry it in another form: finish the task with what you "
+              "could read, and name in your report each command you could not run.")
+
+
+class AgentShellCallsTests(unittest.TestCase):
+    """#46: agents opened with compound and variable-built Bash calls, refused as a whole."""
+
+    def test_every_agent_has_the_rule_after_paths(self):
+        for path in sorted((ROOT / "agents").glob("*.md")):
+            lines = path.read_text().splitlines()
+            self.assertIn(SHELL_RULE, lines, path.name)
+            i = next(n for n, l in enumerate(lines) if l.startswith("**Paths.**"))
+            self.assertEqual(lines[i + 2], SHELL_RULE, path.name)
+
+    def test_agents_with_a_tools_list_have_glob_and_grep(self):
+        for path in sorted((ROOT / "agents").glob("*.md")):
+            m = re.search(r"(?m)^tools: (.*)$", path.read_text())
+            if m:
+                tools = [t.strip() for t in m.group(1).split(",")]
+                self.assertIn("Glob", tools, path.name)
+                self.assertIn("Grep", tools, path.name)
+
+    def test_no_agent_works_in_tmpdir_or_runs_bare_verify(self):
+        for path in sorted((ROOT / "agents").glob("*.md")):
+            body = path.read_text().replace(SHELL_RULE, "")
+            self.assertNotIn("$TMPDIR", body, path.name)
+            self.assertNotRegex(body, r"(?<!&& )`\./verify\.sh`", path.name)
+
+
 if __name__ == "__main__":
     unittest.main()

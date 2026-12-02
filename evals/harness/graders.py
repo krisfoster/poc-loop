@@ -42,7 +42,7 @@ def check_spec(spec):
     for key in ("count", "min", "max", "max_lines", "code", "timeout_s", "leading"):
         if key in spec and (not isinstance(spec[key], int) or isinstance(spec[key], bool)):
             out.append("'%s' must be an integer" % key)
-    for key in ("pattern", "input_regex"):
+    for key in ("pattern", "input_regex", "agent_regex"):
         if key in spec:
             try:
                 re.compile(spec[key])
@@ -308,10 +308,18 @@ def tool_not_used(ctx, spec):
 @grader("tool_call_count", required=["tool"])
 def tool_call_count(ctx, spec):
     """Calls of a tool ('*' for any) from the event log, including subagent calls unless
-    include_child is false, and only those whose (shortened) input matches input_regex if given."""
+    include_child is false (only subagent calls when child_only is true, only those of a subagent whose
+    type matches agent_regex if given), only denied or only allowed
+    calls when denied is true or false, and only those whose (shortened) input matches input_regex if given."""
     calls = ctx["summary"].get("tool_calls", [])
     if not spec.get("include_child", True):
         calls = [c for c in calls if not c.get("child")]
+    if spec.get("child_only"):
+        calls = [c for c in calls if c.get("child")]
+    if "agent_regex" in spec:
+        calls = [c for c in calls if re.search(spec["agent_regex"], c.get("agent") or "")]
+    if "denied" in spec:
+        calls = [c for c in calls if bool(c.get("denied")) == bool(spec["denied"])]
     calls = [c for c in calls if spec["tool"] == "*" or c.get("name") == spec["tool"]]
     if "input_regex" in spec:
         calls = [c for c in calls if re.search(spec["input_regex"], c.get("input") or "")]

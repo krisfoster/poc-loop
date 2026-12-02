@@ -10,6 +10,9 @@ What it does, and what it never does:
   State line. Any error also prints nothing: a hook must never break a session start.
 - Read-only: every git call is `git -c core.fsmonitor=false --no-optional-locks -C <root> ...`
   with a timeout, so it never refreshes the index or starts a monitor program from the repo's config.
+  When the repo's own config sets a key that makes git run a program (a clean or smudge filter,
+  core.fsmonitor, a gpg program, log.showSignature, a diff command), it prints nothing and runs no
+  status at all.
 - Prints one line, as SessionStart `additionalContext` JSON, and no file contents. The only text it
   takes from LOG.md is the entry date and the resume field, and the resume field is repeated only
   when it is a /spike-loop: command or a poc-spec/handoffs/ path (LOG.md is user-written).
@@ -45,6 +48,26 @@ NOT_REPO = "not a git repo"
 LISTED = 5
 TIMEOUT = 5
 ENV = dict(os.environ)
+# Config keys that make a read-only git command run a program. A repo copied or unpacked with its .git
+# directory can carry them, so the State is not gathered when the repo's own config sets one.
+PROGRAM_KEYS = re.compile(r"^(core\.fsmonitor|filter\..+\.(clean|smudge|process)|gpg\.(.+\.)?program"
+                          r"|log\.showsignature|diff\.external|diff\..+\.(textconv|command))$")
+REPO_SCOPES = ("local", "worktree")
+
+
+def repo_programs(root):
+    """Keys in the repo's own config (its .git/config, a worktree's config and their includes) that
+    could make git run a program. Reading config runs nothing. Unreadable config counts as a key."""
+    rc, out = git(root, "config", "--show-scope", "-z", "--get-regexp", ".")
+    if rc not in (0, 1):
+        return ["(git config unreadable)"]
+    parts = out.split("\0")
+    found = []
+    for scope, entry in zip(parts[0::2], parts[1::2]):
+        key = entry.split("\n", 1)[0]  # git prints names lowercased
+        if scope in REPO_SCOPES and PROGRAM_KEYS.match(key):
+            found.append(key)
+    return found
 
 
 def git(cwd_root, *args):
@@ -218,6 +241,10 @@ def message(root):
     try:
         recorded = parse_state(state)
     except ValueError:
+        return None
+    # A repo whose own config names a program for git to run (a filter, a monitor, a signature
+    # check) is not checked at all, in its main checkout or any worktree: git status could run it.
+    if repo_programs(root) or any(repo_programs(e["path"]) for e in worktree_entries(root)[1:]):
         return None
     m = DATE.match(heading or "")
     date = m.group(0) if m else "the last log entry"

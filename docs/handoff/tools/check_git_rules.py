@@ -10,6 +10,7 @@ signing settings do not interfere.
 """
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -44,6 +45,26 @@ NOT_REPO = "not a git repo"
 LISTED = 5
 TIMEOUT = 5
 ENV = dict(os.environ)
+# Config keys that make a read-only git command run a program. A repo copied or unpacked with its .git
+# directory can carry them, so the State is not gathered when the repo's own config sets one.
+PROGRAM_KEYS = re.compile(r"^(core\.fsmonitor|filter\..+\.(clean|smudge|process)|gpg\.(.+\.)?program"
+                          r"|log\.showsignature|diff\.external|diff\..+\.(textconv|command))$")
+REPO_SCOPES = ("local", "worktree")
+
+
+def repo_programs(root):
+    """Keys in the repo's own config (its .git/config, a worktree's config and their includes) that
+    could make git run a program. Reading config runs nothing. Unreadable config counts as a key."""
+    rc, out = git(root, "config", "--show-scope", "-z", "--get-regexp", ".")
+    if rc not in (0, 1):
+        return ["(git config unreadable)"]
+    parts = out.split("\0")
+    found = []
+    for scope, entry in zip(parts[0::2], parts[1::2]):
+        key = entry.split("\n", 1)[0]  # git prints names lowercased
+        if scope in REPO_SCOPES and PROGRAM_KEYS.match(key):
+            found.append(key)
+    return found
 
 
 def git(cwd_root, *args):
@@ -392,6 +413,19 @@ def main():
     subprocess.run(["git", "-C", r, "status", "--porcelain"], capture_output=True, env=ENV)
     RESULTS.append(("#49 evidence: plain status ran the core.fsmonitor program (informational)",
                     True, "ran" if os.path.exists(fired) else "did not run"))
+
+    # #49: other keys in a repo's own config make `git status` run a program too (a clean filter on a
+    # file whose stat data changed). The hook reads the repo's config first and gathers nothing then.
+    r = new_repo(base, "filter")
+    check("#49 a plain repo's config names no program", repo_programs(r) == [], repo_programs(r))
+    write(os.path.join(r, ".gitattributes"), "*.py filter=x\n")
+    plain(r, "config", "filter.x.clean", "cat")
+    check("#49 a clean filter in the repo's config is found", "filter.x.clean" in repo_programs(r), repo_programs(r))
+    inc = os.path.join(base, "filter-include.cfg")
+    write(inc, '[log]\n\tshowSignature = true\n[diff "y"]\n\ttextconv = cat\n')
+    plain(r, "config", "include.path", inc)
+    check("#49 program keys in an included file are found",
+          {"log.showsignature", "diff.y.textconv"} <= set(repo_programs(r)), repo_programs(r))
 
     # R3b-N7: unusual file names are counted, not listed, and the line still parses.
     r = new_repo(base, "names")

@@ -41,6 +41,7 @@ class SharedRules(unittest.TestCase):
         for name in ("EXCLUDE", "FIELDS", "def git(", "def gather(", "def parse_state(", "def stale_reasons("):
             self.assertIn(name, block)
         self.assertIn('"core.fsmonitor=false", "--no-optional-locks"', block)
+        self.assertIn("def repo_programs(root):", block)
         self.assertIn("timeout=TIMEOUT", block)
 
     def test_script_is_self_contained(self):

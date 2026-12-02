@@ -176,6 +176,30 @@ def main():
     run_hook(r, elsewhere)
     check("no index refresh with a stale index (--no-optional-locks)", mtime == os.stat(idx).st_mtime_ns)
 
+    # A repo whose own config defines a clean filter: plain `git status` runs it on a touched file, the
+    # hook prints nothing and runs nothing. Same for a filter in a worktree's own config.
+    for name, where in (("filter-main", "main"), ("filter-worktree", "worktree")):
+        r = rules.new_repo(base, name)
+        log_with_state(r, "new")  # without the guard the hook would print a line here
+        fired = os.path.join(base, name + "-fired")
+        rules.write(os.path.join(r, ".gitattributes"), "*.py filter=x\n")
+        target = r
+        if where == "worktree":
+            wt = os.path.join(r, ".claude", "worktrees", "w")
+            rules.plain(r, "worktree", "add", "-q", "-b", "w", wt)
+            rules.plain(r, "config", "extensions.worktreeConfig", "true")
+            rules.write(os.path.join(wt, ".gitattributes"), "*.py filter=x\n")
+            target = wt
+        rules.plain(target, "config", "--worktree" if where == "worktree" else "--local",
+                    "filter.x.clean", "touch '%s'; cat" % fired)
+        time.sleep(1.1)
+        os.utime(os.path.join(target, "app.py"))
+        rc, out, err, _ = run_hook(r, elsewhere)
+        check("a clean filter in the %s config: silent, filter not run" % where,
+              rc == 0 and out == "" and err == "" and not os.path.exists(fired), (out, err, os.path.exists(fired)))
+        rules.plain(target, "status", "--porcelain")
+        check("the %s fixture is live: plain status runs the filter" % where, os.path.exists(fired))
+
     # Cost: wall-clock on a large repo, fresh and stale, three runs each.
     big = rules.new_repo(base, "big")
     for i in range(args.files):

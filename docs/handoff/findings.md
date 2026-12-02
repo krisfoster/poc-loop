@@ -85,3 +85,16 @@ Answers to the questions in `docs/handoff/spec.md` ("Future work"):
 Not checked: an interactive session (whether the line is shown to the user, and whether the hook runs before the workspace trust dialog is accepted), and Windows.
 
 Decision: go, as a separate build issue (#49). A shipped hook moves `session_state.py` into `scripts/` as one self-contained file, with the rules shared with `check_git_rules.py` and checked by its mutation tests. It prints `additionalContext` JSON, sets `timeout` to 5 s, and on a stale State names `/spike-loop:poc-help`, because the right `poc-checkpoint` argument needs the last Decision. The 0.3.0 changelog's line that the check runs only on `/spike-loop:poc-help` is then updated.
+
+# Build: the SessionStart hook (issue #49, 2026-12-02)
+
+Shipped as `hooks/hooks.json` and `scripts/session_state.py`. Design and rules: `docs/handoff/spec.md`, "The `SessionStart` hook for the staleness check".
+
+- **One set of rules.** The reference rules in `docs/handoff/tools/check_git_rules.py` now sit between `shared rules` markers, and the shipped script holds an identical copy (enforced by `tests/test_session_hook.py`). `parse_state` raises `ValueError` instead of using `assert`, which `python3 -O` would strip. Every git call has a 5 s timeout. The mutation check catches 14 of 14 mutations.
+- **A repo's own git config could run a program.** A `core.fsmonitor` value in `.git/config` names a command that `git status` runs, and `--no-optional-locks` does not stop it (checked: plain `git --no-optional-locks status` ran it). A cloned repo cannot carry `.git/config`, but a repo copied or unpacked with its `.git` directory can, and the hook runs at every session start. Every git call now passes `-c core.fsmonitor=false`. `check_git_rules.py` checks that the program is not run, and a mutation removes the flag. Other config that runs commands during `status` (for example a clean filter on a file whose stat data changed) is not covered: it needs a `.gitattributes` entry and a filter defined in the repo's config.
+- **Output.** The hook prints `hookSpecificOutput.additionalContext` JSON. From the entry heading it repeats only the date and time (`YYYY-MM-DD HH:MM`), not the title, which is user-written.
+- **Offline check:** `docs/handoff/tools/check_session_state.py`, 22 checks against the shipped script, run by the unit tests with 2,000 files. 0.15 to 0.2 s per run.
+- **Headless, real plugin** (Claude Code 2.1.325, Sonnet, one run each, about 0.18 USD): the eval cases `session-start/fresh`, `stale` and `no-state` passed 3 of 3 with `--plugin-dir` and 3 of 3 installed from a local marketplace (`run --installed <path>`). Each reply repeated the hook's line exactly, or `NONE` for no State, with no tool calls. An install from a local path took the working tree, uncommitted files included, although the run records the HEAD commit.
+- **Harness fix found on the way:** a case with no grants passed `--allowedTools` with no value, which took `--output-format` as its value, so the session printed plain text and the run was a harness failure. The runner now leaves the flag out when there are no grants.
+
+Still not checked, before a release: an interactive session (whether the user sees the line, and whether the hook runs before the workspace trust dialog is accepted), and Windows.

@@ -40,7 +40,9 @@ MUTATIONS = [
     ("worktrees: the root's own worktree listed",
      "if not p.startswith(under) or p == me:", "if not p.startswith(under):"),
     ("no --no-optional-locks",
-     '["git", "--no-optional-locks", "-C", cwd_root, *args]', '["git", "-C", cwd_root, *args]'),
+     '"--no-optional-locks", "-C", cwd_root, *args]', '"-C", cwd_root, *args]'),
+    ("core.fsmonitor left on",
+     '["git", "-c", "core.fsmonitor=false", "--no-optional-locks"', '["git", "--no-optional-locks"'),
     ("a command the spec does not write",
      '"merge-base --is-ancestor <recorded sha> HEAD",', '"merge-base --is-ancestor HEAD <recorded sha>",'),
 ]

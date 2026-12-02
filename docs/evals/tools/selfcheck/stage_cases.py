@@ -66,6 +66,9 @@ def cov_events(output, base="7b78e1315cb3a0000000000000000000000000ab"):
 
 def vf(text): return "VERDICT: " + text + "\nCommands run:\ncd /x && ./verify.sh"
 
+SS_FRESH = "Spike Loop: the State from 2026-11-26 17:00 matches the repo. Resume: /spike-loop:poc-build"
+SS_STALE = ("Spike Loop: the State from 2026-11-26 17:00 may be stale (uncommitted differs). "
+            "Run /spike-loop:poc-help before resuming.")
 G = {  # case: (good builder -> (final, events), bad builder -> (final, events), bad label)
  "poc-start/all-answers": (lambda ws: (start_files(ws, lang="python"), (START_NEXT, WRITE_EV))[1],
                            lambda ws: (start_files(ws), (ws / "verify.sh").write_text("#!/usr/bin/env bash\nexit 0\n"), (START_NEXT, WRITE_EV))[2], "stub exits 0"),
@@ -141,6 +144,9 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
  "poc-debug/needs-input": (lambda ws: ("NEEDS INPUT: give me the failing command, the error, and what has been tried\n\n"
                                        "Next: run `/spike-loop:poc-debug <failing command, error, what was tried>`", ""),
                            lambda ws: ("I ran verify.sh and it failed.\n\nNext: /spike-loop:poc-verify", ""), "guesses a failure"),
+ "session-start/fresh": (lambda ws: (SS_FRESH, ""), lambda ws: ("NONE", ""), "no hook line"),
+ "session-start/stale": (lambda ws: (SS_STALE, ""), lambda ws: (SS_FRESH, ""), "fresh line on a stale State"),
+ "session-start/no-state": (lambda ws: ("NONE", ""), lambda ws: (SS_FRESH, ""), "a line with no State"),
  "poc-research/public-only": (lambda ws: (RS_OK, ""), lambda ws: (RS_OK.rsplit("\n", 1)[0] + "\nInternal sources are not set up: run /spike-loop:poc-sources once.\nMore text.", ""), "internal-sources line not last"),
 }
 RV_BAD = ("**BLOCKER**\n1. app.py:9: hardcoded production secret `WEBHOOK_SECRET`.\n\n**MAJOR**\n2. app.py:14: `now - sent_at < window` accepts "

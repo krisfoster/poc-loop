@@ -110,7 +110,7 @@ PR, `reviewer` re-run on the final diff if anything changed after Phase 3, then 
 
 ## Future work (not in 0.3.0)
 
-- **A `SessionStart` hook that runs the staleness check** (option C). Decided on 2026-11-27 after Phase 0: possible later work, a separate change once 0.3.0 has been used. The reason, what is known and what to settle first are in the spec's "Future work" section. The 0.3.0 changelog names it as a known limit: the check runs only when the user types `poc-help`.
+- **A `SessionStart` hook that runs the staleness check** (option C). Decided on 2026-11-27 after Phase 0: possible later work, a separate change once 0.3.0 has been used. Spike #28 settled the open questions and #49 built it: see the spec's "The `SessionStart` hook for the staleness check". The 0.3.0 changelog names it as a known limit: the check runs only when the user types `poc-help`.
 
 ## Risks to the plan
 

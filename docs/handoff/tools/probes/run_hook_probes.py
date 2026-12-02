@@ -3,7 +3,8 @@
 P4 and P4b (run_probes.py) loaded the hook with --plugin-dir. These install a throwaway plugin from a
 local marketplace into an isolated config, as a user would, and start the session without
 --plugin-dir. The plugin's hook records its working directory, environment and stdin to a file in
---work, then runs the prototype docs/handoff/tools/hook/session_state.py.
+--work, then runs the hook script
+(the #28 prototype, since shipped as scripts/session_state.py, run with --plain).
 
 - H1: startup, a PoC repo with a fresh State, the session started in a subdirectory.
 - H2: startup, a plain directory (the hook must print nothing).
@@ -32,7 +33,7 @@ import check_git_rules as rules  # noqa: E402
 from run_probes import event_types  # noqa: E402
 
 MAX_COST = "0.10"
-PROTOTYPE = REPO / "docs" / "handoff" / "tools" / "hook" / "session_state.py"
+PROTOTYPE = REPO / "scripts" / "session_state.py"
 DIRECT = ("Did a SessionStart hook add any text to your context? If so, quote it verbatim. "
           "If not, reply with just NONE. Do not use any tools.")
 ASK = ("If your context contains a line that starts with 'Spike Loop:', repeat that line exactly. "
@@ -55,9 +56,9 @@ def write_market(market, record):
         '{ echo "---"; echo "pwd=$(pwd)"; echo "CLAUDE_PROJECT_DIR=${CLAUDE_PROJECT_DIR-unset}";\n'
         '  echo "CLAUDE_PLUGIN_ROOT=${CLAUDE_PLUGIN_ROOT-unset}"; echo "stdin=$input"; } >> "%s"\n'
         'start=$(python3 -c "import time; print(time.time())")\n'
-        'if [ -f "%s" ]; then python3 -I "%s" | python3 -c "import json,sys; t=sys.stdin.read(); '
+        'if [ -f "%s" ]; then python3 -I "%s" --plain | python3 -c "import json,sys; t=sys.stdin.read(); '
         'print(json.dumps({\\"hookSpecificOutput\\": {\\"hookEventName\\": \\"SessionStart\\", '
-        '\\"additionalContext\\": t}}) if t else \\"\\")"; else python3 -I "%s"; fi\n'
+        '\\"additionalContext\\": t}}) if t else \\"\\")"; else python3 -I "%s" --plain; fi\n'
         'python3 -c "import time; print(\'elapsed=%%.3f\' %% (time.time() - $start))" >> "%s"\n'
         % (record, record.parent / "json-mode", PROTOTYPE, PROTOTYPE, record))
     hooks = {"hooks": {"SessionStart": [{"matcher": "startup|clear", "hooks": [
@@ -119,7 +120,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     runs = [r for r in plan(work) if not a.only or r[0] in a.only]
     if a.dry_run:
-        print("prototype on the fixture:", subprocess.run([sys.executable, "-I", str(PROTOTYPE), "--root",
+        print("prototype on the fixture:", subprocess.run([sys.executable, "-I", str(PROTOTYPE), "--plain", "--root",
                                                             str(work / "poc")], capture_output=True, text=True,
                                                            env=rules.ENV).stdout.strip())
         for label, cwd, argv, _ in runs:

@@ -446,6 +446,47 @@ class GlobTests(Base):
         self.assertTrue(self.grade({"type": "file_regex", "glob": "poc-spec/handoffs/*.md", "pattern": "a"}))
 
 
+class MutationGapTests(Base):
+    """Behaviour a mutation run on graders.py found untested (issue #59). Each test fails with its mutation."""
+
+    def test_a_later_call_that_does_not_match_is_ignored(self):  # 'and' to 'or' in _tool_outputs
+        match = _tool_events('python3 "/p/time_check.py"', "Elapsed 1h 0m of 2 hours, 1 entry.")
+        other = _tool_events("date", "2026-12-03").replace('"t1"', '"t2"')
+        self.events_text = match + "\n" + other
+        self.summary["final_text"] = "Elapsed 1h 0m of 2 hours, 1 entry."
+        self.assertTrue(self.grade({"type": "reply_echoes_tool_output", "input_regex": "time_check\\.py"}))
+
+    def test_a_result_block_without_text_is_skipped(self):  # the "" default in _tool_outputs
+        self.events_text = _tool_events('python3 "/p/time_check.py"', [
+            {"type": "image"}, {"type": "text", "text": "Elapsed 1h 0m of 2 hours, 1 entry."}])
+        self.summary["final_text"] = "Elapsed 1h 0m of 2 hours, 1 entry."
+        self.assertTrue(self.grade({"type": "reply_echoes_tool_output", "input_regex": "time_check\\.py"}))
+
+    def test_the_s_flag_lets_dot_match_a_newline(self):  # "s": re.S in _flags
+        self.summary["final_text"] = "Stopped.\nNext: x"
+        self.assertTrue(self.grade({"type": "final_text_regex", "pattern": "Stopped.*Next:", "flags": "s"}))
+        self.assertFalse(self.grade({"type": "final_text_regex", "pattern": "Stopped.*Next:"}))
+
+    def test_max_alone_allows_zero(self):  # min defaults to 0 when only max is given, in _count_ok
+        self.summary["final_text"] = "Done."
+        self.assertTrue(self.grade({"type": "final_text_regex", "pattern": "Next:", "max": 1}))
+
+    def test_spec_checks_count_leading_and_target(self):  # keys in check_spec
+        base = {"type": "final_text_regex", "pattern": "x"}
+        for key in ("count", "leading"):
+            self.assertIn("'%s' must be an integer" % key, g.check_spec(dict(base, **{key: "1"})))
+            self.assertIn("'%s' must be an integer" % key, g.check_spec(dict(base, **{key: True})))
+            self.assertEqual(g.check_spec(dict(base, **{key: 1})), [])
+        self.assertIn("'target' must be one of final_text, changed", g.check_spec(dict(base, target="nowhere")))
+        self.assertEqual(g.check_spec(dict(base, target="changed")), [])
+
+    def test_text_that_is_not_utf8_is_read_with_replacement(self):  # errors="replace" in _texts
+        (self.ws / "bad.md").write_bytes(b"ok \xff\n")
+        self.assertTrue(self.grade({"type": "file_regex", "path": "bad.md", "pattern": "ok �"}))
+        self.assertTrue(self.grade({"type": "file_regex", "glob": "*.md", "pattern": "ok �"}))
+        self.assertTrue(self.grade({"type": "no_em_dash", "target": "changed"}))
+
+
 class LibraryTests(unittest.TestCase):
     def test_every_planned_grader_exists(self):
         planned = {"file_exists", "file_regex", "final_text_regex", "headings_match", "no_placeholders", "line_cap",

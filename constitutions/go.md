@@ -16,6 +16,7 @@ Prerequisites: go golangci-lint
 - Tests sit next to the code in `*_test.go` files.
 - Test the success check's logic first, then each function you add, including its error returns. Table-driven tests keep this short.
 - Keep tests fast and offline: no network calls and no real services.
+- For code with an invariant, add a property test with `rapid` (`pgregory.net/rapid`), for example a round trip: `rapid.Check(t, func(t *rapid.T) { s := rapid.String().Draw(t, "s"); if decode(encode(s)) != s { t.Fatalf("round trip changed %q", s) } })`. Guidance, not a gate.
 
 ## Coverage
 
@@ -27,7 +28,7 @@ Floor: 80% of new or changed lines
 
 ## Setup
 
-Nothing to add beyond `golangci-lint` on the machine. Add `coverage.out` to `.gitignore`.
+Nothing to add beyond `golangci-lint` on the machine. When you add a property test, add `rapid` too: `go get pgregory.net/rapid`. Add `coverage.out` to `.gitignore`.
 
 ```sh
 go test -coverprofile=coverage.out ./...

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Property tests are guidance in every constitution** (#27). Coverage counts lines run, not checks made. For code with an invariant (parsing, serialising, a round trip, a calculation with a rule that always holds), each language constitution now suggests a property test as well as example tests: Hypothesis for Python, fast-check for Node, `rapid` for Go, each with a one-line round-trip example and its install command. It is guidance, not a gate: `/spike-loop:poc-harden` does not check it. The reviewer and reviewer-lite gain a sixth rubric item: in a PoC with `poc-spec/CONSTITUTION.md`, such code tested only by examples is one MINOR finding, never higher. A new PoC gets the new text from `/spike-loop:poc-start`. A PoC started earlier keeps its own `poc-spec/CONSTITUTION.md`, which is never overwritten: add the lines by hand if you want them.
+
 ## 0.6.0
 
 - **Evals: cold-start cases** (#19). A case can name a `first_session` (its own prompt, grants, cap and graders) and `between` commands. The runner runs that session, then the commands, puts the run's `HOME` back as it was, and runs the graded session, which sees only the files on disk. A failed first session fails the run without the graded session, the cost and the suite cap count both sessions, and a new grader, `final_text_echoes_file`, checks that a reply repeats a value an earlier session wrote. Three cases run `/spike-loop:poc-checkpoint` and then `/spike-loop:poc-help` in a fresh session: `cold-start/iterate-fresh`, `iterate-stale` (a file added between the sessions) and `pause-handoff`. In live runs all three found the hand-off state correctly; see `docs/evals/findings.md`.

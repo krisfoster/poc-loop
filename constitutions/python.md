@@ -26,6 +26,7 @@ Use `python -m pytest`, not the bare `pytest` command: run as a module, pytest p
 - Tests live in `tests/`, in files named `test_*.py`. Every function and method, tests included, has full type annotations (see Types).
 - Test the success check's logic first, then each function you add. Cover the error paths you wrote, not only the happy path.
 - Keep tests fast and offline: no network calls and no real services. Use fixtures or fakes.
+- For code with an invariant, add a property test with Hypothesis, for example a round trip: `@given(st.text())` over `def test_round_trip(s: str) -> None: assert decode(encode(s)) == s`, with `from hypothesis import given, strategies as st`. Guidance, not a gate.
 
 ## Coverage
 
@@ -43,6 +44,8 @@ When the PoC has no `pyproject.toml` yet, create one, then add the tools as deve
 uv init --bare        # only when there is no pyproject.toml
 uv add --dev pytest pytest-cov ruff mypy
 ```
+
+When you add a property test, add Hypothesis too: `uv add --dev hypothesis`. Add `.hypothesis/` to `.gitignore`.
 
 Add `coverage.lcov` and `.coverage` to `.gitignore`.
 

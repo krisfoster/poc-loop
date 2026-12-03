@@ -81,3 +81,40 @@
 - Checked with mypy 2.4.1 on a scratch file: plain `mypy` (the previous type check) passed an untyped function and an explicit `Any`; `--strict` caught the untyped function but allowed `Any`; `--strict --disallow-any-explicit` caught both (`[no-untyped-def]`, `[explicit-any]`), and `# type: ignore[explicit-any]` silenced only the marked line. A `[[tool.mypy.overrides]]` block with `ignore_errors = true` for a legacy module kept it out while a new untyped module in the same package was still caught under the command-line `--strict`.
 - The Python constitution's type check is now `uv run --locked mypy --strict --disallow-any-explicit .`, with a Types section (full annotations, no `Any`, how to mark a justified one, stubs for untyped libraries) and the legacy-override snippet in Setup. The base fixture's legacy function was typed (its base sha is now `5b65604…`, re-pinned in `coverage-old-poc`). Every existing layer still gives its expected gate result under strict mypy; a new case, `poc-harden/quality-untyped`, has an untyped function and an explicit `Any`, and strict mypy on it reports both plus an untyped call from a typed test.
 
+## Spike: mutation testing on new code (2026-12-03, free, issue #26)
+
+Question: does a mutation run limited to new code catch weak tests that the 80% line coverage gate passes, at a cost a tier 2 harden can carry? No model runs. Tools: mutmut 3.9.0 (Python), Stryker 10.1.1 with vitest 5.1.2 (Node), gremlins 0.7.0 (Go), on macOS with uv 0.13.9, node 26.7.0 and go 1.26.5.
+
+**Fixture trial.** `tools/mutation/mutation_trial.py` builds, per language, four git repos with the harden base as the base commit and `classify` from `harden-py-ok` as the new commit, and runs each tool on the files changed since the base, three times. The counts were the same in every run; times are the median. Reproduced from an empty output directory with the committed script.
+
+| Language, tool | Tests | Line coverage | Mutants | Killed | Survived | Not covered | Score | Time |
+|---|---|---|---|---|---|---|---|---|
+| Python, mutmut | partial | 88% | 14 | 10 | 4 | 0 | 71% | 0.7 s |
+| Python, mutmut | padded | 100% | 14 | 10 | 4 | 0 | 71% | 0.7 s |
+| Python, mutmut | full | 100% | 14 | 14 | 0 | 0 | 100% | 1.7 s |
+| Python, mutmut | hollow | 100% | 14 | 0 | 14 | 0 | 0% | 0.7 s |
+| Node, Stryker | partial | 75% | 16 | 13 | 2 | 1 | 81% | 2.1 s |
+| Node, Stryker | padded | 100% | 16 | 13 | 3 | 0 | 81% | 2.1 s |
+| Node, Stryker | full | 100% | 16 | 16 | 0 | 0 | 100% | 2.0 s |
+| Node, Stryker | hollow | 100% | 16 | 0 | 16 | 0 | 0% | 2.0 s |
+| Go, gremlins | partial | 86% | 5 | 4 | 1 | 0 | 80% | 1.3 s |
+| Go, gremlins | padded | 100% | 5 | 4 | 1 | 0 | 80% | 1.2 s |
+| Go, gremlins | full | 100% | 5 | 5 | 0 | 0 | 100% | 1.2 s |
+| Go, gremlins | hollow | 100% | 5 | 0 | 5 | 0 | 0% | 1.3 s |
+
+`partial` is the `harden-py-ok` tests (no `large` case); `padded` adds one assertion-free call that covers the `large` branch; `full` asserts every branch and the boundaries; `hollow` makes the same calls as `full` with no assertions.
+
+- **The planted assertion-free test:** it lifts line coverage to 100% in every language and leaves the mutation score where it was (71%, 81%, 80%). A wholly hollow suite has 100% coverage and a 0% score. Coverage cannot tell these apart; the mutation score can.
+- **The limit to new code works:** run without it on the same repos, gremlins also reports the untested legacy function (1 not covered) and Stryker mutates `existing.ts` too (2 more mutants). gremlins takes `--diff <base>` and limits by changed lines; Stryker takes `--mutate <files>`; mutmut only takes files (`source_paths`), so a one-line change to an old file mutates the whole file.
+- **Mutant counts differ by tool on the same 8-line function:** gremlins makes 5 (conditionals only, by default), Stryker 16, mutmut 14 (it also changes string literals). All three still separated the variants.
+
+**Real code.** The fixture times are mostly start-up, so two larger runs (whole module treated as new):
+
+- **Go,** the standard library's `path` package copied into a module (444 source lines, its own tests; `internal/bytealg` swapped for `strings`): 139 mutants, 117 killed, 12 lived, 9 timed out, 1 not covered, in 19 s.
+- **Python,** `evals/harness/graders.py` (500 lines) with `tests/test_eval_graders.py` (46 tests, 14 s on their own): 461 mutants in 52 s, 286 killed, 143 survived, 32 not covered (62% killed). In a sample of 12 survivors, 9 were behaviour no test checks (for example `_tool_outputs` still passes with `and` changed to `or`, and the `s` regex flag and three validation keys are untested) and 3 were noise (two changed error messages, `utf-8` to `UTF-8`). So the list of survivors is worth reading; the score alone, with about a quarter of survivors being noise, is not a target.
+- **Node** was measured on the fixture only.
+
+**Setup cost (Python).** mutmut needed three attempts on the real module: its `mutants/` copy lacked directories the tests read (fixed with `also_copy`), then it stopped because the tests import `harness.graders` while mutmut expects the import path to follow the file path (`evals.harness.graders`); the trial moved `harness/` to the root of the copy. A leftover `mutants/` also broke plain pytest collection until `norecursedirs` excluded it. 3.9.0 renamed `paths_to_mutate` to `source_paths` and `tests_dir` to `pytest_add_cli_args_test_selection`, with warnings. Stryker and gremlins ran first time. On Windows, mutmut 3.9.0's source falls back from `fork` to `spawn`; none of the three was run on Windows.
+
+**Decision (recommendation, for the maintainer):** worth it as an **advisory** step at tier 2 harden, never blocking. After the coverage gate passes, run the language's tool on new code under a time cap, and pass the surviving mutants on new lines to the reviewer as minor findings. Report the survivors, not a score floor. If the tool is missing or the run stops early (as mutmut did twice here), say so in one line and go on. Not for tier 1: the reviewer's untested-invariant item (#27) is the cheap signal there. A follow-up feature issue would carry this; none was opened.
+

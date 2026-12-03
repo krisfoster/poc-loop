@@ -118,6 +118,8 @@ Question: does a mutation run limited to new code catch weak tests that the 80% 
 
 **Decision (recommendation, for the maintainer):** worth it as an **advisory** step at tier 2 harden, never blocking. After the coverage gate passes, run the language's tool on new code under a time cap, and pass the surviving mutants on new lines to the reviewer as minor findings. Report the survivors, not a score floor. If the tool is missing or the run stops early (as mutmut did twice here), say so in one line and go on. Not for tier 1: the reviewer's untested-invariant item (#27) is the cheap signal there. A follow-up feature issue would carry this; none was opened.
 
+**Follow-up (#59, 2026-12-03):** `tests/test_eval_graders.py` gains `MutationGapTests`, one test per gap found above. Ten mutations of `graders.py` applied by hand, one at a time, against the whole grader test file: all ten fail it with the new tests; without them nine pass. The tenth (`spec["target"]` renamed) already failed the existing case self-checks, which load cases with a `target`; mutmut had counted it as surviving.
+
 
 ## Checked: the Jest variant and `golangci-lint` (2026-12-03, free, issue #25)
 

@@ -13,7 +13,7 @@ Every tool is a development dependency of the project and runs through `npm exec
 | Type check | tsc | `npm exec --no -- tsc --noEmit` (TypeScript only, when there is a `tsconfig.json`) |
 | Tests | vitest | `npm exec --no -- vitest run` |
 
-A project that already uses Jest keeps it: its report command is `npm exec --no -- jest --coverage --coverageReporters=lcov`, with `coverageDirectory` set to `coverage` (Jest does not collect coverage unless asked, and sets no directory by default).
+A project that already uses Jest keeps it: its report command is `npm exec --no -- jest --coverage --coverageReporters=lcov`, and its report file is `coverage/lcov.info` (Jest collects coverage only when asked, and writes it to `coverage/` unless `coverageDirectory` names another directory). The report lists only files a test loads; the coverage gate still counts a new file missing from it as uncovered.
 
 ## Tests
 

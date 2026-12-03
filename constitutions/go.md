@@ -28,7 +28,7 @@ Floor: 80% of new or changed lines
 
 ## Setup
 
-Nothing to add beyond `golangci-lint` on the machine. When you add a property test, add `rapid` too: `go get pgregory.net/rapid`. Add `coverage.out` to `.gitignore`.
+Nothing to add beyond `golangci-lint` on the machine: `golangci-lint run` needs no config file, and its default linters include `errcheck`, which catches an ignored error that `go vet` passes. When you add a property test, add `rapid` too: `go get pgregory.net/rapid`. Add `coverage.out` to `.gitignore`.
 
 ```sh
 go test -coverprofile=coverage.out ./...

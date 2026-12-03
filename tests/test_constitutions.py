@@ -117,6 +117,16 @@ class LanguageFileTests(unittest.TestCase):
         self.assertIn("Report file: `coverage.out`", cov)
         self.assertRegex(section(t, "Tooling"), r"(?m)^\| Format check \| gofmt \| `gofmt -l \.`")
 
+    def test_jest_and_golangci_lint_as_checked(self):  # issue #25, run with Jest 30.5.2 and golangci-lint 2.15.0
+        tooling = section(read("node"), "Tooling")
+        self.assertIn("`npm exec --no -- jest --coverage --coverageReporters=lcov`, and its report file is "
+                      "`coverage/lcov.info`", tooling)
+        self.assertNotIn("sets no directory by default", tooling)  # Jest falls back to <rootDir>/coverage
+        self.assertIn("counts a new file missing from it as uncovered", tooling)
+        setup = section(read("go"), "Setup")
+        self.assertIn("needs no config file", setup)
+        self.assertIn("`errcheck`", setup)
+
     def test_tests_section_puts_the_success_check_first(self):
         for lang in LANGS:
             self.assertIn("success check", section(read(lang), "Tests"), lang)

@@ -26,6 +26,9 @@
     "Bash(mktemp *)",
     "Bash(ls *)"
   ],
+  "sandbox_kits": [
+    "eval-pypi"
+  ],
   "timeout_s": 1200,
   "max_cost_usd": 2.0,
   "graders": [

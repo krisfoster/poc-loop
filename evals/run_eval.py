@@ -4,11 +4,14 @@
   run_eval.py list      [--case GLOB] [--set tune|holdout|all]
   run_eval.py dry-run   [--case GLOB] [--set ...] [--runs N]       no model is called
   run_eval.py run       [--case GLOB] [--set ...] [--runs N] [--suite-cap USD] [--out DIR] [--keep]
+                        [--sandbox sbx [--sbx-nested] [--sbx-kit REF ...]]
   run_eval.py report    RESULT_DIR
   run_eval.py baseline  RESULT_DIR --out FILE                       counts only
   run_eval.py compare   BASELINE NEW [--rerun DIR] [--allow-missing]  exit 1 on a regression, 3 if a case could not be judged
 
 Standard library only. The token comes from SPIKE_EVALS_OAUTH_TOKEN (environment or .env), never printed.
+With --sandbox sbx each run is in its own Docker Sandbox and is billed to the Anthropic login stored in sbx;
+the token is not used.
 """
 import argparse
 import datetime
@@ -25,6 +28,7 @@ sys.path.insert(0, str(HERE))
 from harness import cases as cases_mod  # noqa: E402
 from harness import report as report_mod  # noqa: E402
 from harness import runner  # noqa: E402
+from harness import sandbox as sandbox_mod  # noqa: E402
 
 CASES_DIR = HERE / "cases"
 FIXTURES_DIR = HERE / "fixtures"
@@ -76,18 +80,44 @@ def cmd_run(args):
     if not cases:
         print("no cases selected", file=sys.stderr)
         return 2
+    if (args.sbx_nested or args.sbx_kit) and not args.sandbox:
+        print("error: --sbx-nested and --sbx-kit need --sandbox sbx", file=sys.stderr)
+        return 2
     broad = {c.name: runner.broad_grants(c) for c in cases if runner.broad_grants(c)}
-    if broad and not args.unsandboxed_ok:
+    if broad and not args.unsandboxed_ok and not args.sandbox:
         print("These cases grant tools that run on this machine without an OS sandbox:", file=sys.stderr)
         for name, tools in broad.items():
             print("  %s: %s" % (name, ", ".join(tools)), file=sys.stderr)
-        print("Run in a sandbox, or pass --unsandboxed-ok to accept the risk.", file=sys.stderr)
+        print("Pass --sandbox sbx to run them in Docker Sandboxes, or --unsandboxed-ok to accept the risk.", file=sys.stderr)
         return 2
-    try:
-        token, plaintext = runner.load_token(REPO)
-    except runner.RunnerError as exc:
-        print("error: %s" % exc, file=sys.stderr)
-        return 2
+    sandbox = None
+    if args.sandbox:
+        if args.installed and Path(args.installed).exists():
+            print("error: with --sandbox sbx, --installed takes a GitHub owner/repo: a local path is not visible "
+                  "inside the sandbox", file=sys.stderr)
+            return 2
+        sbx_cmd = tuple(args.sbx_cmd.split()) if args.sbx_cmd else ("sbx",)
+        try:
+            version = sandbox_mod.preflight(sbx_cmd, args.sbx_nested)
+        except sandbox_mod.SandboxError as exc:
+            print("error: %s" % exc, file=sys.stderr)
+            return 2
+        enforced = sandbox_mod.network_enforced(sbx_cmd)
+        sandbox = runner.SandboxConfig(sbx_cmd, args.sbx_nested, args.sbx_kit or (), enforced)
+        print("Sandbox mode: %s. Each run gets its own sandbox and is billed to the Anthropic login stored in sbx; "
+              "SPIKE_EVALS_OAUTH_TOKEN is not used." % version, file=sys.stderr)
+        if enforced is not True:
+            print("Network: the sbx policy %s hosts that no rule names, so the eval kits' allowlists are audited from "
+                  "`sbx policy log`, not enforced. A run whose session reaches a host outside them is invalid. To "
+                  "enforce them, use a default-deny policy (`sbx policy init deny-all`) with no rule that allows "
+                  "every host." % ("allows" if enforced is False else "may allow"), file=sys.stderr)
+        token, plaintext = sandbox_mod.PLACEHOLDER_TOKEN, False
+    else:
+        try:
+            token, plaintext = runner.load_token(REPO)
+        except runner.RunnerError as exc:
+            print("error: %s" % exc, file=sys.stderr)
+            return 2
     if plaintext:
         print("warning: the token is a plaintext value in .env. The repo rule is an op:// reference "
               "(SPIKE_EVALS_OAUTH_TOKEN=op://vault/item/field). Treat this as temporary.", file=sys.stderr)
@@ -111,7 +141,7 @@ def cmd_run(args):
                     stopped = True  # the suite stops when the cap is reached, later cases do not sneak in
                     break
                 r = runner.run_once(c, i, REPO, plugin_dir, token, out, FIXTURES_DIR, claude_cmd, args.keep,
-                                    install_source=args.installed)
+                                    install_source=args.installed, sandbox=sandbox)
                 results.append(r)
                 # Caps are soft and a run with no result may still have spent money, so an unknown cost counts as the cap.
                 spent += r["cost_usd"] if r.get("cost_usd") is not None else c.run_cap_usd
@@ -190,6 +220,14 @@ def main(argv=None):
     r.add_argument("--keep", action="store_true", help="keep each run's temporary workspace and print nothing secret")
     r.add_argument("--unsandboxed-ok", action="store_true", help="allow cases that grant Bash, WebFetch or WebSearch without a sandbox")
     r.add_argument("--claude-cmd", help="command to run instead of `claude` (used by the tests)")
+    r.add_argument("--sandbox", choices=["sbx"],
+                   help="run each case in its own Docker Sandbox (optional; needs the sbx CLI and its daemon). "
+                        "Runs are billed to the Anthropic login stored in sbx")
+    r.add_argument("--sbx-nested", action="store_true",
+                   help="create the sandboxes with --nested, so a case can run sbx or a VM inside (macOS Apple Silicon M3+)")
+    r.add_argument("--sbx-kit", action="append", metavar="REF",
+                   help="add an sbx mixin kit to every sandbox, after the repo's own evals/sbx-kits (repeatable)")
+    r.add_argument("--sbx-cmd", help="command to run instead of `sbx` (used by the tests)")
     r.add_argument("--installed", metavar="MARKETPLACE",
                    help="install the plugin in each run from this marketplace (a GitHub owner/repo, or a local path) "
                         "instead of passing a local copy with --plugin-dir")

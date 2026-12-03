@@ -127,6 +127,7 @@ def _usage(final):
 ALLOWED_PLUGINS = {
     "spike-loop", "cc-plugin-sec-default", "cc-plugin-agents-md", "cc-plugin-telemetry",
     "cc-plugin-privacy", "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs",  # built into Claude Code 2.1.335, the version in the sbx claude image (--sandbox sbx)
 }
 ALLOWED_BUILTIN_AGENTS = {"claude", "Explore", "general-purpose", "Plan", "statusline-setup"}
 ALLOWED_BUILTIN_SKILLS = {

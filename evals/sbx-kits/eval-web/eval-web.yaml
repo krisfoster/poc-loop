@@ -1,0 +1,18 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Spike Loop eval public web
+description: Lets an eval sandbox reach the public web, for the research cases that grant WebFetch
+sourceUrl: https://github.com/krisfoster/poc-loop
+licenses: [MIT]
+
+# No Dockerfile and no layers: a declaration only. The runner adds this kit, beside eval-tools, to the sandbox of a
+# case that grants WebFetch (spec requirement 4: the model API and, for research cases, the public web). Organisation
+# deny rules still apply on top of it.
+# Keep each runtime host on its own `- host` line: the runner reads them from here.
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - "**"

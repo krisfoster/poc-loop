@@ -13,7 +13,7 @@ ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 ALLOWED_KEYS = {
     "id", "stage", "set", "n_runs", "prompt", "fixture", "allowed_tools", "timeout_s",
     "max_cost_usd", "graders", "git", "description", "cwd", "add_root_dir", "hide_tools", "then", "setup",
-    "first_session", "between",
+    "first_session", "between", "sandbox_kits",
 }
 FIRST_KEYS = {"prompt", "allowed_tools", "graders", "max_cost_usd", "timeout_s"}
 REQUIRED_KEYS = ["id", "stage", "set", "prompt", "fixture", "allowed_tools", "graders"]
@@ -46,6 +46,7 @@ class Case:
     # fresh config and sees only the files on disk. Keys: prompt, allowed_tools, graders, max_cost_usd, timeout_s.
     first_session: Optional[Dict[str, Any]] = None
     between: List[List[str]] = field(default_factory=list)  # commands run after the first session
+    sandbox_kits: List[str] = field(default_factory=list)  # kits from evals/sbx-kits added in --sandbox sbx mode
     description: str = ""
     source: str = field(default="", compare=False)
 
@@ -136,6 +137,12 @@ def validate(raw, path, fixtures_dir=None):
     hide = raw.get("hide_tools", [])
     _check(path, "hide_tools", isinstance(hide, list) and all(isinstance(t, str) and t and "/" not in t for t in hide),
            "must be a list of tool names (no paths)", errors)
+    kits = raw.get("sandbox_kits", [])
+    kits_dir = Path(__file__).resolve().parents[1] / "sbx-kits"
+    if _check(path, "sandbox_kits", isinstance(kits, list) and all(isinstance(k, str) and ID_RE.match(k) for k in kits),
+              "must be a list of kit names from evals/sbx-kits", errors):
+        for k in kits:
+            _check(path, "sandbox_kits", (kits_dir / k).is_dir(), "no kit %r in evals/sbx-kits" % k, errors)
     cwd = raw.get("cwd", ".")
     if _check(path, "cwd", isinstance(cwd, str) and cwd.strip() != "", "must be a relative directory name", errors):
         parts = Path(cwd).parts
@@ -158,6 +165,7 @@ def validate(raw, path, fixtures_dir=None):
         then_fixture=(raw.get("then") or {}).get("fixture", ""), then_commit=(raw.get("then") or {}).get("commit", False),
         setup=[list(cmd) for cmd in raw.get("setup", [])],
         first_session=dict(first) if first is not None else None, between=[list(cmd) for cmd in raw.get("between", [])],
+        sandbox_kits=list(kits) if isinstance(kits, list) else [],
         description=raw.get("description", ""), source=str(path),
     ), []
 

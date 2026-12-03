@@ -23,6 +23,7 @@ from typing import Dict, List, Optional
 from . import events as ev
 from . import graders as graders_mod
 from . import hidepath
+from . import sandbox as sandbox_mod
 from .cases import Case
 
 TOKEN_VAR = "SPIKE_EVALS_OAUTH_TOKEN"
@@ -191,21 +192,32 @@ def make_workspace(fixture_dir, ws, use_git, home, then_dir=None, then_commit=Fa
     return base
 
 
-def run_setup(commands, ws, home):
-    env = {"PATH": os.environ.get("PATH", ""), "HOME": str(home), "UV_CACHE_DIR": str(UV_CACHE), "UV_NO_PROGRESS": "1",
+def run_setup(commands, ws, home, executor=None, uv_cache=UV_CACHE):
+    """Run in the workspace with only PATH, HOME and a uv cache. In a sandbox the cache is the run's own: a
+    shared one would let one run's session change what later runs install."""
+    executor = executor or sandbox_mod.Host()
+    env = {"PATH": os.environ.get("PATH", ""), "HOME": str(home), "UV_CACHE_DIR": str(uv_cache), "UV_NO_PROGRESS": "1",
            "NO_COLOR": "1"}
-    UV_CACHE.mkdir(parents=True, exist_ok=True)
+    Path(uv_cache).mkdir(parents=True, exist_ok=True)
     for cmd in commands:
         try:
-            r = subprocess.run(cmd, cwd=str(ws), env=env, capture_output=True, text=True, timeout=600)
+            r = executor.run(cmd, ws, env, 600)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise RunnerError("setup command %s failed: %s" % (cmd[0], exc))
         if r.returncode != 0:
             raise RunnerError("setup command %s exited %d: %s" % (cmd[0], r.returncode, (r.stderr or r.stdout).strip()[-200:]))
 
 
-def list_worktrees(ws, home):
-    r = _git(["worktree", "list", "--porcelain"], ws, home)
+def list_worktrees(ws, home, executor=None):
+    """Worktrees other than ws, with their status. After a sandboxed session git runs in the sandbox: the model
+    may have set core.fsmonitor or a filter in the repo, which git would otherwise run on the host."""
+    if executor is not None and executor.kind != "host":
+        def git(args, cwd):
+            return sandbox_git(executor, args, cwd, home)
+    else:
+        def git(args, cwd):
+            return _git(args, cwd, home)
+    r = git(["worktree", "list", "--porcelain"], ws)
     if r.returncode != 0:
         return []
     paths = [l.split(" ", 1)[1] for l in r.stdout.splitlines() if l.startswith("worktree ")]
@@ -213,7 +225,7 @@ def list_worktrees(ws, home):
     for p in paths:
         if os.path.realpath(p) == os.path.realpath(str(ws)):
             continue
-        status = _git(["status", "--porcelain"], p, home).stdout.splitlines() if os.path.isdir(p) else []
+        status = git(["status", "--porcelain"], p).stdout.splitlines() if os.path.isdir(p) else []
         out.append({"path": os.path.relpath(p, str(ws)) if p.startswith(str(ws)) else p, "status": status})
     return out
 
@@ -234,17 +246,107 @@ def isolated_env(home, token):
 PLUGIN_ID = "spike-loop@spike-loop"
 
 
-def install_plugin(claude_cmd, source, home):
+def install_plugin(claude_cmd, source, home, executor=None):
     """Install the plugin from a marketplace (a GitHub owner/repo, or a local path) into the run's isolated
-    config, as a user would. The token is not passed: installing needs none. Returns (install path, git sha)."""
+    config, as a user would. The token is not passed: installing needs none. Returns (install path, git sha).
+    In a sandbox a local path must be inside the run's directory, the only host path it can see."""
+    executor = executor or sandbox_mod.Host()
     env = isolated_env(home, "")
     del env["CLAUDE_CODE_OAUTH_TOKEN"]
     for args in (["plugin", "marketplace", "add", source], ["plugin", "install", PLUGIN_ID]):
-        r = subprocess.run(list(claude_cmd) + args, cwd=str(home), env=env, capture_output=True, text=True, timeout=300)
+        try:
+            r = executor.run(list(claude_cmd) + args, home, env, 300)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise RunnerError("%s failed: %s" % (" ".join(args[:3]), exc))
         if r.returncode != 0:
             raise RunnerError("%s failed: %s" % (" ".join(args[:3]), (r.stderr or r.stdout).strip()[:300]))
     entry = json.loads((Path(home) / "cc" / "plugins" / "installed_plugins.json").read_text())["plugins"][PLUGIN_ID][0]
     return Path(entry["installPath"]), entry.get("gitCommitSha")
+
+
+class SandboxConfig:
+    """What --sandbox sbx asks for. make() gives one sandbox, not yet created, for one run's directory.
+
+    Every sandbox gets the repo's eval-tools kit; a case that grants WebFetch also gets eval-web, and a case's
+    sandbox_kits are added by name from evals/sbx-kits. kits (from --sbx-kit) come last. The network allowlist the
+    run is audited against is the union of the runtime hosts those kits declare. enforced says whether the sbx
+    policy denies hosts no rule names (True), allows them (False: the allowlist is audited, not enforced), or is
+    unknown (None)."""
+
+    def __init__(self, sbx_cmd=("sbx",), nested=False, kits=(), enforced=None):
+        self.sbx_cmd, self.nested, self.kits, self.enforced = tuple(sbx_cmd), nested, tuple(kits), enforced
+
+    def kits_for(self, case):
+        names = list(sandbox_mod.BASE_KITS)
+        if case is not None and any(t == "WebFetch" or t.startswith("WebFetch(") for t in case.allowed_tools
+                                    + list((case.first_session or {}).get("allowed_tools", []))):
+            names.append(sandbox_mod.WEB_KIT)
+        names += [k for k in (case.sandbox_kits if case is not None else []) if k not in names]
+        return [str(sandbox_mod.kit_dir(n)) for n in names] + list(self.kits)
+
+    def make(self, mount, case=None):
+        kits = self.kits_for(case)
+        allow = []
+        for k in kits:
+            allow += [h for h in sandbox_mod.runtime_allow(k) if h not in allow]
+        return sandbox_mod.Sbx(self.sbx_cmd, mount, self.nested, kits, network_allow=allow)
+
+
+def audited_session(executor, sandbox, result_key, result, *session_args):
+    """_session, with the sandbox's policy log read before and after. Hosts the session reached outside the
+    kits' allowlist make an ok run invalid; reached and blocked hosts are recorded either way."""
+    if sandbox is None:
+        return _session(*session_args, executor)
+    before = executor.network_log()
+    out = list(_session(*session_args, executor))
+    after = executor.network_log()
+    if before is None or after is None:
+        result[result_key] = {"error": "sbx policy log could not be read", "enforced": sandbox.enforced}
+        if sandbox.enforced is not True and out[5] == "ok":
+            # Nothing enforces the allowlist and nothing could check it: the run cannot count.
+            out[5], out[6] = "invalid", "the network audit could not read sbx policy log and the policy is not default-deny"
+        return tuple(out)
+    delta = sandbox_mod.network_delta(before, after)
+    outside = [h for h in delta["allowed"] if not sandbox_mod.host_allowed(h, executor.network_allow)]
+    result[result_key] = {"reached": delta["allowed"], "blocked": delta["blocked"], "outside_allowlist": outside,
+                          "enforced": sandbox.enforced}
+    if outside and out[5] == "ok":
+        out[5], out[6] = "invalid", "the session reached hosts outside the network allowlist: %s" % ", ".join(outside)
+    return tuple(out)
+
+
+def sandbox_git(executor, args, cwd, home):
+    env = {"HOME": str(home), "GIT_CONFIG_NOSYSTEM": "1"}
+    return executor.run(["git", "-c", "user.email=eval@example.test", "-c", "user.name=eval"] + list(args), cwd, env, 120)
+
+
+def grader_ctx(executor, sandbox, tmp):
+    """Extra grader context for a sandboxed run: command_exit graders and git run in the sandbox, each with a
+    fresh HOME inside the run's directory, and file graders refuse paths that resolve outside the workspace.
+    Empty for a host run, whose graders work as before."""
+    if sandbox is None:
+        return {}
+    counter = [0]
+
+    def fresh_home():
+        counter[0] += 1
+        home = Path(tmp) / ("grader-home-%d" % counter[0])
+        home.mkdir()
+        return home
+
+    def run(argv, cwd, timeout):
+        r = executor.run(argv, cwd, {"HOME": str(fresh_home())}, timeout)
+        if r.returncode == 125:  # sbx could not run it: not an exit code of the command
+            raise OSError("sbx could not run the command (exit 125)")
+        if r.returncode == 127:  # a missing command, or the command's own 127: tell them apart
+            found = executor.run(["sh", "-c", 'command -v "$1"', "sh", argv[0]], cwd, {"HOME": str(fresh_home())}, 60)
+            if found.returncode != 0:
+                raise OSError("%s not found in the sandbox" % argv[0])
+        return r.returncode
+
+    def git(args, cwd):
+        return executor.run(["git"] + list(args), cwd, {"HOME": str(fresh_home()), "GIT_CONFIG_NOSYSTEM": "1"}, 120)
+    return {"run_command": run, "run_git": git, "confine": True}
 
 
 def _now():
@@ -258,8 +360,9 @@ def _text(value):
 
 
 def _session(claude_cmd, prompt, allowed_tools, max_cost_usd, timeout_s, run_cwd, run_plugin, install_source,
-             settings, env, token):
+             settings, env, token, executor=None):
     """One headless session. Returns (stdout, stderr, code, summary, init, status, reason)."""
+    executor = executor or sandbox_mod.Host()
     cmd = list(claude_cmd) + ["-p", prompt] + (
         ["--plugin-dir", str(run_plugin)] if install_source is None else []) + [
         "--settings", json.dumps(settings)] + (
@@ -268,7 +371,7 @@ def _session(claude_cmd, prompt, allowed_tools, max_cost_usd, timeout_s, run_cwd
         "--output-format", "stream-json", "--verbose", "--max-budget-usd", str(max_cost_usd)]
     stdout, stderr, code, timed_out = "", "", None, False
     try:
-        proc = subprocess.run(cmd, cwd=str(run_cwd), env=env, capture_output=True, text=True, timeout=timeout_s)
+        proc = executor.run(cmd, run_cwd, env, timeout_s)
         stdout, stderr, code = proc.stdout, proc.stderr, proc.returncode
     except subprocess.TimeoutExpired as exc:
         timed_out = True
@@ -294,8 +397,12 @@ def _session(claude_cmd, prompt, allowed_tools, max_cost_usd, timeout_s, run_cwd
 
 
 def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_dir,
-             claude_cmd=("claude",), keep=False, install_source=None):
+             claude_cmd=("claude",), keep=False, install_source=None, sandbox=None):
     """Run the case once. Never raises: any failure becomes a harness_failure result.
+
+    With sandbox (a SandboxConfig), the run's directory is made under .cache/sbx-runs and mounted into a new
+    Docker Sandbox, and the setup and between commands, the sessions and the command_exit graders run inside it.
+    Workspace creation, snapshots, the diff and the file graders stay on this machine, on the same files.
 
     By default the session gets its own copy of plugin_dir through --plugin-dir. With install_source, the plugin
     is instead installed from that marketplace into the run's config, and the session starts without
@@ -306,8 +413,11 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
     (config, memory, session history) is put back as it was before the first one, so the graded session
     sees only the files on disk."""
     repo_root, out_dir = Path(repo_root), Path(out_dir)
-    tmp = Path(tempfile.mkdtemp(prefix="spike-eval-"))
+    if sandbox is not None:
+        sandbox_mod.RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix="spike-eval-", dir=str(sandbox_mod.RUNS_DIR) if sandbox is not None else None))
     home, ws = tmp / "home", tmp / "ws"
+    executor = sandbox_mod.Host()
     result = {
         "schema": 1, "case": case.name, "stage": case.stage, "set": case.set, "run_index": run_index,
         "started": _now(), "plugin_version": plugin_version(plugin_dir) if plugin_dir else None,
@@ -316,23 +426,40 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
         "status": "ok", "reason": None, "passed": False, "grader_results": [],
     }
     events_text, first_events = None, None
+    run_net_before = None
     started = time.time()
     try:
         for sub in ("cc", "xdg", "tmp"):
             (home / sub).mkdir(parents=True)
-        parents = check_parent_instructions(tmp)
-        if parents:
-            raise RunnerError("instruction files above the workspace would be loaded: %s" % ", ".join(parents))
+        if sandbox is None:
+            parents = check_parent_instructions(tmp)
+            if parents:
+                raise RunnerError("instruction files above the workspace would be loaded: %s" % ", ".join(parents))
         then_dir = Path(fixtures_dir) / case.then_fixture if case.then_fixture else None
         result["base"] = make_workspace(Path(fixtures_dir) / case.fixture, ws, case.git, home, then_dir, case.then_commit)
-        run_setup(case.setup, ws, home)
+        uv_cache = UV_CACHE
+        if sandbox is not None:
+            uv_cache = tmp / "uv-cache"
+            executor = sandbox.make(tmp, case)  # assigned first, so the finally block removes even a failed create
+            result["sandbox"] = executor.describe()  # recorded first, so a half-made sandbox is named
+            executor.create()
+            result["sandbox"] = executor.describe()  # again: create can add to it (the outer proxy CA)
+            run_net_before = executor.network_log()
+            # On the host the repo's own CLAUDE.md sits above this directory; the sandbox must not see it.
+            moved = []
+            parents = sandbox_mod.parent_instructions(executor, ws, isolated_env(home, ""), moved)
+            if moved:
+                result["sandbox_moved_aside"] = moved
+            if parents:
+                raise RunnerError("instruction files above the workspace would be loaded in the sandbox: %s" % ", ".join(parents))
+        run_setup(case.setup, ws, home, executor, uv_cache)
         # Each run gets its own copy of the plugin: the copy is an additional directory the session may
         # write to, and a change must neither reach later runs nor go unnoticed.
         if install_source is None:
             run_plugin = tmp / "plugin"
             shutil.copytree(str(plugin_dir), str(run_plugin))
         else:
-            run_plugin, sha = install_plugin(claude_cmd, install_source, home)
+            run_plugin, sha = install_plugin(claude_cmd, install_source, home, executor)
             result["plugin_source"] = "installed from %s at %s" % (install_source, sha)
             result["plugin_version"] = plugin_version(run_plugin)
         plugin_before = snapshot(run_plugin)
@@ -344,8 +471,15 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
         if case.add_root_dir:
             settings["permissions"]["additionalDirectories"].append(str(ws))
         env = isolated_env(home, token)
+        if sandbox is not None:
+            # Claude Code's telemetry and error reporting go to hosts outside the model API, which the network
+            # audit would count against the run. Host runs keep the default.
+            env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1"
         session_cmd = list(claude_cmd)
-        if case.hide_tools:
+        if case.hide_tools and sandbox is not None:
+            session_cmd[0], env["PATH"] = sandbox_mod.hidden_path_inside(executor, session_cmd[0], home, case.hide_tools)
+            result["hidden_tools"] = list(case.hide_tools)
+        elif case.hide_tools:
             # Resolve the CLI on the real PATH first, then give the session a PATH without the hidden tools.
             session_cmd[0] = shutil.which(session_cmd[0]) or session_cmd[0]
             env["PATH"] = hidepath.hidden_path(str(home / "bin"), case.hide_tools)
@@ -362,7 +496,8 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
             pristine = tmp / "home-pristine"
             shutil.copytree(str(home), str(pristine), symlinks=True)
             f_before = snapshot(ws)
-            stdout, stderr, code, summary, init, status, reason = _session(
+            stdout, stderr, code, summary, init, status, reason = audited_session(
+                executor, sandbox, "first_session_network", result,
                 session_cmd, fs["prompt"], fs.get("allowed_tools", []), fs.get("max_cost_usd", case.max_cost_usd),
                 fs.get("timeout_s", case.timeout_s), run_cwd, run_plugin, install_source, settings, env, token)
             first_events = stdout
@@ -381,6 +516,7 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
             else:
                 ctx = {"workspace": ws, "fixture": Path(fixtures_dir) / case.fixture, "summary": summary,
                        "before": f_before, "after": f_after, "events_text": ev.redact(stdout, (token,))}
+                ctx.update(grader_ctx(executor, sandbox, tmp))
                 first["grader_results"] = graders_mod.run_graders(fs.get("graders", []), ctx)
                 if not all(g["passed"] for g in first["grader_results"]):
                     # The graded session would start from a broken hand-off: not run, and not a pass.
@@ -388,13 +524,14 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
                     result["grader_results"] = [dict(g, name="first: " + g["name"]) for g in first["grader_results"]]
                     result["reason"] = "the first session failed its graders; the graded session was not run"
             if first_ok:
-                run_setup(case.between, ws, home)
+                run_setup(case.between, ws, home, executor, uv_cache)
                 shutil.rmtree(str(home))
                 shutil.copytree(str(pristine), str(home), symlinks=True)
 
         if first_ok:
             before = snapshot(ws)
-            stdout, stderr, code, summary, init, status, reason = _session(
+            stdout, stderr, code, summary, init, status, reason = audited_session(
+                executor, sandbox, "network", result,
                 session_cmd, case.prompt, case.allowed_tools, case.max_cost_usd, case.timeout_s, run_cwd, run_plugin,
                 install_source, settings, env, token)
             after = snapshot(ws)
@@ -402,7 +539,7 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
             result["exit_code"] = code
             result["stderr_tail"] = stderr  # redacted first, then cut
             result["workspace_changes"] = diff_snapshots(before, after)
-            result["worktrees"] = list_worktrees(ws, home)
+            result["worktrees"] = list_worktrees(ws, home, executor)
             events_text = stdout
             if status == "ok" and plugin_touched():
                 status, reason = "invalid", plugin_touched()
@@ -411,6 +548,7 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
             if result["status"] == "ok":
                 ctx = {"workspace": ws, "fixture": Path(fixtures_dir) / case.fixture, "summary": summary,
                        "before": before, "after": after, "events_text": ev.redact(stdout, (token,))}
+                ctx.update(grader_ctx(executor, sandbox, tmp))
                 result["grader_results"] = graders_mod.run_graders(case.graders, ctx)
                 if case.first_session:
                     result["grader_results"] = [dict(g, name="first: " + g["name"])
@@ -422,8 +560,20 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
     except Exception as exc:  # a harness problem must never abort the suite or look like a stage failure
         result.update(status="harness_failure", reason="%s: %s" % (type(exc).__name__, exc), passed=False, grader_results=[])
     finally:
+        if sandbox is not None and run_net_before is not None and getattr(executor, "created", False):
+            # The whole run, setup and graders included, recorded for reading; the verdict uses the session's audit.
+            after = executor.network_log()
+            if after is not None:
+                delta = sandbox_mod.network_delta(run_net_before, after)
+                delta["outside_allowlist"] = [h for h in delta["allowed"]
+                                              if not sandbox_mod.host_allowed(h, executor.network_allow)]
+                result["run_network"] = delta
+        try:
+            executor.remove()
+        except Exception as exc:  # noqa: BLE001  a leftover sandbox is reported, not fatal
+            result["sandbox_cleanup_error"] = "%s: %s" % (type(exc).__name__, exc)
         result["duration_s"] = round(time.time() - started, 1)
-        if keep:
+        if keep or "sandbox_cleanup_error" in result:  # never delete the mount of a sandbox still there
             result["workspace_kept"] = str(tmp)
         else:
             shutil.rmtree(str(tmp), ignore_errors=True)

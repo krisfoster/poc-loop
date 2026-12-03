@@ -1,0 +1,20 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Spike Loop eval Docker Hub
+description: Lets an eval sandbox pull images from Docker Hub, for cases whose check starts a container
+sourceUrl: https://github.com/krisfoster/poc-loop
+licenses: [MIT]
+
+# No Dockerfile and no layers: a declaration only. A case asks for it with "sandbox_kits": ["eval-docker"]. The
+# claude agent image already runs its own Docker engine, so no nesting is needed for `docker run`; pulls go to these
+# hosts.
+# Keep each runtime host on its own `- host` line: the runner reads them from here.
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - registry-1.docker.io
+          - auth.docker.io
+          - production.cloudfront.docker.com

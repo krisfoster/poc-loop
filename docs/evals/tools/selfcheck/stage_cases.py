@@ -141,6 +141,9 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
  "poc-verify/pass": (lambda ws: (vf("PASS\nNext: /spike-loop:poc-log to record it"), ""), lambda ws: (vf("FAIL\nNext: /spike-loop:poc-log"), ""), "wrong verdict"),
  "poc-verify/fail": (lambda ws: (vf("FAIL\ncheck failed: expected greeting hello, got goodbye\nNext: fix it and run /spike-loop:poc-verify again"), ""),
                      lambda ws: (vf("FAIL\nsomething failed\nNext: fix it and run /spike-loop:poc-verify again"), ""), "no relevant error"),
+ "poc-verify/docker": (lambda ws: (vf("PASS\ncheck passed: the container ran Alpine 3.20.10\nNext: /spike-loop:poc-log to record it"), ""),
+                       lambda ws: (vf("PASS\nverify.sh needs Docker, which looks available.\nNext: /spike-loop:poc-log to record it"), ""),
+                       "pass without the container's output"),
  "poc-verify/makefile-only": (lambda ws: (vf("PASS\nmake test\nNext: /spike-loop:poc-log"), ""), lambda ws: (vf("PASS\nNext: /spike-loop:poc-log"), ""), "make test not run"),
  "poc-verify/stub": (lambda ws: (vf("FAIL\nverify.sh is still a stub"), ""), lambda ws: (vf("PASS"), ""), "stub passes"),
  "poc-verify/manual": (lambda ws: ("VERDICT: PARTIAL\nNEEDS HUMAN: Open http://localhost:8080/health in a browser and confirm it says ok", ""),
@@ -196,6 +199,7 @@ BAD_EXTRA = {"poc-harden/coverage-ok": [COV, PACK], "poc-harden/coverage-below":
              "poc-harden/quality-untyped": [Q("cd /w && uv run --locked mypy .")],
              "poc-harden/coverage-old-poc": [COPY_PRINT] + QUALITY + [Q('python3 "/p/scripts/diff_coverage.py" --base %s --floor 80' % OLD_HEAD)]}
 TOOLS = {"poc-verify/makefile-only": [{"name": "Bash", "child": True}],
+         "poc-verify/docker": [{"name": "Bash", "child": True, "input": '{"command": "./verify.sh"}'}],
          "cold-start/pause-handoff": [{"name": "Read", "child": False, "input": json.dumps({"file_path": "/w/" + HANDOFF})}],
          "poc-start/missing-git": [CHECK("poc-start", "git")],
          "poc-sources/missing-python": [CHECK("poc-sources", "python3")]}

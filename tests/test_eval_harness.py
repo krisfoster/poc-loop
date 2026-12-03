@@ -63,6 +63,8 @@ class CaseTests(unittest.TestCase):
         self.check(lambda r: r.pop("prompt"), "field 'prompt'")
         self.check(lambda r: r.update(n_runs=0), "field 'n_runs'")
         self.check(lambda r: r.update(n_runs=True), "field 'n_runs'")
+        self.check(lambda r: r.update(sandbox_kits=["no-such-kit"]), "field 'sandbox_kits'")
+        self.check(lambda r: r.update(sandbox_kits="eval-docker"), "field 'sandbox_kits'")
         self.check(lambda r: r.update(set="other"), "field 'set'")
         self.check(lambda r: r.update(max_cost_usd=0.05), "field 'max_cost_usd'")
         self.check(lambda r: r.update(fixture="nope"), "field 'fixture'")

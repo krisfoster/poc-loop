@@ -1,0 +1,18 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Spike Loop eval PyPI
+description: Lets an eval sandbox download Python packages from PyPI, for cases whose setup runs uv sync
+sourceUrl: https://github.com/krisfoster/poc-loop
+licenses: [MIT]
+
+# No Dockerfile and no layers: a declaration only. A case asks for it with "sandbox_kits": ["eval-pypi"]. The setup
+# commands run through `sbx exec`, after the sandbox has started, so their downloads are runtime traffic.
+# Keep each runtime host on its own `- host` line: the runner reads them from here.
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - pypi.org
+          - files.pythonhosted.org

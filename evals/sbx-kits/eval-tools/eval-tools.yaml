@@ -1,0 +1,65 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Spike Loop eval tools
+description: The tools the Spike Loop eval cases call that the claude agent image lacks (gitleaks, typos, rsync), and the hosts every eval sandbox may reach
+sourceUrl: https://github.com/krisfoster/poc-loop
+licenses: [MIT]
+
+# The runner (evals/run_eval.py run --sandbox sbx) adds this kit to every eval sandbox. The versions are pinned and
+# the build checks each download against its published SHA-256; change a version and its two checksums together.
+version: "${{ kit.args.gitleaks_version }}"
+
+args:
+  gitleaks_version:
+    default: "8.30.1"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: gitleaks release
+    buildArg: GITLEAKS_VERSION
+  typos_version:
+    default: "1.53.0"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: typos release
+    buildArg: TYPOS_VERSION
+
+provides: ["gitleaks@${{ kit.args.gitleaks_version }}", "typos@${{ kit.args.typos_version }}"]
+
+capabilities:
+  # The network an eval session may use. Under an sbx policy that denies by default (`sbx policy init deny-all`, with
+  # no organisation rule that allows every host) these are the only hosts it reaches, beside what the claude agent kit
+  # itself allows. `balanced` is not enough: it also allows package registries, code hosts and AI provider APIs.
+  # Under a policy that allows everything sbx cannot narrow this per sandbox, so the runner reads `sbx policy log`
+  # around each session and marks the run invalid if the session reached a host outside this list and the lists of
+  # the other eval kits in the sandbox (evals/harness/sandbox.py, runtime_allow()).
+  # Keep each runtime host on its own `- host` line: the runner reads them from here.
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - deb.debian.org
+          - dhi.io
+      runtime:
+        allow:
+          - api.anthropic.com
+
+  # rsync links against shared libraries the image may not have, so it comes from the image's own apt sources at
+  # create rather than as a copied binary.
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command:
+            - sh
+            - -c
+            - apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends rsync && rsync --version | head -1
+          user: "0"
+          env: [HTTP_PROXY, HTTPS_PROXY, http_proxy, https_proxy, NO_PROXY, no_proxy]
+          description: Install rsync from the image's apt sources
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &context
+      content: |
+        gitleaks, typos and rsync are installed. Network access is limited to what the eval case needs.
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config: *context

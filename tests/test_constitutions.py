@@ -121,6 +121,23 @@ class LanguageFileTests(unittest.TestCase):
         for lang in LANGS:
             self.assertIn("success check", section(read(lang), "Tests"), lang)
 
+    def test_property_tests_are_guidance_with_a_library_and_its_install(self):  # issue #27
+        libs = {"python": ("Hypothesis", "uv add --dev hypothesis"),
+                "node": ("fast-check", "npm install --save-dev fast-check"),
+                "go": ("pgregory.net/rapid", "go get pgregory.net/rapid")}
+        for lang, (lib, install) in libs.items():
+            t = read(lang)
+            tests = section(t, "Tests")
+            self.assertRegex(tests, r"(?m)^- For code with an invariant, add a property test with ", lang)
+            self.assertIn(lib, tests, lang)
+            self.assertIn("Guidance, not a gate.", tests, lang)
+            self.assertIn(install, section(t, "Setup"), lang)
+        # The Python example is typed, as the Python Tests section asks of every test.
+        self.assertIn("def test_round_trip(s: str) -> None:", section(read("python"), "Tests"))
+        base = section((DIR / "base.md").read_text(), "Tests and coverage")
+        self.assertIn("property test", base)
+        self.assertIn("does not check it", base)
+
     def test_no_em_dashes(self):
         for p in DIR.glob("*.md"):
             self.assertNotIn("\u2014", p.read_text(), p.name)
@@ -132,6 +149,17 @@ class BaseFileTests(unittest.TestCase):
         self.assertEqual(t.splitlines()[0], "# Constitution: all PoCs")
         for word in (".gitignore", ".env.example", "`.env`", "secret", "80%", "/spike-loop:poc-harden"):
             self.assertIn(word, t)
+
+
+class ReviewerFlagTests(unittest.TestCase):
+    def test_both_reviewers_flag_untested_invariants_as_minor_only(self):  # issue #27
+        rubric = [l for l in (ROOT / "agents" / "reviewer.md").read_text().splitlines() if l.startswith("6. ")]
+        self.assertEqual(len(rubric), 1)
+        self.assertIn("property test", rubric[0])
+        self.assertIn("one MINOR finding", rubric[0])
+        self.assertIn("Never rank it higher", rubric[0])
+        self.assertIn("poc-spec/CONSTITUTION.md", rubric[0])
+        self.assertIn(rubric[0], (ROOT / "agents" / "reviewer-lite.md").read_text().splitlines())
 
 
 class PluginCopyTests(unittest.TestCase):

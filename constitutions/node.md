@@ -20,6 +20,7 @@ A project that already uses Jest keeps it: its report command is `npm exec --no 
 - Tests sit next to the code as `*.test.ts` or `*.test.js`, or under `__tests__/`.
 - Test the success check's logic first, then each function you add, including its error paths.
 - Keep tests fast and offline: no network calls and no real services.
+- For code with an invariant, add a property test with fast-check, for example a round trip: `fc.assert(fc.property(fc.string(), (s) => decode(encode(s)) === s))`, with `import fc from "fast-check"`. Guidance, not a gate.
 
 ## Coverage
 
@@ -68,5 +69,7 @@ export default defineConfig({
   test: { coverage: { provider: "v8", reporter: ["lcov"], reportsDirectory: "coverage" } },
 });
 ```
+
+When you add a property test, add fast-check too: `npm install --save-dev fast-check`.
 
 Add `coverage/` to `.gitignore`.

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - **Evals: cold-start cases** (#19). A case can name a `first_session` (its own prompt, grants, cap and graders) and `between` commands. The runner runs that session, then the commands, puts the run's `HOME` back as it was, and runs the graded session, which sees only the files on disk. A failed first session fails the run without the graded session, the cost and the suite cap count both sessions, and a new grader, `final_text_echoes_file`, checks that a reply repeats a value an earlier session wrote. Three cases run `/spike-loop:poc-checkpoint` and then `/spike-loop:poc-help` in a fresh session: `cold-start/iterate-fresh`, `iterate-stale` (a file added between the sessions) and `pause-handoff`. In live runs all three found the hand-off state correctly; see `docs/evals/findings.md`.
 - **Skills send one shell command per call** (#19, follow-up to #46). The cold-start runs showed `/spike-loop:poc-checkpoint` and `/spike-loop:poc-help` sending variable-built and compound Bash calls (`R=<root>; git -C $R ...`, `cd ... && date && git ...`, `cat >> LOG.md <<EOF`), refused under narrow grants in every checkpoint session. Every `poc-*` skill now has the "Shell calls" rule the agents got in #46, plus Write or Edit for appending to a file. Refused calls fell to 1 of 19 checkpoint sessions. The checkpoint and cold-start eval cases fail on a refused Bash call.

@@ -306,7 +306,7 @@ class ProjectToolTests(unittest.TestCase):
         code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "tsc")
         self.assertEqual(code, 1, out)
         self.assertIn("MISSING: tsc is needed by /spike-loop:poc-harden for the type check", out)
-        self.assertIn("`npm install --save-dev typescript`", out)
+        self.assertIn("`npm install --save-dev typescript@~6.0`", out)
         self.fake("tsc", 'echo "Version 5.9.3"\n', where=self.proj / "node_modules" / ".bin")
         code, out, _ = self.run_checker("--dir", str(self.proj), "poc-harden", "tsc")
         self.assertEqual(code, 0, out)

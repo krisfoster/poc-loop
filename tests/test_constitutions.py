@@ -110,6 +110,14 @@ class LanguageFileTests(unittest.TestCase):
         self.assertIn("eslint.config.mjs", setup)  # .js with import fails in a CommonJS package (checked)
         self.assertIn("npm install --save-dev vitest @vitest/coverage-v8 prettier eslint @eslint/js", setup)
         self.assertIn("typescript-eslint", setup)
+        # typescript-eslint 8 declares peer typescript <6.1.0, and `typescript@latest` is 7 (#68):
+        # an unpinned typescript install picks 7 and the typescript-eslint install then fails.
+        installs = [l for l in setup.splitlines() if l.startswith("npm install")]
+        for line in installs:
+            for pkg in line.split():
+                if pkg == "typescript" or pkg.startswith("typescript@"):
+                    self.assertEqual(pkg, "typescript@~6.0", line)
+        self.assertTrue(any("typescript@~6.0" in l for l in installs), installs)
 
     def test_go(self):
         t = read("go")

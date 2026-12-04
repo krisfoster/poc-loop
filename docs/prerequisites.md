@@ -20,7 +20,7 @@ Each command that needs a tool runs the checker as its first step. A missing **r
 | `mypy` | required for Python PoCs | `poc-harden` (the coverage gate) | the type check | `<runner> mypy --version` | `uv add --dev mypy`, or with poetry `poetry add --group dev mypy` |
 | `prettier` | required for Node PoCs | `poc-harden` (the coverage gate) | the format check | `npm exec --no -- prettier --version` | `npm install --save-dev prettier` |
 | `eslint` | required for Node PoCs | `poc-harden` (the coverage gate) | the lint | `npm exec --no -- eslint --version` | `npm install --save-dev eslint` |
-| `tsc` | required for TypeScript PoCs (with a `tsconfig.json`) | `poc-harden` (the coverage gate) | the type check | `npm exec --no -- tsc --version` | `npm install --save-dev typescript` |
+| `tsc` | required for TypeScript PoCs (with a `tsconfig.json`) | `poc-harden` (the coverage gate) | the type check | `npm exec --no -- tsc --version` | `npm install --save-dev typescript@~6.0` (typescript-eslint does not support TypeScript 7 yet) |
 
 The language tools (from `uv` down) are checked only by the coverage gate of `/spike-loop:poc-harden`, for the PoC's language (`docs/constitutions/spec.md`). The project tools (`python-test`, `ruff`, `mypy`, `prettier`, `eslint`, `tsc`) are checked inside the project, through its own runner: the `Runner:` field of `POC.md` if set, else `poetry run` when the project has only a `poetry.lock`, else the project's `.venv` when it has no lock file, else `uv run --no-sync`, which never installs anything. They are added to the project, not to the machine.
 

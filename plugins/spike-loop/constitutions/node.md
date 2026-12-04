@@ -34,8 +34,10 @@ Floor: 80% of new or changed lines
 
 ```sh
 npm install --save-dev vitest @vitest/coverage-v8 prettier eslint @eslint/js
-npm install --save-dev typescript typescript-eslint        # for a TypeScript PoC
+npm install --save-dev typescript@~6.0 typescript-eslint   # for a TypeScript PoC
 ```
+
+Keep TypeScript on 6.0. typescript-eslint 8 supports TypeScript up to 6.0 (`peer typescript >=4.8.4 <6.1.0`), and TypeScript 7 does not yet ship the compiler API it loads, so with TypeScript 7 installed `npm install typescript-eslint` stops with a dependency conflict. In a PoC that already has TypeScript 7, run `npm install --save-dev typescript@~6.0`. Move to 7 once typescript-eslint supports it.
 
 ESLint needs a config file. Name it `eslint.config.mjs`: written with `import`, a `.js` file fails in a package that is not `"type": "module"`. For JavaScript:
 

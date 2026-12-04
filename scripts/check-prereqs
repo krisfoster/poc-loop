@@ -38,7 +38,7 @@ who() {
 feature() {
   case "$1:$2" in
     git:*) echo "finding the repo root and reading its state" ;;
-    python3:poc-log) echo "the time check" ;;
+    python3:poc-log|python3:poc-checkpoint|python3:poc-help) echo "the time check" ;;
     python3:poc-research) echo "the research sources check" ;;
     python3:poc-sources) echo "the research sources helper" ;;
     python3:*) echo "its helper script" ;;

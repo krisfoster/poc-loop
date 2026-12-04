@@ -1,4 +1,4 @@
-"""Tests for skills/poc-log/scripts/time_check.py (docs/prereqs/spec.md, Tests 2). No model, no network.
+"""Tests for scripts/time_check.py (docs/prereqs/spec.md, Tests 2). No model, no network.
 Run: python3 -m unittest discover -s tests
 """
 import os
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "skills" / "poc-log" / "scripts" / "time_check.py"
+SCRIPT = ROOT / "scripts" / "time_check.py"
 
 HEADER = "Started: %s | Timebox (first pass): %s | Tier: 1 | Deal: none | Repo visibility: private"
 LOG_HEAD = ("# Log\n\nAppend only. Newest entry last. Format per entry:\n\n## <YYYY-MM-DD HH:MM> <one-line title>\n"

@@ -92,9 +92,9 @@ Why `allowed-tools`: "Using the same variable in both places lets a skill run a 
 
 Which tools each file lists: `git` for every skill and agent that finds the root with it; `python3` for `poc-sources` and `poc-research` (required) and `poc-log` (`python3:optional`); `rsync` for `packager`, `poc-package` and `poc-harden`; `gitleaks:optional` for `poc-harden` and `packager`; `typos:optional` for `poc-harden`. `research-protocol` is preloaded, not a command, and lists nothing.
 
-### 3. `poc-log` time check: `skills/poc-log/scripts/time_check.py`
+### 3. `poc-log` time check: `scripts/time_check.py`
 
-Standard library only, Python 3.9+. Called after the entry is appended, as `python3 "${CLAUDE_SKILL_DIR}/scripts/time_check.py" --root "<root>" --docs <docs>`.
+Standard library only, Python 3.9+. Called after the entry is appended, as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/time_check.py" --root "<root>" --docs <docs>`.
 
 - **Started:** the `Started:` field of `<docs>/POC.md`'s header line, `YYYY-MM-DD HH:MM` or `YYYY-MM-DD`. With no time, the timestamp of the first dated entry in `<docs>/LOG.md` (the rule the skill states today), and with no dated entry, 00:00 on that date.
 - **Timebox:** the `Timebox (first pass):` field. Accepted: one or more parts, each a number (integer or decimal) followed by optional space and a unit (`minute(s)`, `min`, `m`, `hour(s)`, `hr(s)`, `h`, `day(s)`, `d`), case-insensitive, summed (`2 hours`, `90 min`, `1.5h`, `1h 30m`). Anything else is not parsed: the line shows the timebox as written and the state is `unknown`.
@@ -105,7 +105,7 @@ Standard library only, Python 3.9+. Called after the entry is appended, as `pyth
 
 ### 4. `poc-log` steps
 
-- The Prerequisites paragraph for `git` and `python3:optional`, and `allowed-tools` holding the checker rules and both spellings of `Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/time_check.py *)`.
+- The Prerequisites paragraph for `git` and `python3:optional`, and `allowed-tools` holding the checker rules and both spellings of `Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/time_check.py *)`.
 - Steps 1 to 3 as today (resolve, build, show and append).
 - Step 4, "Time check", becomes: run the script. Print its first line exactly as the script printed it, on a line of its own, and put any comment on the next line. If line 2 is `timebox: over`, say so plainly and suggest deciding. If the script printed `time check: <reason>` or could not run (refused, `python3` skipped, any error), print `Time check: not run (<reason>)` and nothing else about time: never work out elapsed time or count entries yourself. Never write the reason or the time line into `<docs>/LOG.md`.
 - Step 5's first rule keys on the script: "First, if the time check printed `timebox: over` and the Decision is `none yet`, the line is `Next: /spike-loop:poc-checkpoint <iterate | pivot | harden | stop | pause>` ...". With no time check, the Decision rule applies.
@@ -145,8 +145,8 @@ Standard library only, Python 3.9+. Called after the entry is appended, as `pyth
 
 ## Open questions
 
-1. Add `engines` with a minimum Claude Code version to `plugin.json`? Separate change.
-2. Should `poc-checkpoint` and `poc-help` use the time check script too?
+1. Add `engines` with a minimum Claude Code version to `plugin.json`? Done in #33: `>=2.1.325`.
+2. Should `poc-checkpoint` and `poc-help` use the time check script too? Done in #34: the script moved to `scripts/time_check.py` and all three skills run it.
 3. Keep `rsync` as a packager requirement, or switch the clean-clone copy to `git ... | tar`, which needs nothing beyond git and the baseline?
 
 ## Deviations during implementation

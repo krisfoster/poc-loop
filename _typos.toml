@@ -12,3 +12,5 @@ check-file = false
 # Intentional words that look like typos go here, one per line, as: word = "word"
 # A deliberately unparseable timebox in the time check tests (tests/test_time_check.py).
 nd = "nd"
+# Azure Kubernetes Service (docs/architecture/research/architecture.md).
+AKS = "AKS"

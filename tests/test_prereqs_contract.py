@@ -12,8 +12,8 @@ TOOLS = ("git", "python3", "rsync", "gitleaks", "typos")
 
 # The one list of what each command and agent checks. A change here is a design change: update the spec.
 SKILLS = {
-    "poc-build": "git", "poc-checkpoint": "git", "poc-debug": "git",
-    "poc-harden": "git python3 rsync gitleaks:optional typos:optional", "poc-help": "git",
+    "poc-build": "git", "poc-checkpoint": "git python3:optional", "poc-debug": "git",
+    "poc-harden": "git python3 rsync gitleaks:optional typos:optional", "poc-help": "git python3:optional",
     "poc-log": "git python3:optional", "poc-package": "git rsync gitleaks:optional",
     "poc-research": "git python3:optional", "poc-review": "git", "poc-sources": "python3", "poc-start": "git",
     "poc-verify": "git",
@@ -145,7 +145,7 @@ class PocLogTests(unittest.TestCase):
 
     def test_time_check_runs_the_script(self):
         s = self.step(4)
-        self.assertIn('run exactly `python3 "${CLAUDE_SKILL_DIR}/scripts/time_check.py" --root "<root>" --docs <docs>`', s)
+        self.assertIn('run exactly `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/time_check.py" --root "<root>" --docs <docs>`', s)
         self.assertIn("Print its first line exactly as the script printed it, on a line of its own, and put any "
                       "comment on the next line, never inside it.", s)
         self.assertIn("If its second line is `timebox: over`, say so plainly", s)
@@ -170,9 +170,43 @@ class PocLogTests(unittest.TestCase):
                       "never `/spike-loop:poc-verify`.", s)
 
     def test_script_is_pre_approved(self):
-        for rule in ['Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/time_check.py *)',
-                     'Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/time_check.py" *)']:
+        for rule in ['Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/time_check.py *)',
+                     'Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/time_check.py" *)']:
             self.assertIn("  - " + rule, self.fm)
+
+
+class TimeCheckSharedTests(unittest.TestCase):
+    """#34: poc-checkpoint and poc-help run the script too, never estimate the time themselves."""
+
+    def test_checkpoint_and_help_run_the_script(self):
+        for name in ("poc-checkpoint", "poc-help"):
+            fm, body = split(path_of(name).read_text())
+            for rule in ['Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/time_check.py *)',
+                         'Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/time_check.py" *)']:
+                self.assertIn("  - " + rule, fm, name)
+            self.assertIn('run exactly `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/time_check.py" --root "<root>" --docs <docs>`', body, name)
+            self.assertIn("`Time check: not run (python3 skipped)`", body, name)
+            self.assertNotIn("use `date` for the arithmetic", body, name)
+            self.assertNotIn("elapsed wall-clock time", body, name)
+
+
+class PocHelpReadOnlyTests(unittest.TestCase):
+    """#31: allowed-tools only pre-approves; disallowed-tools removes the write tools."""
+
+    def test_write_tools_are_removed(self):
+        fm, _ = split(path_of("poc-help").read_text())
+        listed = [l.strip()[2:] for l in fm[fm.index("disallowed-tools:") + 1:] if l.startswith("  - ")]
+        for tool in ("Write", "Edit", "NotebookEdit"):
+            self.assertIn(tool, listed)
+
+
+class EnginesTests(unittest.TestCase):
+    """#33: the manifest declares the minimum Claude Code version."""
+
+    def test_minimum_version(self):
+        import json
+        manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
+        self.assertEqual(manifest.get("engines"), {"claude-code": ">=2.1.325"})
 
 
 class PocResearchTests(unittest.TestCase):

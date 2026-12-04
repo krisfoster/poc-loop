@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Time check for /spike-loop:poc-log (docs/prereqs/spec.md, section 3). Standard library, Python 3.9+.
+"""Time check for /spike-loop:poc-log, poc-checkpoint and poc-help (docs/prereqs/spec.md, section 3). Standard library, Python 3.9+.
 
 Usage: python3 time_check.py --root <repo root> --docs <poc-spec | .>
 

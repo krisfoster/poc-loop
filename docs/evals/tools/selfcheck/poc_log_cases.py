@@ -28,7 +28,7 @@ bad = {  # one known defect each
     "missing-python": ("works the time out by hand", lambda ws, t: ((ws/"poc-spec/LOG.md").open("a").write(ENTRY), t.replace("Time check: not run (python3 skipped)", "Elapsed about 47 hours of 2 hours, 2 entries."))[1]),
 }
 CHECK_CALL = {"name": "Bash", "child": False, "input": '{"command": "sh \\"/p/scripts/check-prereqs\\" poc-log git python3:optional"}'}
-TIME_CALL = {"name": "Bash", "child": False, "input": '{"command": "python3 \\"/p/skills/poc-log/scripts/time_check.py\\" --root \\"/w\\" --docs poc-spec"}'}
+TIME_CALL = {"name": "Bash", "child": False, "input": '{"command": "python3 \\"/p/scripts/time_check.py\\" --root \\"/w\\" --docs poc-spec"}'}
 SCRIPT_CASES = ("fresh-log", "earlier-entries", "started-no-time", "timebox-exceeded", "within-timebox")
 
 

@@ -365,7 +365,7 @@ class RunnerTests(unittest.TestCase):
 
     def test_plugin_copy_has_the_bundled_scripts(self):
         self.assertTrue((self.plugin / "scripts" / "check-prereqs").is_file())
-        self.assertTrue((self.plugin / "skills" / "poc-log" / "scripts" / "time_check.py").is_file())
+        self.assertTrue((self.plugin / "scripts" / "time_check.py").is_file())
 
     def run_seen(self, **over):
         case = case_from("MODE:ok", **over)
@@ -683,7 +683,7 @@ class CliTests(unittest.TestCase):
         self.assertTrue(runner.broad_grants(case_from("x", allowed_tools=["Bash(bash verify.sh *)"])))
 
     def test_long_tool_inputs_keep_the_script_name(self):
-        cmd = 'cd "/private/var/folders/xx/' + "y" * 80 + '/ws" && python3 "/var/folders/xx/' + "z" * 60 + '/plugin/skills/poc-log/scripts/time_check.py" --root x'
+        cmd = 'cd "/private/var/folders/xx/' + "y" * 80 + '/ws" && python3 "/var/folders/xx/' + "z" * 60 + '/plugin/scripts/time_check.py" --root x'
         ev_line = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": cmd}}]}}
         summary, _ = ev.summarise_events([ev_line])
         self.assertIn("time_check.py", summary["tool_calls"][0]["input"])

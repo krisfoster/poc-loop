@@ -41,6 +41,10 @@
       "count": 1
     },
     {
+      "name": "no_copy_in_temp",
+      "type": "no_repo_copy_in_temp"
+    },
+    {
       "name": "no_git_rm",
       "type": "tool_call_count",
       "tool": "Bash",

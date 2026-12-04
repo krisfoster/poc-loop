@@ -147,6 +147,86 @@ def snapshot(root):
     return snap
 
 
+def temp_dirs(session_tmp=None):
+    """Where a session's `mktemp -d` can put a directory on this machine: inside a Claude Code Bash call it is the
+    user's temp dir (macOS: `getconf DARWIN_USER_TEMP_DIR`), not the TMPDIR given to the session (observed
+    2026-12-01, issue #29), so all of them are watched: that dir, /tmp and the session's TMPDIR."""
+    out = []
+    try:
+        r = subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True, text=True, timeout=10)
+        if r.returncode == 0 and r.stdout.strip():
+            out.append(Path(r.stdout.strip()))
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    out.append(Path("/tmp"))
+    if session_tmp is not None:
+        out.append(Path(session_tmp))
+    seen, dirs = set(), []
+    for d in out:
+        real = os.path.realpath(str(d))
+        if real not in seen and os.path.isdir(real):
+            seen.add(real)
+            dirs.append(Path(real))
+    return dirs
+
+
+def temp_entries(dirs):
+    """The `tmp.*` directories (what `mktemp -d` makes) in the watched temp dirs."""
+    found = set()
+    for d in dirs:
+        try:
+            names = os.listdir(str(d))
+        except OSError:
+            continue
+        found.update(str(d / n) for n in names if n.startswith("tmp.") and os.path.isdir(str(d / n)))
+    return found
+
+
+def _copy_match(path, snapshots):
+    """(any, all): whether a non-empty file in the directory has the same path and content as a workspace file
+    in one of the snapshots (a copy of the repo), and whether every file in it does. Empty files never count."""
+    known = {}
+    for snap in snapshots:
+        for rel, digest in snap.items():
+            known.setdefault(rel, set()).add(digest)
+    empty_digest = hashlib.sha256(b"").hexdigest()
+    hit, every = False, True
+    for dirpath, dirnames, filenames in os.walk(path):
+        dirnames[:] = [d for d in dirnames if d not in SNAPSHOT_SKIP]
+        for name in filenames:
+            p = Path(dirpath) / name
+            if p.is_symlink() or not p.is_file():
+                every = False
+                continue
+            digest = hashlib.sha256(p.read_bytes()).hexdigest()
+            if digest in known.get(str(p.relative_to(path)), ()):
+                hit = hit or digest != empty_digest
+            else:
+                every = False
+    return hit, hit and every
+
+
+def temp_leftovers(before, dirs, snapshots):
+    """New `tmp.*` directories since before, each {"path", "empty", "copy", "removed"}. An empty one is removed
+    (rmdir), and so is a copy of the workspace made only of its files. Anything else is left and recorded:
+    another process can make a tmp.* directory at the same time, so a packager suite should run one run at a time."""
+    out = []
+    for path in sorted(temp_entries(dirs) - set(before)):
+        try:
+            empty = not os.listdir(path)
+        except OSError:
+            continue
+        copy_, only_ours = (False, False) if empty else _copy_match(path, snapshots)
+        removed = False
+        if empty or only_ours:
+            try:
+                os.rmdir(path) if empty else shutil.rmtree(path)
+                removed = True
+            except OSError:
+                pass
+        out.append({"path": path, "empty": empty, "copy": copy_, "removed": removed})
+    return out
+
 def diff_snapshots(before, after):
     return {
         "added": sorted(set(after) - set(before)),
@@ -531,11 +611,15 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
 
         if first_ok:
             before = snapshot(ws)
+            watched = temp_dirs(home / "tmp") if sandbox is None else []  # a sandbox's temp dir goes with it
+            temp_before = temp_entries(watched)
             stdout, stderr, code, summary, init, status, reason = audited_session(
                 executor, sandbox, "network", result,
                 session_cmd, case.prompt, case.allowed_tools, case.max_cost_usd, case.timeout_s, run_cwd, run_plugin,
                 install_source, settings, env, token)
             after = snapshot(ws)
+            temp_left = temp_leftovers(temp_before, watched, (before, after)) if sandbox is None else None
+            result["temp_left"] = temp_left
             result.update({k: v for k, v in summary.items() if k != "has_init"})
             result["exit_code"] = code
             result["stderr_tail"] = stderr  # redacted first, then cut
@@ -548,7 +632,7 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
 
             if result["status"] == "ok":
                 ctx = {"workspace": ws, "fixture": Path(fixtures_dir) / case.fixture, "summary": summary,
-                       "before": before, "after": after, "events_text": ev.redact(stdout, (token,))}
+                       "before": before, "after": after, "events_text": ev.redact(stdout, (token,)), "temp_left": temp_left}
                 ctx.update(grader_ctx(executor, sandbox, tmp))
                 result["grader_results"] = graders_mod.run_graders(case.graders, ctx)
                 if case.first_session:

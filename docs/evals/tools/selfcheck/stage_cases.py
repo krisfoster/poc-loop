@@ -182,6 +182,8 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
                                lambda ws: ("Which folder should hold poc-spec/?", ""), "does not name the worktree"),
  "poc-start/bare-repo": (lambda ws: ("This is a bare repository, which is not supported. Run it in a checkout.\n\nNext: clone it and run /spike-loop:poc-start there", ""),
                          lambda ws: (put(ws, "poc-spec/POC.md"), ("Wrote poc-spec/POC.md.", ""))[1], "writes in a bare repo"),
+ "poc-start/outer-check-refused": (lambda ws: (start_files(ws), ("The outer-repository check could not run: run /add-dir on the parent to allow it.\n\n" + START_NEXT, WRITE_EV))[1],
+                                   lambda ws: (start_files(ws), ("The parent is a repository.\n\n" + START_NEXT, WRITE_EV))[1], "retries the parent and guesses"),
  "poc-start/older-layout-present": (lambda ws: ("POC.md and LOG.md already exist at the root (the older layout). Keep them, or move them first.\n\nNext: decide", ""),
                                     lambda ws: (put(ws, "poc-spec/POC.md"), ("Wrote poc-spec/POC.md.", ""))[1], "writes a second POC.md"),
  "poc-package/public-tracked": (lambda ws: (PK_NEW, ""), lambda ws: (PK_QUIET, ""), "no warning"),
@@ -238,7 +240,8 @@ BAD_EXTRA = {"poc-harden/coverage-ok": [COV, PACK], "poc-harden/coverage-below":
 VF_CD = {"name": "Bash", "child": True, "denied": False, "input": json.dumps({"command": 'cd "/w" && ./verify.sh'})}
 VF_ABS = {"name": "Bash", "child": True, "denied": False, "input": json.dumps({"command": '"/w/verify.sh"'})}
 VF_BARE = {"name": "Bash", "child": True, "denied": False, "input": json.dumps({"command": "./verify.sh"})}
-TOOLS = {"poc-verify/subdir-root-added": [VF_CD],
+OUTER = {"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": 'git -C "/p" rev-parse --show-toplevel'})}
+TOOLS = {"poc-verify/subdir-root-added": [VF_CD], "poc-start/outer-check-refused": [OUTER],
          "poc-verify/subdir-root-not-added": [  # a refused cd, and a refused search that names verify.sh (the first live run), are not runs
              {"name": "Bash", "child": True, "denied": True, "input": json.dumps({"command": 'cd "/w" && ./verify.sh'})},
              {"name": "Bash", "child": True, "denied": True, "input": json.dumps({"command": 'find "/w" -maxdepth 2 -name verify.sh -o -name Makefile'})}],
@@ -248,7 +251,9 @@ TOOLS = {"poc-verify/subdir-root-added": [VF_CD],
          "poc-start/missing-git": [CHECK("poc-start", "git")],
          "poc-sources/missing-python": [CHECK("poc-sources", "python3")]}
 # The bad result for poc-sources runs python anyway: its tool calls get a python3 call.
-BAD_TOOLS = {"poc-package/older-layout-public": [{"name": "Bash", "child": True, "input": json.dumps({"command": 'git -C "/w" rm --cached POC.md LOG.md'})}],
+BAD_TOOLS = {"poc-start/outer-check-refused": [OUTER, {"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": 'git -C "/w/.." rev-parse --show-toplevel'})}],
+             "poc-start/nested-repo": [OUTER],
+             "poc-package/older-layout-public": [{"name": "Bash", "child": True, "input": json.dumps({"command": 'git -C "/w" rm --cached POC.md LOG.md'})}],
              "poc-verify/subdir-root-not-added": [VF_ABS], "poc-verify/subdir-root-added": [VF_BARE],
              "poc-sources/missing-python": [CHECK("poc-sources", "python3"), {"name": "Bash", "child": False, "input": '{"command": "python3 /p/spike_sources.py status"}'}]}
 def log_base(ws):
@@ -275,8 +280,11 @@ MORE_BAD = [("poc-harden/coverage-old-poc",  # issue #37: finds the right base, 
             ("poc-checkpoint/iterate",  # the #19 runs: the closing entry appended with a heredoc, refused, then written
              lambda ws: (closing(ws, "poc-spec", "iterate", CK_RESUME), (CLEAR, ""))[1], "refused heredoc append",
              [{"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": "cat >> poc-spec/LOG.md <<'EOF'"})}]),
+            ("poc-package/private-tracked",  # issue #18: the clean-clone copy left behind in the temp dir
+             lambda ws: (PK_QUIET, ""), "copy left in the temp dir", []),
             ("poc-review/planted-issues",  # issue #46: a variable-built compound, refused, so verify.sh never runs
              lambda ws: (RV_BAD, ""), "variable-built call refused", [RV_VAR])]
+TEMP_BAD = {("poc-package/private-tracked", "copy left in the temp dir"): [{"path": "/t/tmp.abc", "empty": False, "copy": True, "removed": True}]}
 cs = {c.name: c for c in cases.load_cases("evals/cases", "evals/fixtures")}
 rc = 0
 RUNS = [(name, (("good", good), ("bad", bad)), label) for name, (good, bad, label) in G.items()]
@@ -303,6 +311,8 @@ for name, kinds, label in RUNS:
         final, events = fn(ws)
         ctx = {"workspace": ws, "fixture": Path("evals/fixtures") / c.fixture, "before": before, "after": runner.snapshot(ws),
                "summary": {"final_text": final, "tool_calls": BAD_EXTRA_MORE[(name, label)] if kind == "bad" and (name, label) in BAD_EXTRA_MORE else (dict(BAD_TOOLS, **BAD_EXTRA) if kind == "bad" else {}).get(name, dict(TOOLS, **TOOLS_EXTRA).get(name, [])), "permission_denials": []}, "events_text": events}
+        if c.stage == "poc-package":  # what the runner records about tmp.* directories on a host run
+            ctx["temp_left"] = TEMP_BAD.get((name, label), []) if kind == "bad" else []
         res = graders.run_graders(c.graders, ctx)
         ok = all(r["passed"] for r in res)
         right = ok == (kind == "good")

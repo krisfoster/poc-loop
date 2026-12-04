@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This repo is a public Claude Code plugin and one-plugin marketplace holding the Spike Loop PoC workflow. The plugin itself is `plugins/spike-loop/` (skills under `skills/`, subagents under `agents/`, plus `scripts/`, `hooks/` and `constitutions/`), the marketplace's only entry; only that folder is copied into a user's plugin cache. `evals/`, `docs/` and `tests/` stay at the repo root.
+This repo is a public Claude Code plugin and one-plugin marketplace holding the Spike Loop PoC workflow. The plugin itself is `plugins/spike-loop/` (skills under `skills/`, subagents under `agents/`, plus `scripts/`, `hooks/`, `constitutions/` and `architecture/`), the marketplace's only entry; only that folder is copied into a user's plugin cache. `evals/`, `docs/` and `tests/` stay at the repo root.
 
 ## Repo rules
 

@@ -21,6 +21,7 @@
     "./agents/verifier.md",
     "./agents/reviewer.md",
     "./agents/reviewer-lite.md",
+    "./agents/design-reviewer.md",
     "./agents/debugger.md",
     "./agents/researcher.md",
     "./agents/packager.md",

@@ -67,7 +67,7 @@ class SkillsContractTest(unittest.TestCase):
 
     def test_forked_skills_keep_agent_contracts_untouched(self):
         # The Next line is added in the skill, not the agent, so poc-harden's use of the agents is unchanged.
-        for agent in ("verifier", "reviewer", "reviewer-lite", "debugger", "packager", "implementer", "researcher"):
+        for agent in ("verifier", "reviewer", "reviewer-lite", "design-reviewer", "debugger", "packager", "implementer", "researcher"):
             self.assertNotIn("Next:", read("agents", agent + ".md"), agent)
 
     def test_poc_build_calls_the_implementer_through_the_agent_tool(self):

@@ -36,7 +36,7 @@ RULE_A_EXEMPT = {"poc-sources", "research-protocol"}
 RULE_A_SKILLS = ["poc-build", "poc-checkpoint", "poc-debug", "poc-harden", "poc-help", "poc-log",
                  "poc-package", "poc-research", "poc-review", "poc-start", "poc-verify"]
 RULE_B_SKILLS = ["poc-checkpoint", "poc-harden", "poc-help", "poc-log", "poc-package", "poc-research", "poc-review"]
-RULE_B_AGENTS = ["packager"]
+RULE_B_AGENTS = ["packager", "design-reviewer"]
 POC_START = "skills/poc-start/SKILL.md"
 POC_HELP = "skills/poc-help/SKILL.md"
 POC_CHECKPOINT = "skills/poc-checkpoint/SKILL.md"

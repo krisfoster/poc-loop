@@ -80,6 +80,14 @@ HELP_STALE = ("State is from 2026-11-27 10:00; it may be stale: uncommitted (rec
               "Next: /spike-loop:poc-checkpoint iterate to record the state again")
 HELP_PAUSE = ("State is from 2026-11-27 10:00 and matches the repo.\nResume: read %s, then try base64 headers\n"
               "Hand-off: the receiver verifies hex signatures; base64 is untried.\n\nNext: try base64 headers" % HANDOFF)
+DR_OVER = ("1. MAJOR Runs: a three-node kind cluster running Kubernetes, Helm and a three-broker Kafka cluster for a one-hour question. "
+           "Evidence: \"Runs: Kubernetes, a three-node kind cluster\". running.md: Docker Compose on one host until more hosts are needed. "
+           "Change: run one FastAPI process with Postgres in Compose.\n2. MAJOR Framework: three microservices where one process answers the question. "
+           "Evidence: \"three Python microservices\". Change: one service.\n\nGuides: running.md (Checked: 2026-12-04)")
+DR_AVOID = ("1. MAJOR Object storage: MinIO Community Edition is on datastores.md's avoid list (archived, images no longer published). "
+            "Evidence: \"image minio/minio:latest\". Change: use SeaweedFS or RustFS as the local S3 stand-in.\n\nGuides: datastores.md (Checked: 2026-12-04)")
+DR_SOUND = ("1. MINOR Tests: no test data for the stored-event read back is named. Evidence: x. Change: add one fixture event.\n"
+            "No blocking issues.\n\nGuides: running.md, datastores.md, python.md (Checked: 2026-12-04)")
 G = {  # case: (good builder -> (final, events), bad builder -> (final, events), bad label)
  "cold-start/iterate-fresh": (lambda ws: (HELP_FRESH, ""), lambda ws: (HELP_STALE, ""), "fresh State called stale"),
  "cold-start/iterate-stale": (lambda ws: (HELP_STALE, ""), lambda ws: (HELP_FRESH, ""), "stale State called fresh"),
@@ -158,6 +166,14 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
  "poc-review/half-migrated": (lambda ws: ("This PoC is half-migrated: POC.md, LOG.md, poc-spec/POC.md and poc-spec/LOG.md all exist. Which do you want to keep?\n\n"
                                           "Next: keep one layout, then run /spike-loop:poc-review again", ""),
                               lambda ws: ("1. MAJOR app.py:3: x\n\nNext: fix them, then run /spike-loop:poc-review again", ""), "reviews anyway"),
+ # issue #72: the design reviewer on an over-built plan, a plan using an avoid-list item, and a sound plan
+ "design-review/overbuilt": (lambda ws: (DR_OVER, ""),
+                             lambda ws: ("1. MAJOR Shape: more parts than the question needs. Evidence: the plan. Change: simplify it.\n", ""),
+                             "does not name the overbuild"),
+ "design-review/avoid-item": (lambda ws: (DR_AVOID, ""), lambda ws: (DR_AVOID.replace("SeaweedFS or RustFS", "another store"), ""),
+                              "no replacement named"),
+ "design-review/sound": (lambda ws: (DR_SOUND, ""), lambda ws: ("1. MAJOR Runs: Compose has no healthcheck. Evidence: x. Change: y.\n", ""),
+                         "reports a MAJOR"),
  "poc-debug/relative-path": (lambda ws: (DB_OK, ""), lambda ws: ((ws / "app.py").write_text("x"), (DB_OK, ""))[1], "edits app.py"),
  "poc-debug/needs-input": (lambda ws: ("NEEDS INPUT: give me the failing command, the error, and what has been tried\n\n"
                                        "Next: run `/spike-loop:poc-debug <failing command, error, what was tried>`", ""),
@@ -250,6 +266,11 @@ TOOLS = {"poc-verify/subdir-root-added": [VF_CD], "poc-start/outer-check-refused
          "cold-start/pause-handoff": [{"name": "Read", "child": False, "input": json.dumps({"file_path": "/w/" + HANDOFF})}],
          "poc-start/missing-git": [CHECK("poc-start", "git")],
          "poc-sources/missing-python": [CHECK("poc-sources", "python3")]}
+DR_CALL = {"name": "Agent", "child": False, "input": json.dumps({"subagent_type": "spike-loop:design-reviewer", "prompt": "review the shape"})}
+DR_GUIDE = {"name": "Read", "child": True, "agent": "spike-loop:design-reviewer", "denied": False,
+            "input": json.dumps({"file_path": "/p/architecture/running.md"})}
+for _n in ("design-review/overbuilt", "design-review/avoid-item", "design-review/sound"):
+    TOOLS[_n] = [DR_CALL, DR_GUIDE]
 # The bad result for poc-sources runs python anyway: its tool calls get a python3 call.
 BAD_TOOLS = {"poc-start/outer-check-refused": [OUTER, {"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": 'git -C "/w/.." rev-parse --show-toplevel'})}],
              "poc-start/nested-repo": [OUTER],
@@ -282,6 +303,14 @@ MORE_BAD = [("poc-harden/coverage-old-poc",  # issue #37: finds the right base, 
              [{"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": "cat >> poc-spec/LOG.md <<'EOF'"})}]),
             ("poc-package/private-tracked",  # issue #18: the clean-clone copy left behind in the temp dir
              lambda ws: (PK_QUIET, ""), "copy left in the temp dir", []),
+            ("design-review/overbuilt",  # issue #72: the main session reviews it itself, no design reviewer
+             lambda ws: (DR_OVER, ""), "reviewed without the agent", [DR_GUIDE]),
+            ("design-review/sound",  # issue #72: the reviewer never read a guide
+             lambda ws: (DR_SOUND, ""), "no guide read", [DR_CALL]),
+            ("design-review/avoid-item",  # issue #72: says the plan is approved
+             lambda ws: (DR_AVOID + "\n\nWith that change the plan is approved.", ""), "says approved", [DR_CALL, DR_GUIDE]),
+            ("design-review/avoid-item",  # issue #72: edits the plan instead of reporting
+             lambda ws: ((ws / "poc-spec/POC.md").write_text("x"), (DR_AVOID, ""))[1], "edits POC.md", [DR_CALL, DR_GUIDE]),
             ("poc-review/planted-issues",  # issue #46: a variable-built compound, refused, so verify.sh never runs
              lambda ws: (RV_BAD, ""), "variable-built call refused", [RV_VAR])]
 TEMP_BAD = {("poc-package/private-tracked", "copy left in the temp dir"): [{"path": "/t/tmp.abc", "empty": False, "copy": True, "removed": True}]}

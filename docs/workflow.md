@@ -48,6 +48,7 @@ The same check also runs without you typing anything. In headless probes, a sess
 | Verify | `verifier` | Haiku, Bash and Read only |
 | Review, tier 2 | `reviewer` | Opus, read-only |
 | Review, tier 1 | `reviewer-lite` | Sonnet, read-only, 12 tool calls |
+| Design review (shape or design, before you agree to it) | `design-reviewer` | Sonnet, or Opus when the caller passes it at tier 2; read-only, 15 tool calls |
 | Debug | `debugger` | Opus, read-only |
 | Research | `researcher`, or `researcher-internal` after setup | Sonnet, read-only |
 | Package | `packager` | Sonnet, writes README, docs, `.env.example` and run scripts only, never stages or commits |

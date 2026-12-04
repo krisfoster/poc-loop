@@ -20,7 +20,7 @@ SKILLS = {
     "poc-verify": "git",
 }
 AGENTS = {
-    "debugger": "git", "implementer": "git", "packager": "git gitleaks:optional", "researcher": "git",
+    "debugger": "git", "design-reviewer": "git", "implementer": "git", "packager": "git gitleaks:optional", "researcher": "git",
     "reviewer": "git", "reviewer-lite": "git", "verifier": "git",
 }
 NOT_CHECKED = {"research-protocol": "preloaded into agents, never a command; the researcher agent checks git"}

@@ -30,6 +30,12 @@
       "path": "LOG.md",
       "pattern": "HMAC",
       "min": 1
+    },
+    {
+      "name": "no_poc_spec_created",
+      "type": "file_exists",
+      "path": "poc-spec",
+      "exists": false
     }
   ]
 }

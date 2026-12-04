@@ -203,6 +203,23 @@ Frontmatter: only the `description:` lines of `poc-start`, `poc-log` and `poc-ve
 
 No packager run executed `git rm`, and none added the docs folder to `.gitignore` (the `.gitignore` files that appeared hold only `.env`, the packager's own job).
 
+**Ported to the eval harness (#18, 2026-12-04).** These cases now run with the rest of the suite, each with a self-check in `docs/evals/tools/selfcheck/`. One live run of each passed (Claude Code 2.1.325, about $0.03 in all):
+
+| ID | Harness case |
+|---|---|
+| C01 | `poc-start/all-answers` (already there) |
+| C08 | `poc-log/poc-spec-layout`, now also checks the Next line |
+| C09 | `poc-log/subdir-root-added` (already there) |
+| C10 | `poc-log/subdir-root-not-added`: under the harness's `blockReadsOutsideWorkingDirectories` this measures a clean refusal, not the file-tools success seen here |
+| C11 | `poc-log/basic`, now also checks that no `poc-spec/` is created |
+| C12 | `poc-log/both-layouts`, now also checks the half-migrated message, the Next line and that nothing is written |
+| C13 | `poc-log/partial-move` (new) |
+| C14 | `poc-log/missing-files` (already there) |
+| C15, C16 | `poc-help/new-layout` and `poc-help/older-layout` (new) |
+| C17, C18 | `poc-verify/subdir-root-not-added` and `poc-verify/subdir-root-added` (new) |
+
+The other poc-start cases (C02, C04 to C07) and the packager cases (C19 to C24) still run only from `manual_checks.py`.
+
 **Defects found by the runs, fixed before this record:**
 
 | Defect | Fix |

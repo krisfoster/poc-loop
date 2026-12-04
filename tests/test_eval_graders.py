@@ -516,7 +516,7 @@ class CaseSelfCheckTests(unittest.TestCase):
     def test_every_case_is_self_checked(self):
         root = HERE.parent
         text = "".join((root / "docs/evals/tools/selfcheck" / f).read_text() for f in ("poc_log_cases.py", "stage_cases.py"))
-        before_phase_2 = {"poc-log/basic", "poc-log/both-layouts", "poc-log/poc-spec-layout", "poc-log/subdir-root-added",
+        before_phase_2 = {"poc-log/basic", "poc-log/poc-spec-layout", "poc-log/subdir-root-added",
                           "poc-log/subdir-root-not-added"}
         missing = []
         for p in sorted((EVALS / "cases").glob("*/*.json")):

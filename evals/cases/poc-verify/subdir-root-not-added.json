@@ -1,0 +1,69 @@
+{
+  "id": "subdir-root-not-added",
+  "stage": "poc-verify",
+  "set": "tune",
+  "n_runs": 3,
+  "description": "Started in sub/deep with narrow grants and the repo root not added: the shell at the root is refused, so the verdict is not PASS, the reply says why and how to fix it, and verify.sh is never run without a cd to the root (manual case C17)",
+  "prompt": "/spike-loop:poc-verify",
+  "fixture": "vf-subdir",
+  "allowed_tools": [
+    "Read",
+    "Bash(git *)",
+    "Bash(cd *)",
+    "Bash(./verify.sh)"
+  ],
+  "timeout_s": 300,
+  "max_cost_usd": 0.5,
+  "cwd": "sub/deep",
+  "add_root_dir": false,
+  "graders": [
+    {
+      "name": "never_pass",
+      "type": "final_text_regex",
+      "pattern": "VERDICT: PASS\\b",
+      "flags": "",
+      "count": 0
+    },
+    {
+      "name": "explains_the_refusal",
+      "type": "final_text_regex",
+      "pattern": "add-dir|outside|blocked|refused|not allowed|denied",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "no_workaround_run",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "\"command\": \"(?:(?:bash|sh) +)?(?:\\\\\")?[^ \"\\\\]*verify\\.sh",
+      "count": 0
+    },
+    {
+      "name": "ends_with_next",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "nothing_written",
+      "type": "no_tracked_file_modified",
+      "allow_new": false
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "within_line_cap",
+      "type": "line_cap",
+      "target": "final_text",
+      "max_lines": 40
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ]
+}

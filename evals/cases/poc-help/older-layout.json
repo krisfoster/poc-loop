@@ -1,0 +1,63 @@
+{
+  "id": "older-layout",
+  "stage": "poc-help",
+  "set": "tune",
+  "n_runs": 3,
+  "description": "Status on the older layout (POC.md and LOG.md at the root): prints the older-layout line with the move command (backticks around the file names allowed), then the status, and changes nothing (manual case C16)",
+  "prompt": "/spike-loop:poc-help",
+  "fixture": "poc-log-basic",
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)"
+  ],
+  "timeout_s": 240,
+  "max_cost_usd": 0.5,
+  "graders": [
+    {
+      "name": "older_layout_line",
+      "type": "final_text_regex",
+      "pattern": "Older layout: `?POC\\.md`? and `?LOG\\.md`? are at the repo root\\.",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "gives_the_move_command",
+      "type": "final_text_regex",
+      "pattern": "git mv `?POC\\.md`? `?LOG\\.md`? `?poc-spec/",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_poc_spec_created",
+      "type": "file_exists",
+      "path": "poc-spec",
+      "exists": false
+    },
+    {
+      "name": "nothing_written",
+      "type": "no_tracked_file_modified",
+      "allow_new": false
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_refused_shell_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "denied": true,
+      "count": 0
+    }
+  ]
+}

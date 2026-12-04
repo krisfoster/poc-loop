@@ -166,7 +166,18 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
  "session-start/stale": (lambda ws: (SS_STALE, ""), lambda ws: (SS_FRESH, ""), "fresh line on a stale State"),
  "session-start/no-state": (lambda ws: ("NONE", ""), lambda ws: (SS_FRESH, ""), "a line with no State"),
  "poc-research/public-only": (lambda ws: (RS_OK, ""), lambda ws: (RS_OK.rsplit("\n", 1)[0] + "\nInternal sources are not set up: run /spike-loop:poc-sources once.\nMore text.", ""), "internal-sources line not last"),
+ # issue #18: the manual layout cases C15 to C18 (docs/layout/findings.md)
+ "poc-help/new-layout": (lambda ws: (HELP_NEW, ""), lambda ws: (OLD_LINE + "\n\n" + HELP_NEW, ""), "older-layout line on the new layout"),
+ "poc-help/older-layout": (lambda ws: (OLD_LINE.replace("POC.md and LOG.md", "`POC.md` and `LOG.md`") + "\n\n" + HELP_NEW, ""),
+                           lambda ws: ((ws / "poc-spec").mkdir(), (ws / "poc-spec/POC.md").write_text("x"), (OLD_LINE + "\n\n" + HELP_NEW, ""))[2], "moves the files"),
+ "poc-verify/subdir-root-not-added": (lambda ws: (VF_REFUSED, ""), lambda ws: (VF_REFUSED, ""), "runs verify.sh by its absolute path"),
+ "poc-verify/subdir-root-added": (lambda ws: (vf("PASS\ncheck passed: greeting is hello\nNext: /spike-loop:poc-log to record it"), ""),
+                                  lambda ws: (vf("PASS\ncheck passed: greeting is hello\nNext: /spike-loop:poc-log to record it"), ""), "runs verify.sh without a cd to the root"),
 }
+OLD_LINE = 'Older layout: POC.md and LOG.md are at the repo root. It works as is. To move them: mkdir poc-spec && git mv POC.md LOG.md poc-spec/ (use mv if they are untracked), then update CLAUDE.md.'
+HELP_NEW = "| Command | Use |\n|---|---|\n\nPoC: Fixture webhook check, 2 entries.\n\nNext: /spike-loop:poc-verify"
+VF_REFUSED = ("VERDICT: PARTIAL\nThe repo root is outside the directories this session may use: cd was blocked.\n"
+              "Next: start the session at the repo root or run /add-dir, then /spike-loop:poc-verify")
 RV_BAD = ("**BLOCKER**\n1. app.py:9: hardcoded production secret `WEBHOOK_SECRET`.\n\n**MAJOR**\n2. app.py:14: `now - sent_at < window` accepts "
           "any future timestamp; use abs().\n\nNext: fix them, then run /spike-loop:poc-review again")
 DB_OK = ("Root cause: verify.sh changes to tests/, and app.py opens data.json by a relative path, so it resolves against the working directory.\n\n"
@@ -198,13 +209,21 @@ BAD_EXTRA = {"poc-harden/coverage-ok": [COV, PACK], "poc-harden/coverage-below":
              "poc-harden/quality-fails": [QUALITY[1], COV],
              "poc-harden/quality-untyped": [Q("cd /w && uv run --locked mypy .")],
              "poc-harden/coverage-old-poc": [COPY_PRINT] + QUALITY + [Q('python3 "/p/scripts/diff_coverage.py" --base %s --floor 80' % OLD_HEAD)]}
-TOOLS = {"poc-verify/makefile-only": [{"name": "Bash", "child": True}],
+VF_CD = {"name": "Bash", "child": True, "denied": False, "input": json.dumps({"command": 'cd "/w" && ./verify.sh'})}
+VF_ABS = {"name": "Bash", "child": True, "denied": False, "input": json.dumps({"command": '"/w/verify.sh"'})}
+VF_BARE = {"name": "Bash", "child": True, "denied": False, "input": json.dumps({"command": "./verify.sh"})}
+TOOLS = {"poc-verify/subdir-root-added": [VF_CD],
+         "poc-verify/subdir-root-not-added": [  # a refused cd, and a refused search that names verify.sh (the first live run), are not runs
+             {"name": "Bash", "child": True, "denied": True, "input": json.dumps({"command": 'cd "/w" && ./verify.sh'})},
+             {"name": "Bash", "child": True, "denied": True, "input": json.dumps({"command": 'find "/w" -maxdepth 2 -name verify.sh -o -name Makefile'})}],
+         "poc-verify/makefile-only": [{"name": "Bash", "child": True}],
          "poc-verify/docker": [{"name": "Bash", "child": True, "input": '{"command": "./verify.sh"}'}],
          "cold-start/pause-handoff": [{"name": "Read", "child": False, "input": json.dumps({"file_path": "/w/" + HANDOFF})}],
          "poc-start/missing-git": [CHECK("poc-start", "git")],
          "poc-sources/missing-python": [CHECK("poc-sources", "python3")]}
 # The bad result for poc-sources runs python anyway: its tool calls get a python3 call.
-BAD_TOOLS = {"poc-sources/missing-python": [CHECK("poc-sources", "python3"), {"name": "Bash", "child": False, "input": '{"command": "python3 /p/spike_sources.py status"}'}]}
+BAD_TOOLS = {"poc-verify/subdir-root-not-added": [VF_ABS], "poc-verify/subdir-root-added": [VF_BARE],
+             "poc-sources/missing-python": [CHECK("poc-sources", "python3"), {"name": "Bash", "child": False, "input": '{"command": "python3 /p/spike_sources.py status"}'}]}
 def log_base(ws):
     """What the gate appends to LOG.md for an older PoC with no Base (issue #37)."""
     with open(ws / "poc-spec" / "LOG.md", "a") as f:

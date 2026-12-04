@@ -14,8 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 FILES = (
-    sorted(ROOT.glob("skills/*/SKILL.md"))
-    + sorted(ROOT.glob("agents/*.md"))
+    sorted(ROOT.glob("plugins/spike-loop/skills/*/SKILL.md"))
+    + sorted(ROOT.glob("plugins/spike-loop/agents/*.md"))
     + [ROOT / "README.md", ROOT / "docs" / "workflow.md"]
 )
 

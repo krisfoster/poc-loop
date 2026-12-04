@@ -16,9 +16,10 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SCRIPT = os.path.join(ROOT, "scripts", "session_state.py")
+PLUGIN = os.path.join(ROOT, "plugins", "spike-loop")
+SCRIPT = os.path.join(PLUGIN, "scripts", "session_state.py")
 REFERENCE = os.path.join(ROOT, "docs", "handoff", "tools", "check_git_rules.py")
-HOOKS = os.path.join(ROOT, "hooks", "hooks.json")
+HOOKS = os.path.join(PLUGIN, "hooks", "hooks.json")
 CHECK = os.path.join(ROOT, "docs", "handoff", "tools", "check_session_state.py")
 BLOCK = re.compile(r"^# ---- shared rules: begin\..*?^# ---- shared rules: end ----$", re.S | re.M)
 STDLIB = {"argparse", "json", "os", "re", "subprocess", "sys"}

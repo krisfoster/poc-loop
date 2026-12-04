@@ -12,9 +12,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+PLUGIN = ROOT / "plugins" / "spike-loop"
 sys.path.insert(0, str(ROOT / "tests"))
 import go_telemetry  # noqa: E402
-SCRIPT = ROOT / "scripts" / "diff_coverage.py"
+SCRIPT = PLUGIN / "scripts" / "diff_coverage.py"
 HAVE_GIT = shutil.which("git") is not None
 
 

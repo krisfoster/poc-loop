@@ -17,16 +17,16 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-CP = "skills/poc-checkpoint/SKILL.md"
-HELP = "skills/poc-help/SKILL.md"
-LOG = "skills/poc-log/SKILL.md"
-START = "skills/poc-start/SKILL.md"
+CP = "plugins/spike-loop/skills/poc-checkpoint/SKILL.md"
+HELP = "plugins/spike-loop/skills/poc-help/SKILL.md"
+LOG = "plugins/spike-loop/skills/poc-log/SKILL.md"
+START = "plugins/spike-loop/skills/poc-start/SKILL.md"
 WF = "docs/workflow.md"
-CHECKER = "scripts/check-prereqs"
-TIME = "scripts/time_check.py"
-HARDEN = "skills/poc-harden/SKILL.md"
-DIFFCOV = "scripts/diff_coverage.py"
-COPYC = "scripts/copy-constitution"
+CHECKER = "plugins/spike-loop/scripts/check-prereqs"
+TIME = "plugins/spike-loop/scripts/time_check.py"
+HARDEN = "plugins/spike-loop/skills/poc-harden/SKILL.md"
+DIFFCOV = "plugins/spike-loop/scripts/diff_coverage.py"
+COPYC = "plugins/spike-loop/scripts/copy-constitution"
 
 
 def move_line_before(text, line_start, before_start):
@@ -127,12 +127,12 @@ ROWS = [
     # Prerequisites (docs/prereqs/spec.md, Tests 4)
     ("poc-log without its guard", LOG, lambda t: drop_line(t, "**Prerequisites.**")),
     ("poc-log does not check python3", LOG, "check-prereqs\" poc-log git python3:optional`", "check-prereqs\" poc-log git`"),
-    ("packager does not check gitleaks", "agents/packager.md", "check-prereqs\" packager git gitleaks:optional`",
+    ("packager does not check gitleaks", "plugins/spike-loop/agents/packager.md", "check-prereqs\" packager git gitleaks:optional`",
      "check-prereqs\" packager git`"),
-    ("agent guard without the skip", "agents/implementer.md",
+    ("agent guard without the skip", "plugins/spike-loop/agents/implementer.md",
      "Skip this if the command that started you, or your brief, says prerequisites were checked. Otherwise, before",
      "Before"),
-    ("skill without the quoted checker rule", "skills/poc-verify/SKILL.md",
+    ("skill without the quoted checker rule", "plugins/spike-loop/skills/poc-verify/SKILL.md",
      '  - Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs" *)\n', ""),
     ("checker passes a missing required tool", CHECKER, '  echo "prereqs: missing${missing}"\n  exit 1',
      '  echo "prereqs: missing${missing}"\n  exit 0'),

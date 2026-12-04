@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "spike-loop",
-      "source": "./",
+      "source": "./plugins/spike-loop",
       "description": "PoC workflow skills and read-only subagents: start, log, checkpoint, verify, review, debug, research, package, harden, plus first-use setup of internal research sources."
     }
   ]

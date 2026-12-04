@@ -13,7 +13,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-CHECKER = ROOT / "scripts" / "check-prereqs"
+PLUGIN = ROOT / "plugins" / "spike-loop"
+CHECKER = PLUGIN / "scripts" / "check-prereqs"
 sys.path.insert(0, str(ROOT / "evals"))
 from harness import hidepath  # noqa: E402
 
@@ -27,8 +28,8 @@ INSTALL_WORDS = ("macOS", "Debian or Ubuntu", "Windows")
 
 
 def commands():
-    skills = [d.name for d in (ROOT / "skills").iterdir() if (d / "SKILL.md").is_file() and d.name != "research-protocol"]
-    agents = [p.stem for p in (ROOT / "agents").glob("*.md")]
+    skills = [d.name for d in (PLUGIN / "skills").iterdir() if (d / "SKILL.md").is_file() and d.name != "research-protocol"]
+    agents = [p.stem for p in (PLUGIN / "agents").glob("*.md")]
     return sorted(skills + agents)
 
 
@@ -113,7 +114,7 @@ class CheckerTests(unittest.TestCase):
     def test_checker_keeps_lf_line_endings(self):
         self.assertNotIn(b"\r", CHECKER.read_bytes())
         attrs = (ROOT / ".gitattributes").read_text().splitlines()
-        self.assertIn("scripts/check-prereqs text eol=lf", attrs)
+        self.assertIn("plugins/spike-loop/scripts/check-prereqs text eol=lf", attrs)
         self.assertIn("*.py text eol=lf", attrs)
 
     def test_agent_names_read_as_agents(self):

@@ -6,7 +6,8 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SCRIPT = os.path.join(ROOT, "skills", "poc-sources", "scripts", "spike_sources.py")
+PLUGIN = os.path.join(ROOT, "plugins", "spike-loop")
+SCRIPT = os.path.join(PLUGIN, "skills", "poc-sources", "scripts", "spike_sources.py")
 spec = importlib.util.spec_from_file_location("spike_sources", SCRIPT)
 ss = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ss)
@@ -151,7 +152,7 @@ class AgentTest(unittest.TestCase):
         self.assertIn("my note", open(self.src).read())
 
     def test_real_plugin_base_agent_has_expected_shape(self):
-        base = os.path.join(ROOT, "agents", "researcher.md")
+        base = os.path.join(PLUGIN, "agents", "researcher.md")
         self.assertEqual(ss.main(["render-agent", "--approved", self._approved(["mcp__x__get_a"]), "--out", self.out, "--base", base, "--sources", self.src]), 0)
         text = open(self.out).read()
         self.assertTrue(text.startswith("---\nname: researcher-internal\n"))
@@ -181,7 +182,7 @@ class AgentTest(unittest.TestCase):
 class RepoLintTest(unittest.TestCase):
     def test_skill_names_match_folders_and_have_no_em_dash(self):
         import re
-        skills = os.path.join(ROOT, "skills")
+        skills = os.path.join(PLUGIN, "skills")
         for d in sorted(os.listdir(skills)):
             f = os.path.join(skills, d, "SKILL.md")
             if not os.path.isfile(f):
@@ -194,14 +195,14 @@ class RepoLintTest(unittest.TestCase):
 
     def test_plugin_json_agent_paths_exist(self):
         import json
-        with open(os.path.join(ROOT, ".claude-plugin", "plugin.json")) as fh:
+        with open(os.path.join(PLUGIN, ".claude-plugin", "plugin.json")) as fh:
             plugin = json.load(fh)
         for rel in plugin.get("agents", []):
-            self.assertTrue(os.path.isfile(os.path.join(ROOT, rel)), rel)
+            self.assertTrue(os.path.isfile(os.path.join(PLUGIN, rel)), rel)
 
     def test_plugin_has_version_and_readme_has_no_placeholder(self):
         import json
-        with open(os.path.join(ROOT, ".claude-plugin", "plugin.json")) as fh:
+        with open(os.path.join(PLUGIN, ".claude-plugin", "plugin.json")) as fh:
             self.assertRegex(json.load(fh)["version"], r"^\d+\.\d+\.\d+$")
         self.assertNotIn("OWNER", open(os.path.join(ROOT, "README.md")).read())
         self.assertTrue(os.path.isfile(os.path.join(ROOT, ".claude-plugin", "icon.png")))

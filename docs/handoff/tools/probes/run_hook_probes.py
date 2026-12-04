@@ -33,7 +33,7 @@ import check_git_rules as rules  # noqa: E402
 from run_probes import event_types  # noqa: E402
 
 MAX_COST = "0.10"
-PROTOTYPE = REPO / "scripts" / "session_state.py"
+PROTOTYPE = REPO / "plugins" / "spike-loop" / "scripts" / "session_state.py"
 DIRECT = ("Did a SessionStart hook add any text to your context? If so, quote it verbatim. "
           "If not, reply with just NONE. Do not use any tools.")
 ASK = ("If your context contains a line that starts with 'Spike Loop:', repeat that line exactly. "

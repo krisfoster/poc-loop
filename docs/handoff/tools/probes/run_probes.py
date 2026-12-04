@@ -184,7 +184,7 @@ def build(work):
 
 
 def plan(work):
-    plugin = ["--plugin-dir", str(REPO)]
+    plugin = ["--plugin-dir", str(REPO / "plugins" / "spike-loop")]
     p0_input = "\n".join(json.dumps({"type": "user", "message": {"role": "user", "content": c}}) for c in (
         "Remember the code word PELICAN. Reply with just OK.",
         "/clear",

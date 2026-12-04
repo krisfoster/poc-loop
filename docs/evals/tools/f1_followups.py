@@ -122,7 +122,7 @@ def main():
                 print("installed from %s at %s, version %s" % (a.installed, sha, runner.plugin_version(path)))
                 plugin = []
             else:
-                plugin = ["--plugin-dir", str(REPO)]
+                plugin = ["--plugin-dir", str(REPO / "plugins" / "spike-loop")]
             cmd = ["claude", "-p", TASK] + plugin + ["--settings", json.dumps(settings),
                    "--allowedTools", *TOOLS, "--output-format", "stream-json", "--verbose", "--max-budget-usd", MAX_COST]
             p = subprocess.run(cmd, cwd=str(root), env=probe_run.isolated_env(home, token),

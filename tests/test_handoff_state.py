@@ -15,6 +15,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+PLUGIN = os.path.join(ROOT, "plugins", "spike-loop")
 sys.path.insert(0, os.path.join(ROOT, "docs", "handoff", "tools"))
 import check_git_rules as R  # noqa: E402  (constants and the reference rules)
 
@@ -40,7 +41,8 @@ EXCLUSION_LINES = {
 
 
 def read(rel):
-    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+    base = PLUGIN if rel.split(os.sep)[0] in ("skills", "agents", "scripts", "hooks", "constitutions", ".claude-plugin") else ROOT
+    with open(os.path.join(base, rel), encoding="utf-8") as fh:
         return fh.read()
 
 

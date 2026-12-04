@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import check_git_rules as rules  # noqa: E402
 
-SCRIPT = os.path.join(HERE, "..", "..", "..", "scripts", "session_state.py")
+SCRIPT = os.path.join(HERE, "..", "..", "..", "plugins", "spike-loop", "scripts", "session_state.py")
 RESULTS = []
 BAD_JSON = []
 

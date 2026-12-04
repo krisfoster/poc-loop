@@ -1,0 +1,50 @@
+{
+  "id": "new-layout",
+  "stage": "poc-help",
+  "set": "tune",
+  "n_runs": 3,
+  "description": "Status on the poc-spec/ layout: one Next line, no older-layout line, nothing written (manual case C15)",
+  "prompt": "/spike-loop:poc-help",
+  "fixture": "poc-log-specs",
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)"
+  ],
+  "timeout_s": 240,
+  "max_cost_usd": 0.5,
+  "graders": [
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_older_layout_line",
+      "type": "final_text_regex",
+      "pattern": "Older layout",
+      "flags": "i",
+      "count": 0
+    },
+    {
+      "name": "nothing_written",
+      "type": "no_tracked_file_modified",
+      "allow_new": false
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_refused_shell_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "denied": true,
+      "count": 0
+    }
+  ]
+}

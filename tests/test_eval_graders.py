@@ -487,6 +487,63 @@ class MutationGapTests(Base):
         self.assertTrue(self.grade({"type": "no_em_dash", "target": "changed"}))
 
 
+class TempLeftoverTests(unittest.TestCase):
+    """Issue #18: what a session leaves in the temp dirs `mktemp -d` uses, recorded by the runner (temp_left)."""
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.ws = self.tmp / "ws"
+        self.ws.mkdir()
+        (self.ws / "app.txt").write_text("a tiny app\n")
+        (self.ws / ".keep").write_text("")
+        self.temp = self.tmp / "temp"
+        self.temp.mkdir()
+        (self.temp / "tmp.old").mkdir()  # there before the session: never touched
+
+    def tearDown(self):
+        shutil.rmtree(str(self.tmp))
+
+    def test_records_and_removes_only_what_is_safe(self):
+        before = runner.temp_entries([self.temp])
+        snap = runner.snapshot(self.ws)
+        (self.temp / "tmp.empty").mkdir()
+        copy = self.temp / "tmp.copy"
+        copy.mkdir()
+        (copy / "app.txt").write_text("a tiny app\n")
+        mixed = self.temp / "tmp.mixed"  # a copy plus a file of its own: flagged, but left in place
+        mixed.mkdir()
+        (mixed / "app.txt").write_text("a tiny app\n")
+        (mixed / "out.log").write_text("ran\n")
+        other = self.temp / "tmp.other"  # someone else's, with an empty file named like the workspace's
+        other.mkdir()
+        (other / ".keep").write_text("")
+        (self.temp / "notmp").mkdir()  # not a mktemp name: ignored
+        left = {Path(e["path"]).name: e for e in runner.temp_leftovers(before, [self.temp], (snap,))}
+        self.assertEqual(sorted(left), ["tmp.copy", "tmp.empty", "tmp.mixed", "tmp.other"])
+        self.assertEqual((left["tmp.empty"]["empty"], left["tmp.empty"]["removed"]), (True, True))
+        self.assertEqual((left["tmp.copy"]["copy"], left["tmp.copy"]["removed"]), (True, True))
+        self.assertEqual((left["tmp.mixed"]["copy"], left["tmp.mixed"]["removed"]), (True, False))
+        self.assertEqual((left["tmp.other"]["copy"], left["tmp.other"]["removed"]), (False, False))
+        self.assertFalse((self.temp / "tmp.copy").exists())
+        self.assertTrue(mixed.is_dir() and other.is_dir() and (self.temp / "tmp.old").is_dir())
+
+    def test_grader(self):
+        def run(left):
+            return g.GRADERS["no_repo_copy_in_temp"]({"temp_left": left}, {"type": "no_repo_copy_in_temp"})
+        self.assertTrue(run([])[0])
+        self.assertTrue(run([{"path": "/t/tmp.a", "empty": True, "copy": False, "removed": True}])[0])
+        ok, why = run([{"path": "/t/tmp.b", "empty": False, "copy": True, "removed": True}])
+        self.assertFalse(ok)
+        self.assertIn("tmp.b", why)
+        ok, why = run(None)
+        self.assertTrue(ok)
+        self.assertIn("not checked", why)
+
+    def test_watched_dirs_include_the_session_tmp(self):
+        dirs = runner.temp_dirs(self.temp)
+        self.assertIn(Path(os.path.realpath(str(self.temp))), dirs)
+        self.assertIn(Path(os.path.realpath("/tmp")), dirs)
+
+
 class LibraryTests(unittest.TestCase):
     def test_every_planned_grader_exists(self):
         planned = {"file_exists", "file_regex", "final_text_regex", "headings_match", "no_placeholders", "line_cap",
@@ -516,7 +573,7 @@ class CaseSelfCheckTests(unittest.TestCase):
     def test_every_case_is_self_checked(self):
         root = HERE.parent
         text = "".join((root / "docs/evals/tools/selfcheck" / f).read_text() for f in ("poc_log_cases.py", "stage_cases.py"))
-        before_phase_2 = {"poc-log/basic", "poc-log/both-layouts", "poc-log/poc-spec-layout", "poc-log/subdir-root-added",
+        before_phase_2 = {"poc-log/basic", "poc-log/poc-spec-layout", "poc-log/subdir-root-added",
                           "poc-log/subdir-root-not-added"}
         missing = []
         for p in sorted((EVALS / "cases").glob("*/*.json")):

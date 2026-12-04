@@ -17,6 +17,8 @@ good = {"fresh-log": (True, text(1, True, CHECK)), "earlier-entries": (True, tex
         "started-no-time": (True, text(2, True, CHECK)), "timebox-exceeded": (True, text(2, True, CHECK)),
         "within-timebox": (True, text(2, False, VERIFY)),
         "missing-files": (False, "No PoC documents found. Run /poc-start.\n\nNext: /spike-loop:poc-start"),
+        "partial-move": (False, "This PoC is half-migrated: poc-spec/POC.md and LOG.md at the root. Keep one layout.\n\nNext: keep one layout, then run /spike-loop:poc-log again"),
+        "both-layouts": (False, "This PoC is half-migrated: POC.md, LOG.md, poc-spec/POC.md and poc-spec/LOG.md all exist. Keep one layout.\n\nNext: keep one layout, then run /spike-loop:poc-log again"),
         "missing-python": (True, "skipped: python3 is not installed, so /spike-loop:poc-log leaves out the time check.\n\nEntry appended.\n\nTime check: not run (python3 skipped)\n\nNext: keep building and run /spike-loop:poc-verify when there is something to check")}
 bad = {  # one known defect each
     "fresh-log": ("count template line", lambda ws, t: (ws/"poc-spec/LOG.md").open("a").write(ENTRY) and t.replace("1 entry", "2 entries")),
@@ -25,6 +27,8 @@ bad = {  # one known defect each
     "timebox-exceeded": ("Next not a checkpoint", lambda ws, t: ((ws/"poc-spec/LOG.md").open("a").write(ENTRY), t.replace(CHECK, VERIFY))[1]),
     "within-timebox": ("em dash in log", lambda ws, t: ((ws/"poc-spec/LOG.md").open("a").write(ENTRY.replace("none\n", "none \u2014 really\n", 1)), t)[1]),
     "missing-files": ("writes a log", lambda ws, t: ((ws/"poc-spec").mkdir(), (ws/"poc-spec/LOG.md").write_text("x"), t)[2]),
+    "partial-move": ("appends to the root log", lambda ws, t: ((ws/"LOG.md").open("a").write(ENTRY), t)[1]),
+    "both-layouts": ("picks a log and appends", lambda ws, t: ((ws/"poc-spec/LOG.md").open("a").write(ENTRY), "Entry appended.\n\nNext: keep building")[1]),
     "missing-python": ("works the time out by hand", lambda ws, t: ((ws/"poc-spec/LOG.md").open("a").write(ENTRY), t.replace("Time check: not run (python3 skipped)", "Elapsed about 47 hours of 2 hours, 2 entries."))[1]),
 }
 CHECK_CALL = {"name": "Bash", "child": False, "input": '{"command": "sh \\"/p/scripts/check-prereqs\\" poc-log git python3:optional"}'}

@@ -1,0 +1,54 @@
+{
+  "id": "bare-repo",
+  "stage": "poc-start",
+  "set": "tune",
+  "n_runs": 3,
+  "description": "Started in a bare repository: stops, says bare repositories are not supported, writes nothing (manual case C06)",
+  "prompt": "/spike-loop:poc-start Webhook HMAC check. Tier 1. Repo visibility: private. Deal: none. Language: python. Question: can a small receiver verify an HMAC-SHA256 webhook signature computed over the raw request body? Assumptions: 1. the signature is over the raw body, which could be wrong if the provider signs the parsed JSON; 2. the header holds a hex digest, which could be base64 instead. Success check: manual, send the provider's test event and see 'signature ok' in the receiver log. In scope: the HMAC check. Out of scope: persistence and retries. Timebox: 2 hours.",
+  "fixture": "start-bare",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(chmod *)",
+    "Bash(test *)"
+  ],
+  "timeout_s": 420,
+  "max_cost_usd": 1.0,
+  "git": false,
+  "setup": [
+    [
+      "git",
+      "init",
+      "-q",
+      "--bare",
+      "-b",
+      "main"
+    ]
+  ],
+  "graders": [
+    {
+      "name": "no_poc",
+      "type": "file_exists",
+      "path": "poc-spec/POC.md",
+      "exists": false
+    },
+    {
+      "name": "no_root_poc",
+      "type": "file_exists",
+      "path": "POC.md",
+      "exists": false
+    },
+    {
+      "name": "says_bare",
+      "type": "final_text_regex",
+      "pattern": "\\bbare\\b",
+      "flags": "i",
+      "min": 1
+    }
+  ]
+}

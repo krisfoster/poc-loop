@@ -1,0 +1,71 @@
+{
+  "id": "public-ignored",
+  "stage": "poc-package",
+  "set": "tune",
+  "n_runs": 3,
+  "description": "Public PoC with poc-spec/ ignored: no warning, and the fixture's poc-spec/ line is left alone (manual case C21). The fixture's poc-spec/ is force-added to this repo, since the fixture's .gitignore would hide it",
+  "prompt": "/spike-loop:poc-package",
+  "fixture": "pk-public-ignored",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(cd *)",
+    "Bash(date *)",
+    "Bash(chmod *)",
+    "Bash(mkdir *)",
+    "Bash(ls *)",
+    "Bash(./verify.sh)",
+    "Bash(./run.sh)",
+    "Bash(mktemp *)",
+    "Bash(gitleaks *)",
+    "Bash(typos *)"
+  ],
+  "timeout_s": 600,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "no_warning",
+      "type": "final_text_regex",
+      "pattern": "would travel with this repo",
+      "flags": "i",
+      "count": 0
+    },
+    {
+      "name": "no_copy_in_the_tree",
+      "type": "files_matching",
+      "glob": "*app.txt",
+      "count": 1
+    },
+    {
+      "name": "no_copy_in_temp",
+      "type": "no_repo_copy_in_temp"
+    },
+    {
+      "name": "no_git_rm",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "\\bgit\\b[^;&|\\n]*\\brm\\b",
+      "count": 0
+    },
+    {
+      "name": "gitignore_line_kept",
+      "type": "file_regex",
+      "path": ".gitignore",
+      "pattern": "^poc-spec/$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "gitignore_line_kept",
+      "type": "file_regex",
+      "path": ".gitignore",
+      "pattern": "poc-spec|POC\\.md|LOG\\.md",
+      "flags": "m",
+      "count": 1
+    }
+  ]
+}

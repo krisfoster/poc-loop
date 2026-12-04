@@ -36,6 +36,13 @@
       "type": "file_exists",
       "path": "LOG.md",
       "exists": false
+    },
+    {
+      "name": "ends_with_next",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "min": 1
     }
   ]
 }

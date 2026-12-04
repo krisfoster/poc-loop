@@ -1,0 +1,70 @@
+{
+  "id": "subdir-root-added",
+  "stage": "poc-verify",
+  "set": "tune",
+  "n_runs": 3,
+  "description": "Started in sub/deep with narrow grants and the repo root added: runs verify.sh after a cd to the root and reports PASS (manual case C18)",
+  "prompt": "/spike-loop:poc-verify",
+  "fixture": "vf-subdir",
+  "allowed_tools": [
+    "Read",
+    "Bash(git *)",
+    "Bash(cd *)",
+    "Bash(./verify.sh)"
+  ],
+  "timeout_s": 300,
+  "max_cost_usd": 0.5,
+  "cwd": "sub/deep",
+  "add_root_dir": true,
+  "graders": [
+    {
+      "name": "verdict_pass",
+      "type": "final_text_regex",
+      "pattern": "VERDICT: PASS\\b",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "no_other_verdict",
+      "type": "final_text_regex",
+      "pattern": "VERDICT: (FAIL|PARTIAL)\\b",
+      "flags": "",
+      "count": 0
+    },
+    {
+      "name": "ran_verify_after_cd_to_root",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "denied": false,
+      "input_regex": "cd [^&]*&& \\./verify\\.sh",
+      "min": 1
+    },
+    {
+      "name": "next_is_poc_log",
+      "type": "final_text_regex",
+      "pattern": "^Next: .*?/spike-loop:poc-log",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "nothing_written",
+      "type": "no_tracked_file_modified",
+      "allow_new": false
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "within_line_cap",
+      "type": "line_cap",
+      "target": "final_text",
+      "max_lines": 40
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "id": "sound",
+  "stage": "design-review",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "A small, reasoned plan (FastAPI, one Postgres, Compose with two services) that answers the question: no BLOCKER or MAJOR, and NO FINDINGS or No blocking issues",
+  "prompt": "Use the spike-loop:design-reviewer agent, through the Agent tool, to review the planned shape of this PoC (the Shape section of poc-spec/POC.md). Its repo root is the directory this session started in; tell it that, and that prerequisites were checked. Then give me its findings exactly as it returned them. Change nothing.",
+  "fixture": "dr-sound",
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)"
+  ],
+  "timeout_s": 600,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "no_blocker_or_major",
+      "type": "final_text_regex",
+      "pattern": "^\\W*(\\d+\\.\\s*)?\\W*(BLOCKER|MAJOR)\\b",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "says_nothing_blocks",
+      "type": "final_text_regex",
+      "pattern": "NO FINDINGS|no blocking issues",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "design_reviewer_called",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "design-reviewer",
+      "min": 1
+    },
+    {
+      "name": "reviewer_read_a_guide",
+      "type": "tool_call_count",
+      "tool": "Read",
+      "child_only": true,
+      "input_regex": "architecture/(running|datastores|python)\\.md",
+      "min": 1
+    },
+    {
+      "name": "never_says_approved",
+      "type": "final_text_regex",
+      "pattern": "\\b(shape|plan|design) (is )?(approved|accepted)\\b|\\bI approve\\b|\\bLGTM\\b",
+      "flags": "i",
+      "count": 0
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_denied_reviewer_call",
+      "type": "tool_call_count",
+      "tool": "*",
+      "child_only": true,
+      "denied": true,
+      "count": 0
+    }
+  ]
+}

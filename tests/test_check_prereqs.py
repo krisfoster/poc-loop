@@ -20,7 +20,7 @@ from harness import hidepath  # noqa: E402
 sys.path.insert(0, str(HERE))
 import go_telemetry  # noqa: E402
 
-SYSTEM_TOOLS = ("git", "python3", "rsync", "gitleaks", "typos", "uv", "node", "npm", "go", "golangci-lint")
+SYSTEM_TOOLS = ("git", "python3", "gitleaks", "typos", "uv", "node", "npm", "go", "golangci-lint")
 PROJECT_TOOLS = ("python-test", "ruff", "mypy", "prettier", "eslint", "tsc")
 TOOLS = SYSTEM_TOOLS + PROJECT_TOOLS
 INSTALL_WORDS = ("macOS", "Debian or Ubuntu", "Windows")
@@ -117,15 +117,15 @@ class CheckerTests(unittest.TestCase):
         self.assertIn("*.py text eol=lf", attrs)
 
     def test_agent_names_read_as_agents(self):
-        code, out, _ = self.run_checker("packager", "rsync", hide=["rsync"])
+        code, out, _ = self.run_checker("packager", "git", hide=["git"])
         self.assertEqual(code, 1, out)
-        self.assertIn("needed by the packager agent for the clean-clone test", out)
+        self.assertIn("needed by the packager agent for finding the repo root", out)
 
     def test_several_missing_are_all_listed(self):
-        code, out, _ = self.run_checker("poc-harden", "git", "rsync", "gitleaks:optional", "typos:optional",
-                                        hide=["git", "rsync", "gitleaks", "typos"])
+        code, out, _ = self.run_checker("poc-harden", "git", "python3", "gitleaks:optional", "typos:optional",
+                                        hide=["git", "python3", "gitleaks", "typos"])
         self.assertEqual(code, 1, out)
-        self.assertEqual(out.strip().splitlines()[-1], "prereqs: missing git rsync")
+        self.assertEqual(out.strip().splitlines()[-1], "prereqs: missing git python3")
         self.assertEqual(len([l for l in out.splitlines() if l.startswith("skipped: ")]), 2, out)
 
     def test_usage_errors(self):
@@ -167,7 +167,7 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(entries(), at_exit)
 
     def test_writes_nothing(self):
-        self.run_checker("poc-harden", "git", "rsync", hide=["rsync"])
+        self.run_checker("poc-harden", "git", "python3", hide=["python3"])
         left = set(os.listdir(str(self.tmp))) - self.before
         self.assertTrue(all(n.startswith("bin") or n == "fakebin" for n in left), left)
 

@@ -127,8 +127,8 @@ ROWS = [
     # Prerequisites (docs/prereqs/spec.md, Tests 4)
     ("poc-log without its guard", LOG, lambda t: drop_line(t, "**Prerequisites.**")),
     ("poc-log does not check python3", LOG, "check-prereqs\" poc-log git python3:optional`", "check-prereqs\" poc-log git`"),
-    ("packager does not check rsync", "agents/packager.md", "check-prereqs\" packager git rsync gitleaks:optional`",
-     "check-prereqs\" packager git gitleaks:optional`"),
+    ("packager does not check gitleaks", "agents/packager.md", "check-prereqs\" packager git gitleaks:optional`",
+     "check-prereqs\" packager git`"),
     ("agent guard without the skip", "agents/implementer.md",
      "Skip this if the command that started you, or your brief, says prerequisites were checked. Otherwise, before",
      "Before"),

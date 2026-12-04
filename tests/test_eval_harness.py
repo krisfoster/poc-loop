@@ -357,7 +357,7 @@ class RunnerTests(unittest.TestCase):
 
     def test_project_runners_count_as_broad_grants(self):
         for grant in ("Bash(uv run *)", "Bash(npm exec *)", "Bash(go test *)", "Bash(poetry run *)", "Bash(timeout *)",
-                      "Bash(rsync *)"):
+                      "Bash(rsync *)", "Bash(tar *)"):
             self.assertTrue(runner.broad_grants(case_from("x", allowed_tools=[grant])), grant)
 
     def test_plugin_copy_holds_no_secrets_file(self):

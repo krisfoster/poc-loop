@@ -2,7 +2,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Spike Loop eval tools
-description: The tools the Spike Loop eval cases call that the claude agent image lacks (gitleaks, typos, rsync), and the hosts every eval sandbox may reach
+description: The tools the Spike Loop eval cases call that the claude agent image lacks (gitleaks, typos), and the hosts every eval sandbox may reach
 sourceUrl: https://github.com/krisfoster/poc-loop
 licenses: [MIT]
 
@@ -34,32 +34,15 @@ capabilities:
   # Keep each runtime host on its own `- host` line: the runner reads them from here.
   - type: com.docker.sandbox/network-policy@1
     config:
-      install:
-        allow:
-          - deb.debian.org
-          - dhi.io
       runtime:
         allow:
           - api.anthropic.com
-
-  # rsync links against shared libraries the image may not have, so it comes from the image's own apt sources at
-  # create rather than as a copied binary.
-  - type: com.docker.sandbox/lifecycle@1
-    config:
-      install:
-        - command:
-            - sh
-            - -c
-            - apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends rsync && rsync --version | head -1
-          user: "0"
-          env: [HTTP_PROXY, HTTPS_PROXY, http_proxy, https_proxy, NO_PROXY, no_proxy]
-          description: Install rsync from the image's apt sources
 
   - type: com.docker.sandbox/agent-context@1
     optional: true
     config: &context
       content: |
-        gitleaks, typos and rsync are installed. Network access is limited to what the eval case needs.
+        gitleaks and typos are installed. Network access is limited to what the eval case needs.
   - type: com.docker.sandbox/agent-context@2
     optional: true
     config: *context

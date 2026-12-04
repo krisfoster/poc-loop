@@ -9,7 +9,7 @@
 # Exit 0 when nothing required is missing, 1 when something required is missing, 2 on a usage error.
 # Reads nothing, writes nothing, prints no path and no environment value. POSIX sh only.
 
-SYSTEM_TOOLS="git python3 rsync gitleaks typos uv node npm go golangci-lint"
+SYSTEM_TOOLS="git python3 gitleaks typos uv node npm go golangci-lint"
 PROJECT_TOOLS="python-test ruff mypy prettier eslint tsc"
 KIND=""
 COMMANDS="debugger implementer packager poc-build poc-checkpoint poc-debug poc-harden poc-help poc-log poc-package poc-research poc-review poc-sources poc-start poc-verify researcher reviewer reviewer-lite verifier"
@@ -51,7 +51,6 @@ feature() {
     mypy:*|tsc:*) echo "the type check" ;;
     prettier:*) echo "the format check" ;;
     eslint:*) echo "the lint" ;;
-    rsync:*) echo "the clean-clone test" ;;
     gitleaks:*) echo "the secret scan" ;;
     typos:*) echo "the spell check" ;;
   esac
@@ -63,7 +62,6 @@ install() {
   case "$1" in
     git) echo 'macOS: `xcode-select --install` or `brew install git`; Debian or Ubuntu: `sudo apt install git`; Windows: install Git for Windows (https://git-scm.com/download/win)' ;;
     python3) echo 'macOS: `xcode-select --install` or `brew install python`; Debian or Ubuntu: `sudo apt install python3`; Windows: install Python 3 from https://www.python.org and make sure `python3` runs in Git Bash' ;;
-    rsync) echo 'macOS: `brew install rsync`; Debian or Ubuntu: `sudo apt install rsync`; Windows: Git for Windows does not include it, so run Claude Code in WSL or install rsync for Git Bash' ;;
     gitleaks) echo 'macOS: `brew install gitleaks`; Debian or Ubuntu and Windows: see https://github.com/gitleaks/gitleaks#installing' ;;
     typos) echo 'macOS: `brew install typos-cli`; Debian or Ubuntu and Windows: see https://github.com/crate-ci/typos#install' ;;
     uv) echo 'macOS: `brew install uv`; Debian or Ubuntu: `curl -LsSf https://astral.sh/uv/install.sh | sh`; Windows: see https://docs.astral.sh/uv/getting-started/installation/' ;;
@@ -100,9 +98,6 @@ probe() {
         return 1
       fi
       VER=$v
-      ;;
-    rsync)
-      rsync --version >/dev/null 2>&1 || return 1
       ;;
     uv)
       out=$(uv --version 2>/dev/null) || return 1

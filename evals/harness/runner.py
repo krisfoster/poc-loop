@@ -27,6 +27,7 @@ from . import sandbox as sandbox_mod
 from .cases import Case
 
 TOKEN_VAR = "SPIKE_EVALS_OAUTH_TOKEN"
+PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "plugins" / "spike-loop"  # the marketplace entry's source (#39)
 PLUGIN_DIRS = (".claude-plugin", "agents", "skills", "commands", "hooks", "assets", "scripts", "constitutions")
 SNAPSHOT_SKIP = (".git", ".claude", ".venv", "node_modules")  # .claude: runs create it; .venv, node_modules: setup
 BROAD_TOOLS = ("Bash", "WebFetch", "WebSearch")

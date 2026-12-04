@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+PLUGIN = ROOT / "plugins" / "spike-loop"
 CHECK = 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs"'
 RULES = ["Bash(sh ${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs *)", 'Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs" *)']
 TOOLS = ("git", "python3", "gitleaks", "typos")
@@ -52,8 +53,8 @@ def fill(template, cmd, tools):
 
 
 def path_of(name):
-    p = ROOT / "skills" / name / "SKILL.md"
-    return p if p.is_file() else ROOT / "agents" / ("%s.md" % name)
+    p = PLUGIN / "skills" / name / "SKILL.md"
+    return p if p.is_file() else PLUGIN / "agents" / ("%s.md" % name)
 
 
 def split(text):
@@ -69,8 +70,8 @@ def prereq_lines(body):
 
 class GuardTests(unittest.TestCase):
     def test_every_skill_and_agent_is_classified(self):
-        skills = {d.name for d in (ROOT / "skills").iterdir() if (d / "SKILL.md").is_file()}
-        agents = {p.stem for p in (ROOT / "agents").glob("*.md")}
+        skills = {d.name for d in (PLUGIN / "skills").iterdir() if (d / "SKILL.md").is_file()}
+        agents = {p.stem for p in (PLUGIN / "agents").glob("*.md")}
         self.assertEqual(skills, set(SKILLS) | set(NOT_CHECKED))
         self.assertEqual(agents, set(AGENTS))
 
@@ -204,7 +205,7 @@ class EnginesTests(unittest.TestCase):
 
     def test_minimum_version(self):
         import json
-        manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
+        manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
         self.assertEqual(manifest.get("engines"), {"claude-code": ">=2.1.325"})
 
 
@@ -237,7 +238,7 @@ class PocResearchTests(unittest.TestCase):
 class NoSiblingSkillPathsTests(unittest.TestCase):
     def test_no_skill_reaches_a_sibling_through_dotdot(self):
         # A path with `..` is refused under blockReadsOutsideWorkingDirectories (#47).
-        for path in sorted((ROOT / "skills").glob("*/SKILL.md")):
+        for path in sorted((PLUGIN / "skills").glob("*/SKILL.md")):
             self.assertNotIn("${CLAUDE_SKILL_DIR}/..", path.read_text(), path.parent.name)
 
 
@@ -254,14 +255,14 @@ class AgentShellCallsTests(unittest.TestCase):
     """#46: agents opened with compound and variable-built Bash calls, refused as a whole."""
 
     def test_every_agent_has_the_rule_after_paths(self):
-        for path in sorted((ROOT / "agents").glob("*.md")):
+        for path in sorted((PLUGIN / "agents").glob("*.md")):
             lines = path.read_text().splitlines()
             self.assertIn(SHELL_RULE, lines, path.name)
             i = next(n for n, l in enumerate(lines) if l.startswith("**Paths.**"))
             self.assertEqual(lines[i + 2], SHELL_RULE, path.name)
 
     def test_agents_with_a_tools_list_have_glob_and_grep(self):
-        for path in sorted((ROOT / "agents").glob("*.md")):
+        for path in sorted((PLUGIN / "agents").glob("*.md")):
             m = re.search(r"(?m)^tools: (.*)$", path.read_text())
             if m:
                 tools = [t.strip() for t in m.group(1).split(",")]
@@ -269,7 +270,7 @@ class AgentShellCallsTests(unittest.TestCase):
                 self.assertIn("Grep", tools, path.name)
 
     def test_no_agent_works_in_tmpdir_or_runs_bare_verify(self):
-        for path in sorted((ROOT / "agents").glob("*.md")):
+        for path in sorted((PLUGIN / "agents").glob("*.md")):
             body = path.read_text().replace(SHELL_RULE, "")
             self.assertNotIn("$TMPDIR", body, path.name)
             self.assertNotRegex(body, r"(?<!&& )`\./verify\.sh`", path.name)
@@ -290,7 +291,7 @@ class SkillShellCallsTests(unittest.TestCase):
     in poc-sources, which has no Paths rule)."""
 
     def test_every_skill_has_the_rule_after_paths(self):
-        for path in sorted((ROOT / "skills").glob("poc-*/SKILL.md")):
+        for path in sorted((PLUGIN / "skills").glob("poc-*/SKILL.md")):
             lines = path.read_text().splitlines()
             self.assertIn(SKILL_SHELL_RULE, lines, path.parent.name)
             anchor = next((n for n, l in enumerate(lines) if l.startswith("**Paths.**")), None)
@@ -299,7 +300,7 @@ class SkillShellCallsTests(unittest.TestCase):
             self.assertEqual(lines[anchor + 2], SKILL_SHELL_RULE, path.parent.name)
 
     def test_no_skill_step_writes_with_the_shell(self):
-        for path in sorted((ROOT / "skills").glob("poc-*/SKILL.md")):
+        for path in sorted((PLUGIN / "skills").glob("poc-*/SKILL.md")):
             body = path.read_text().replace(SKILL_SHELL_RULE, "")
             self.assertNotRegex(body, r"`[^`]*(>>|<<)[^`]*`", path.parent.name)
             self.assertNotIn("$TMPDIR", body, path.parent.name)

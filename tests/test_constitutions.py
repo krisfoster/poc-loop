@@ -7,7 +7,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DIR = ROOT / "constitutions"
+PLUGIN = ROOT / "plugins" / "spike-loop"
+DIR = PLUGIN / "constitutions"
 LANGS = {"python": "Python", "node": "Node/TypeScript", "go": "Go"}
 FORMAT = {"python": "lcov", "node": "lcov", "go": "gocover"}
 PREREQS = {"python": "uv python-test ruff mypy", "node": "node npm prettier eslint tsc", "go": "go golangci-lint"}
@@ -16,7 +17,7 @@ sys.path.insert(0, str(ROOT / "evals"))
 
 
 def registry():
-    text = (ROOT / "scripts" / "check-prereqs").read_text()
+    text = (PLUGIN / "scripts" / "check-prereqs").read_text()
     names = set()
     for var in ("SYSTEM_TOOLS", "PROJECT_TOOLS"):
         names |= set(re.search(r'^%s="([^"]*)"' % var, text, re.M).group(1).split())
@@ -163,13 +164,13 @@ class BaseFileTests(unittest.TestCase):
 
 class ReviewerFlagTests(unittest.TestCase):
     def test_both_reviewers_flag_untested_invariants_as_minor_only(self):  # issue #27
-        rubric = [l for l in (ROOT / "agents" / "reviewer.md").read_text().splitlines() if l.startswith("6. ")]
+        rubric = [l for l in (PLUGIN / "agents" / "reviewer.md").read_text().splitlines() if l.startswith("6. ")]
         self.assertEqual(len(rubric), 1)
         self.assertIn("property test", rubric[0])
         self.assertIn("one MINOR finding", rubric[0])
         self.assertIn("Never rank it higher", rubric[0])
         self.assertIn("poc-spec/CONSTITUTION.md", rubric[0])
-        self.assertIn(rubric[0], (ROOT / "agents" / "reviewer-lite.md").read_text().splitlines())
+        self.assertIn(rubric[0], (PLUGIN / "agents" / "reviewer-lite.md").read_text().splitlines())
 
 
 class PluginCopyTests(unittest.TestCase):

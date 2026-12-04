@@ -6,7 +6,7 @@ import json, os, re, shutil, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, "evals")
 from harness import cases, graders, runner
-skill = Path("skills/poc-start/SKILL.md").read_text()
+skill = Path("plugins/spike-loop/skills/poc-start/SKILL.md").read_text()
 WIRING = next(l[2:] for l in skill.splitlines() if l.startswith("> Docs folder:"))
 T = lambda name: skill.split("### %s" % name)[1].split("````", 1)[1].split("\n", 1)[1].split("````")[0]
 def ev(*items):
@@ -37,7 +37,7 @@ def start_files(ws, vis="private", lang=None):
         text = (ws / "poc-spec/POC.md").read_text().replace("Language: none | Dir: . |", "Language: %s | Dir: . |" % lang)
         (ws / "poc-spec/POC.md").write_text(text)
         import subprocess
-        subprocess.run(["sh", "scripts/copy-constitution", lang, str(ws / "poc-spec/CONSTITUTION.md")], check=True, capture_output=True)
+        subprocess.run(["sh", "plugins/spike-loop/scripts/copy-constitution", lang, str(ws / "poc-spec/CONSTITUTION.md")], check=True, capture_output=True)
 WRITE_EV = ev(("text", "Writing the files."), ("tool", "Write"))
 START_NEXT = "Read poc-spec/POC.md and correct it.\n\nNext: start building and run /spike-loop:poc-verify when there is something to check"
 

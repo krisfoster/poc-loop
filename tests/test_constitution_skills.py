@@ -11,7 +11,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-COPY = ROOT / "scripts" / "copy-constitution"
+PLUGIN = ROOT / "plugins" / "spike-loop"
+COPY = PLUGIN / "scripts" / "copy-constitution"
 HEADER_TAIL = ("| Repo visibility: <private or public> | Language: <python, node, go or none> | Dir: <. or a subdirectory> "
                "| Base: <full sha or empty>")
 CONSTITUTION_SENTENCE = ("Follow `poc-spec/CONSTITUTION.md`: use its tooling and write unit tests as you build, because "
@@ -19,7 +20,8 @@ CONSTITUTION_SENTENCE = ("Follow `poc-spec/CONSTITUTION.md`: use its tooling and
 
 
 def read(rel):
-    return (ROOT / rel).read_text()
+    base = PLUGIN if rel.split("/")[0] in ("skills", "agents", "scripts", "hooks", "constitutions", ".claude-plugin") else ROOT
+    return (base / rel).read_text()
 
 
 def frontmatter(text):

@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(os.environ.get("SPIKE_LAYOUT_ROOT") or Path(__file__).resolve().parents[1])
+PLUGIN = ROOT / "plugins" / "spike-loop"
 SPEC_PATH = ROOT / "docs" / "layout" / "spec.md"
 
 # Rule texts, generated from docs/layout/spec.md. test_constants_equal_the_spec keeps them in step.
@@ -70,23 +71,24 @@ DOC_NAME = re.compile(r"(?<![\w])(POC|LOG)\.md")
 
 
 def rel(path):
-    return path.relative_to(ROOT).as_posix()
+    base = PLUGIN if PLUGIN in path.parents else ROOT  # skills and agents by their path inside the plugin
+    return path.relative_to(base).as_posix()
 
 
 def skill_path(name):
-    return ROOT / "skills" / name / "SKILL.md"
+    return PLUGIN / "skills" / name / "SKILL.md"
 
 
 def agent_path(name):
-    return ROOT / "agents" / (name + ".md")
+    return PLUGIN / "agents" / (name + ".md")
 
 
 def all_skills():
-    return sorted(p for p in (ROOT / "skills").glob("*/SKILL.md"))
+    return sorted(p for p in (PLUGIN / "skills").glob("*/SKILL.md"))
 
 
 def all_agents():
-    return sorted((ROOT / "agents").glob("*.md"))
+    return sorted((PLUGIN / "agents").glob("*.md"))
 
 
 def read(path):

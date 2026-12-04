@@ -7,7 +7,8 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SKILLS = os.path.join(ROOT, "skills")
+PLUGIN = os.path.join(ROOT, "plugins", "spike-loop")
+SKILLS = os.path.join(PLUGIN, "skills")
 NOT_COMMANDS = {"research-protocol"}  # preloaded into agents, never typed by the user
 
 
@@ -17,7 +18,8 @@ def commands():
 
 
 def read(*parts):
-    with open(os.path.join(ROOT, *parts), encoding="utf-8") as fh:
+    base = PLUGIN if parts[0].split("/")[0] in ("skills", "agents", "scripts", "hooks", "constitutions", ".claude-plugin") else ROOT
+    with open(os.path.join(base, *parts), encoding="utf-8") as fh:
         return fh.read()
 
 

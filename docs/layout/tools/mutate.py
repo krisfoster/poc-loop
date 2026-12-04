@@ -43,7 +43,7 @@ class TargetNotFound(Exception):
 
 def edit(rel, fn):
     def run(root):
-        p = root / rel
+        p = root / "plugins" / "spike-loop" / rel if rel.split("/")[0] in ("skills", "agents") else root / rel
         old = p.read_text(encoding="utf-8")
         new = fn(old)
         if new == old:
@@ -81,7 +81,7 @@ def in_write_step(a, b):
 
 
 def new_skill(root):
-    d = root / "skills" / "poc-new"
+    d = root / "plugins" / "spike-loop" / "skills" / "poc-new"
     d.mkdir()
     (d / "SKILL.md").write_text("---\nname: poc-new\n---\nA new command with no rules.\n", encoding="utf-8")
 

@@ -221,7 +221,11 @@ class RunnerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp())
-        cls.plugin = runner.build_plugin_copy(ROOT, cls.tmp / "plugin")
+        cls.plugin = runner.build_plugin_copy(runner.PLUGIN_ROOT, cls.tmp / "plugin")
+        cls.market = cls.tmp / "market"  # a local marketplace: its file plus the plugin at the entry's source
+        runner.build_plugin_copy(runner.PLUGIN_ROOT, cls.market / "plugins" / "spike-loop")
+        (cls.market / ".claude-plugin").mkdir(parents=True)
+        shutil.copy2(str(ROOT / ".claude-plugin" / "marketplace.json"), str(cls.market / ".claude-plugin"))
 
     @classmethod
     def tearDownClass(cls):
@@ -561,7 +565,7 @@ class RunnerTests(unittest.TestCase):
         return r
 
     def test_installed_mode_installs_into_the_run_config_and_starts_without_plugin_dir(self):
-        r = self.run_installed(str(self.plugin))
+        r = self.run_installed(str(self.market))
         self.assertEqual(r["status"], "ok", r.get("reason"))
         tmp = Path(r["workspace_kept"])
         installed = tmp / "home" / "cc" / "plugins" / "cache" / "spike-loop" / "spike-loop" / r["plugin_version"]
@@ -569,15 +573,15 @@ class RunnerTests(unittest.TestCase):
         seen = json.loads((tmp / "ws" / "seen.json").read_text())
         self.assertNotIn("--plugin-dir", seen["argv"])  # the session finds the plugin the way a user's does
         self.assertEqual(self.settings_in(seen)["permissions"]["additionalDirectories"], [str(installed)])
-        self.assertEqual(r["plugin_source"], "installed from %s at %s" % (self.plugin, "f" * 40))
+        self.assertEqual(r["plugin_source"], "installed from %s at %s" % (self.market, "f" * 40))
         self.assertEqual(r["plugin_version"], runner.plugin_version(self.plugin))
         self.assertFalse((tmp / "plugin").exists())  # no local copy in this mode
 
     def test_installed_mode_runs_the_plugin_commands_without_the_token(self):
-        r = self.run_installed(str(self.plugin))
+        r = self.run_installed(str(self.market))
         calls = (Path(r["workspace_kept"]) / "home" / "cc" / "plugins" / "fake_calls.log").read_text().splitlines()
         self.assertEqual([c.split(" | ")[0] for c in calls],
-                         ["plugin marketplace add %s" % self.plugin, "plugin install spike-loop@spike-loop"])
+                         ["plugin marketplace add %s" % self.market, "plugin install spike-loop@spike-loop"])
         self.assertTrue(all(c.endswith("token set: False") for c in calls), calls)
 
     def test_installed_mode_failure_is_a_harness_failure(self):
@@ -667,7 +671,10 @@ class CliTests(unittest.TestCase):
         out, tmp = tempfile.mkdtemp(), Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, out, True)
         self.addCleanup(shutil.rmtree, str(tmp), True)
-        market = runner.build_plugin_copy(ROOT, tmp / "market")  # plugin files only, never the repo's .env
+        market = tmp / "market"  # the marketplace file and the plugin files only, never the repo's .env
+        runner.build_plugin_copy(runner.PLUGIN_ROOT, market / "plugins" / "spike-loop")
+        (market / ".claude-plugin").mkdir(parents=True)
+        shutil.copy2(str(ROOT / ".claude-plugin" / "marketplace.json"), str(market / ".claude-plugin"))
         argv = ["run", "--case", "poc-log/basic", "--runs", "1", "--out", out, "--installed", str(market),
                 "--claude-cmd", "%s %s" % (sys.executable, FAKE)]
         with mock.patch.dict(os.environ, {"SPIKE_EVALS_OAUTH_TOKEN": "dummy-token"}), \

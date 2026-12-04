@@ -24,7 +24,7 @@ REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "docs" / "layout" / "tools" / "manual"))
 import manual_checks as M  # noqa: E402
 
-PLUGIN = REPO
+PLUGIN = REPO / "plugins" / "spike-loop"
 READ_ONLY = ["Read", "Glob", "Grep", "Bash(git *)", "Bash(cd *)", "Bash(ls *)", "Bash(cat *)", "Bash(head *)",
              "Bash(tail *)", "Bash(grep *)", "Bash(echo *)", "Bash(./verify.sh)"]
 NARROW = ["Read", "Glob", "Grep", "Bash(git *)", "Bash(cd *)", "Bash(./verify.sh)"]

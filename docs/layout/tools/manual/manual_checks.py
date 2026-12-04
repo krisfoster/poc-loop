@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PLUGIN = HERE.parents[2].parent  # the worktree root: docs/layout/tools/manual -> repo
+PLUGIN = HERE.parents[3] / "plugins" / "spike-loop"  # docs/layout/tools/manual -> repo -> the plugin
 if not (PLUGIN / ".claude-plugin" / "plugin.json").is_file():
     PLUGIN = Path(__file__).resolve().parents[4]
 

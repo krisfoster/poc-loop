@@ -409,7 +409,7 @@ def main():
         try:
             for sub in ("cc", "xdg", "tmp"):
                 (home / sub).mkdir()
-            cmd = ["claude", "-p", prompt, "--plugin-dir", str(REPO), "--allowedTools", *tools,
+            cmd = ["claude", "-p", prompt, "--plugin-dir", str(REPO / "plugins" / "spike-loop"), "--allowedTools", *tools,
                    "--output-format", "stream-json", "--verbose", "--max-budget-usd", MAX_COST]
             p = subprocess.run(cmd, cwd=str(root), env=probe_run.isolated_env(home, token),
                                capture_output=True, text=True, timeout=420)

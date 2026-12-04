@@ -128,7 +128,7 @@ def cmd_run(args):
     claude_cmd = tuple(args.claude_cmd.split()) if args.claude_cmd else ("claude",)
     spent, skipped, results = 0.0, [], []
     try:
-        plugin_dir = None if args.installed else runner.build_plugin_copy(REPO, plugin_tmp / "plugin")
+        plugin_dir = None if args.installed else runner.build_plugin_copy(runner.PLUGIN_ROOT, plugin_tmp / "plugin")
         stopped = False
         for c in cases:
             n = args.runs or c.n_runs

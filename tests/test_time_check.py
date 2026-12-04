@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "scripts" / "time_check.py"
+PLUGIN = ROOT / "plugins" / "spike-loop"
+SCRIPT = PLUGIN / "scripts" / "time_check.py"
 
 HEADER = "Started: %s | Timebox (first pass): %s | Tier: 1 | Deal: none | Repo visibility: private"
 LOG_HEAD = ("# Log\n\nAppend only. Newest entry last. Format per entry:\n\n## <YYYY-MM-DD HH:MM> <one-line title>\n"

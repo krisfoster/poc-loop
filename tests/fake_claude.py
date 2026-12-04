@@ -33,7 +33,10 @@ def plugin_command(argv):
             f.write(argv[3])
         return
     if argv[:2] == ["plugin", "install"]:
-        source = open(record).read()
+        market = open(record).read()
+        with open(os.path.join(market, ".claude-plugin", "marketplace.json")) as f:
+            entry = next(p for p in json.load(f)["plugins"] if p["name"] == argv[2].split("@")[0])
+        source = os.path.normpath(os.path.join(market, entry["source"]))  # relative to the marketplace root
         with open(os.path.join(source, ".claude-plugin", "plugin.json")) as f:
             version = json.load(f)["version"]
         dest = os.path.join(plugins, "cache", "spike-loop", "spike-loop", version)

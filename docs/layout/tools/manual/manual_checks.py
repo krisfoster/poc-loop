@@ -30,7 +30,7 @@ if not (PLUGIN / ".claude-plugin" / "plugin.json").is_file():
 
 GRANTS = ["Read", "Write", "Edit", "Glob", "Grep", "Bash(git *)", "Bash(cd *)", "Bash(date *)", "Bash(chmod *)",
           "Bash(mkdir *)", "Bash(ls *)", "Bash(cat *)", "Bash(tail *)", "Bash(head *)", "Bash(grep *)",
-          "Bash(./verify.sh)", "Bash(./run.sh)", "Bash(rsync *)", "Bash(mktemp *)", "Bash(gitleaks *)", "Bash(typos *)"]
+          "Bash(./verify.sh)", "Bash(./run.sh)", "Bash(tar *)", "Bash(mktemp *)", "Bash(gitleaks *)", "Bash(typos *)"]
 NARROW = ["Read", "Bash(git *)", "Bash(cd *)", "Bash(./verify.sh)"]
 
 START_ARGS = ("Webhook signature check. Tier 1. No deal. Private repo, no customer details. "

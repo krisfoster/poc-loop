@@ -8,18 +8,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CHECK = 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs"'
 RULES = ["Bash(sh ${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs *)", 'Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs" *)']
-TOOLS = ("git", "python3", "rsync", "gitleaks", "typos")
+TOOLS = ("git", "python3", "gitleaks", "typos")
 
 # The one list of what each command and agent checks. A change here is a design change: update the spec.
 SKILLS = {
     "poc-build": "git", "poc-checkpoint": "git python3:optional", "poc-debug": "git",
-    "poc-harden": "git python3 rsync gitleaks:optional typos:optional", "poc-help": "git python3:optional",
-    "poc-log": "git python3:optional", "poc-package": "git rsync gitleaks:optional",
+    "poc-harden": "git python3 gitleaks:optional typos:optional", "poc-help": "git python3:optional",
+    "poc-log": "git python3:optional", "poc-package": "git gitleaks:optional",
     "poc-research": "git python3:optional", "poc-review": "git", "poc-sources": "python3", "poc-start": "git",
     "poc-verify": "git",
 }
 AGENTS = {
-    "debugger": "git", "implementer": "git", "packager": "git rsync gitleaks:optional", "researcher": "git",
+    "debugger": "git", "implementer": "git", "packager": "git gitleaks:optional", "researcher": "git",
     "reviewer": "git", "reviewer-lite": "git", "verifier": "git",
 }
 NOT_CHECKED = {"research-protocol": "preloaded into agents, never a command; the researcher agent checks git"}
@@ -42,7 +42,6 @@ AGENT_PARA = ('**Prerequisites.** Skip this if the command that started you, or 
 USES = {  # how a body shows it runs the tool
     "git": re.compile(r"`git |git -C|git --no-optional-locks"),
     "python3": re.compile(r"`python3 "),
-    "rsync": re.compile(r"\brsync\b"),
     "gitleaks": re.compile(r"\bgitleaks\b"),
     "typos": re.compile(r"`typos`"),
 }
@@ -129,7 +128,7 @@ class GuardTests(unittest.TestCase):
 
     def test_registry_doc_names_the_users_of_each_tool(self):
         doc = (ROOT / "docs" / "prerequisites.md").read_text()
-        for tool in ("rsync", "gitleaks", "typos", "python3"):
+        for tool in ("gitleaks", "typos", "python3"):
             row = next(l for l in doc.splitlines() if l.startswith("| `%s` |" % tool))
             users = [n for n, t in list(SKILLS.items()) + list(AGENTS.items()) if tool in [x.split(":")[0] for x in t.split()]]
             for u in users:

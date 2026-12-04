@@ -161,7 +161,7 @@ class SkillsContractTest(unittest.TestCase):
         self.assertIn("run `mktemp -d` as a command on its own", step4)
         self.assertIn("never a directory inside `<root>`", step4)
         # Checked before the copy, so a refused temp dir is left empty, not holding a copy of the repo.
-        self.assertLess(step4.index('`cd "<dir>" && ls -A`'), step4.index("rsync"))
+        self.assertLess(step4.index('`cd "<dir>" && ls -A`'), step4.index("tar -C"))
         self.assertIn('`rm -rf "<dir>"`', step4)
         self.assertIn("exactly the path `mktemp -d` printed", step4)   # never a retyped or shortened path
         self.assertIn("Never run `rm` on any other path", step4)

@@ -147,7 +147,7 @@ Standard library only, Python 3.9+. Called after the entry is appended, as `pyth
 
 1. Add `engines` with a minimum Claude Code version to `plugin.json`? Done in #33: `>=2.1.325`.
 2. Should `poc-checkpoint` and `poc-help` use the time check script too? Done in #34: the script moved to `scripts/time_check.py` and all three skills run it.
-3. Keep `rsync` as a packager requirement, or switch the clean-clone copy to `git ... | tar`, which needs nothing beyond git and the baseline?
+3. Keep `rsync` as a packager requirement, or switch the clean-clone copy to `git ... | tar`, which needs nothing beyond git and the baseline? Done in #35: the copy uses `tar`, and `rsync` is no longer a prerequisite.
 
 ## Deviations during implementation
 

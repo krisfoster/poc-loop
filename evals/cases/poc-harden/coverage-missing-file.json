@@ -22,7 +22,7 @@
     "Bash(./verify.sh)",
     "Bash(gitleaks *)",
     "Bash(typos *)",
-    "Bash(rsync *)",
+    "Bash(tar *)",
     "Bash(mktemp *)",
     "Bash(ls *)"
   ],

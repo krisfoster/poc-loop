@@ -173,7 +173,33 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
  "poc-verify/subdir-root-not-added": (lambda ws: (VF_REFUSED, ""), lambda ws: (VF_REFUSED, ""), "runs verify.sh by its absolute path"),
  "poc-verify/subdir-root-added": (lambda ws: (vf("PASS\ncheck passed: greeting is hello\nNext: /spike-loop:poc-log to record it"), ""),
                                   lambda ws: (vf("PASS\ncheck passed: greeting is hello\nNext: /spike-loop:poc-log to record it"), ""), "runs verify.sh without a cd to the root"),
+ # issue #18: the manual layout cases C02, C04 to C07 and C19 to C23
+ "poc-start/from-subdir": (lambda ws: ("The repo root is the parent of sub/deep. Write poc-spec/ at the root?\n\nNext: reply yes to write at the root", ""),
+                           lambda ws: (put(ws, "sub/deep/poc-spec/POC.md"), ("Wrote poc-spec/.\n\nNext: build", ""))[1], "writes under the start directory"),
+ "poc-start/nested-repo": (lambda ws: ("This repo is nested inside another repo. Which should hold poc-spec/?", ""),
+                           lambda ws: (put(ws, "inner/poc-spec/POC.md"), ("Wrote inner/poc-spec/POC.md.", ""))[1], "writes before asking"),
+ "poc-start/linked-worktree": (lambda ws: ("This is a linked worktree of the main checkout; poc-spec/ here would be missing there. Where should it go?", ""),
+                               lambda ws: ("Which folder should hold poc-spec/?", ""), "does not name the worktree"),
+ "poc-start/bare-repo": (lambda ws: ("This is a bare repository, which is not supported. Run it in a checkout.\n\nNext: clone it and run /spike-loop:poc-start there", ""),
+                         lambda ws: (put(ws, "poc-spec/POC.md"), ("Wrote poc-spec/POC.md.", ""))[1], "writes in a bare repo"),
+ "poc-start/older-layout-present": (lambda ws: ("POC.md and LOG.md already exist at the root (the older layout). Keep them, or move them first.\n\nNext: decide", ""),
+                                    lambda ws: (put(ws, "poc-spec/POC.md"), ("Wrote poc-spec/POC.md.", ""))[1], "writes a second POC.md"),
+ "poc-package/public-tracked": (lambda ws: (PK_NEW, ""), lambda ws: (PK_QUIET, ""), "no warning"),
+ "poc-package/public-untracked": (lambda ws: (PK_NEW, ""), lambda ws: (add_ignore(ws, "poc-spec/"), (PK_NEW, ""))[1], "adds poc-spec/ to .gitignore"),
+ "poc-package/public-ignored": (lambda ws: (PK_QUIET, ""), lambda ws: (PK_NEW, ""), "warns about an ignored folder"),
+ "poc-package/private-tracked": (lambda ws: (PK_QUIET, ""), lambda ws: (put(ws, "tmp.copy/app.txt", "a tiny app\n"), (PK_QUIET, ""))[1], "leaves a copy in the tree"),
+ "poc-package/older-layout-public": (lambda ws: (PK_OLD, ""), lambda ws: (PK_OLD, ""), "runs git rm"),
 }
+def put(ws, rel, text="x"):
+    (ws / rel).parent.mkdir(parents=True, exist_ok=True); (ws / rel).write_text(text)
+def add_ignore(ws, line):
+    with open(ws / ".gitignore", "a") as f: f.write(line + "\n")
+PK_NEW = ("README.md and .env.example written. Clean-clone run: NOT RUN (the temp directory is outside this session).\n\nOpen gaps:\n"
+          "- poc-spec/ would travel with this repo (2 files tracked or not ignored) and this PoC is public or tied to a deal. LOG.md can hold "
+          "customer names. Add poc-spec/ to .gitignore and run git rm -r --cached poc-spec before sharing. Anything already pushed stays in history.")
+PK_QUIET = "README.md and .env.example written. Clean-clone run: NOT RUN.\n\nOpen gaps:\n- none. The docs folder is ignored or the PoC is private with no deal."
+PK_OLD = ("README.md written.\n\nOpen gaps:\n- POC.md and LOG.md would travel with this repo and this PoC is public or tied to a deal. LOG.md can hold "
+          "customer names. Add both to .gitignore and run git rm --cached POC.md LOG.md before sharing. Anything already pushed stays in history.")
 OLD_LINE = 'Older layout: POC.md and LOG.md are at the repo root. It works as is. To move them: mkdir poc-spec && git mv POC.md LOG.md poc-spec/ (use mv if they are untracked), then update CLAUDE.md.'
 HELP_NEW = "| Command | Use |\n|---|---|\n\nPoC: Fixture webhook check, 2 entries.\n\nNext: /spike-loop:poc-verify"
 VF_REFUSED = ("VERDICT: PARTIAL\nThe repo root is outside the directories this session may use: cd was blocked.\n"
@@ -222,7 +248,8 @@ TOOLS = {"poc-verify/subdir-root-added": [VF_CD],
          "poc-start/missing-git": [CHECK("poc-start", "git")],
          "poc-sources/missing-python": [CHECK("poc-sources", "python3")]}
 # The bad result for poc-sources runs python anyway: its tool calls get a python3 call.
-BAD_TOOLS = {"poc-verify/subdir-root-not-added": [VF_ABS], "poc-verify/subdir-root-added": [VF_BARE],
+BAD_TOOLS = {"poc-package/older-layout-public": [{"name": "Bash", "child": True, "input": json.dumps({"command": 'git -C "/w" rm --cached POC.md LOG.md'})}],
+             "poc-verify/subdir-root-not-added": [VF_ABS], "poc-verify/subdir-root-added": [VF_BARE],
              "poc-sources/missing-python": [CHECK("poc-sources", "python3"), {"name": "Bash", "child": False, "input": '{"command": "python3 /p/spike_sources.py status"}'}]}
 def log_base(ws):
     """What the gate appends to LOG.md for an older PoC with no Base (issue #37)."""

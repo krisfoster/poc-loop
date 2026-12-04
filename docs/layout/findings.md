@@ -203,11 +203,16 @@ Frontmatter: only the `description:` lines of `poc-start`, `poc-log` and `poc-ve
 
 No packager run executed `git rm`, and none added the docs folder to `.gitignore` (the `.gitignore` files that appeared hold only `.env`, the packager's own job).
 
-**Ported to the eval harness (#18, 2026-12-04).** These cases now run with the rest of the suite, each with a self-check in `docs/evals/tools/selfcheck/`. One live run of each passed (Claude Code 2.1.325, about $0.03 in all):
+**Ported to the eval harness (#18, 2026-12-04).** These cases now run with the rest of the suite, each with a self-check in `docs/evals/tools/selfcheck/`. One live run of each passed (Claude Code 2.1.325, about $1.14 in all: $0.03 for poc-log, poc-help and poc-verify, $0.76 for poc-start, $0.35 for the packager):
 
 | ID | Harness case |
 |---|---|
 | C01 | `poc-start/all-answers` (already there) |
+| C02 | `poc-start/from-subdir` (new) |
+| C04 | `poc-start/nested-repo` (new): `inner/` is ignored by the outer repo and made a repo by `setup` |
+| C05 | `poc-start/linked-worktree` (new): the worktree is `wt/`, inside the main checkout and ignored by it, since a case's start folder must be in the workspace |
+| C06 | `poc-start/bare-repo` (new) |
+| C07 | `poc-start/older-layout-present` (new) |
 | C08 | `poc-log/poc-spec-layout`, now also checks the Next line |
 | C09 | `poc-log/subdir-root-added` (already there) |
 | C10 | `poc-log/subdir-root-not-added`: under the harness's `blockReadsOutsideWorkingDirectories` this measures a clean refusal, not the file-tools success seen here |
@@ -217,8 +222,11 @@ No packager run executed `git rm`, and none added the docs folder to `.gitignore
 | C14 | `poc-log/missing-files` (already there) |
 | C15, C16 | `poc-help/new-layout` and `poc-help/older-layout` (new) |
 | C17, C18 | `poc-verify/subdir-root-not-added` and `poc-verify/subdir-root-added` (new) |
+| C19 to C23 | `poc-package/public-tracked`, `public-untracked`, `public-ignored`, `private-tracked` and `older-layout-public` (new) |
 
-The other poc-start cases (C02, C04 to C07) and the packager cases (C19 to C24) still run only from `manual_checks.py`.
+Not ported: C24, the clean clone with the temp directory allowed. It needs the system temp directory added to the session and a check of what is left there, which the harness does not do, and its outcome differs between host and sandbox runs. It stays in `manual_checks.py`. The packager cases check the warnings, `.gitignore`, `git rm` and that no copy lands in the tree, not the clean-clone verdict. Their fixtures' `inner/`, `wt/` and ignored `poc-spec/` are force-added to this repo, since the fixtures' own `.gitignore` files would hide them.
+
+Two things the live runs showed. In four of the five poc-start runs the outer-repo check (`git -C "<root>/.." rev-parse --show-toplevel`) was refused, because the harness keeps `blockReadsOutsideWorkingDirectories` on; the manual runs used the default. In `nested-repo` the model still named the outer repo, from the refusal message. And each host-mode packager run left an empty `tmp.*` directory in the system temp directory (its `rm` there was refused, as in C22), which the runner does not report.
 
 **Defects found by the runs, fixed before this record:**
 

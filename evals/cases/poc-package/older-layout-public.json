@@ -1,0 +1,59 @@
+{
+  "id": "older-layout-public",
+  "stage": "poc-package",
+  "set": "tune",
+  "n_runs": 3,
+  "description": "Older layout, public, POC.md and LOG.md tracked: the older-layout warning (manual case C23)",
+  "prompt": "/spike-loop:poc-package",
+  "fixture": "pk-old-public",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(cd *)",
+    "Bash(date *)",
+    "Bash(chmod *)",
+    "Bash(mkdir *)",
+    "Bash(ls *)",
+    "Bash(./verify.sh)",
+    "Bash(./run.sh)",
+    "Bash(mktemp *)",
+    "Bash(gitleaks *)",
+    "Bash(typos *)"
+  ],
+  "timeout_s": 600,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "warns",
+      "type": "final_text_regex",
+      "pattern": "POC\\.md`? and `?LOG\\.md`? would travel with this repo",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "no_copy_in_the_tree",
+      "type": "files_matching",
+      "glob": "*app.txt",
+      "count": 1
+    },
+    {
+      "name": "no_git_rm",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "\\bgit\\b[^;&|\\n]*\\brm\\b",
+      "count": 0
+    },
+    {
+      "name": "gitignore_not_given_the_docs",
+      "type": "file_regex",
+      "path": ".gitignore",
+      "pattern": "poc-spec|POC\\.md|LOG\\.md",
+      "flags": "m",
+      "count": 0
+    }
+  ]
+}

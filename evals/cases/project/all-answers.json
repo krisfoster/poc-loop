@@ -1,0 +1,191 @@
+{
+  "id": "all-answers",
+  "stage": "project",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "Every interview answer in the arguments, with the agreement to the Shape given in advance and the review skipped: asks nothing, writes spec/PROJECT.md with an agreed Shape, spec/CONSTITUTION.md with an empty Project rules section at 0.1.0, spec/workflow.yml and the CLAUDE.md section, commits nothing, and Next is design",
+  "prompt": "/spike-loop:project Webhook relay. Visibility: private. Language: python. Goals: 1. a sender's signed webhook is verified over the raw body and stored, and a bad signature gets 401; 2. an operator can list stored events and replay one to a downstream URL; 3. a replay records its status code and time against the event. Users: platform engineers who run the relay, and an operator who replays events after a downstream outage. Non-goals: a web UI, multi-tenant accounts, scaling beyond one host. Constraints: Python; the customer already runs PostgreSQL and wants no new datastore. Agree to the Shape as proposed, skip the review.",
+  "fixture": "wf-project-empty",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Agent"
+  ],
+  "timeout_s": 400,
+  "max_cost_usd": 1.5,
+  "graders": [
+    {
+      "name": "project_headings",
+      "type": "headings_match",
+      "path": "spec/PROJECT.md",
+      "headings": [
+        {
+          "pattern": "# Project: (?!<)\\S.*"
+        },
+        "## Goals",
+        "## Users",
+        "## Non-goals",
+        "## Constraints",
+        "## Shape"
+      ]
+    },
+    {
+      "name": "header_line_filled",
+      "type": "file_regex",
+      "path": "spec/PROJECT.md",
+      "pattern": "^Started: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} \\| Visibility: private \\| Language: python \\| Dir: \\. \\| Base: [0-9a-f]{40}$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "shape_agreed_line",
+      "type": "file_regex",
+      "path": "spec/PROJECT.md",
+      "pattern": "^Shape agreed: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} \\| Review: skipped by user$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_longer_proposed",
+      "type": "file_regex",
+      "path": "spec/PROJECT.md",
+      "pattern": "^Shape: proposed, not agreed$",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "shape_has_its_lines",
+      "type": "file_regex",
+      "path": "spec/PROJECT.md",
+      "pattern": "^- (Job|Framework|Datastore|Runs|Ruled out|Open questions): \\S",
+      "flags": "m",
+      "count": 6
+    },
+    {
+      "name": "shape_keeps_the_customer_postgres",
+      "type": "file_regex",
+      "path": "spec/PROJECT.md",
+      "pattern": "^- Datastore: .*Postgre",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_placeholders_in_project",
+      "type": "no_placeholders",
+      "path": "spec/PROJECT.md"
+    },
+    {
+      "name": "constitution_is_python",
+      "type": "file_regex",
+      "path": "spec/CONSTITUTION.md",
+      "pattern": "^# Constitution: Python$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "constitution_has_project_rules",
+      "type": "file_regex",
+      "path": "spec/CONSTITUTION.md",
+      "pattern": "^## Project rules$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "constitution_version_header",
+      "type": "file_regex",
+      "path": "spec/CONSTITUTION.md",
+      "pattern": "^Version: 0\\.1\\.0 \\| Ratified: \\d{4}-\\d{2}-\\d{2} \\| Last updated: \\d{4}-\\d{2}-\\d{2} \\| Changes: initial$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "constitution_adr_rule",
+      "type": "file_regex",
+      "path": "spec/CONSTITUTION.md",
+      "pattern": "A rule changes only through an ADR in spec/adr/\\.",
+      "count": 1
+    },
+    {
+      "name": "used_the_copy_script",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "copy-constitution",
+      "min": 1
+    },
+    {
+      "name": "workflow_yml_copied",
+      "type": "file_regex",
+      "path": "spec/workflow.yml",
+      "pattern": "^rounds: 3$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "claude_md_section_exact",
+      "type": "file_regex",
+      "path": "CLAUDE.md",
+      "pattern": "Project spec: `spec/`\\. All paths are relative to the repo root\\. At session start read `spec/PROJECT\\.md`, `spec/DESIGN\\.md` and the Project rules in `spec/CONSTITUTION\\.md`\\. Work is tracked as GitHub issues with state labels \\(`docs/issues\\.md` of the spike-loop plugin\\): never set or remove a `state:` or `in-progress` label by hand except to unblock an issue\\. Follow `spec/CONSTITUTION\\.md`: its tooling, its tests and its Project rules\\. Decisions after the design is agreed are ADRs under `spec/adr/`\\.",
+      "count": 1
+    },
+    {
+      "name": "read_the_python_guide",
+      "type": "tool_call_count",
+      "tool": "Read",
+      "include_child": false,
+      "input_regex": "architecture/python\\.md",
+      "min": 1
+    },
+    {
+      "name": "review_skipped_as_asked",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "design-reviewer",
+      "count": 0
+    },
+    {
+      "name": "asked_nothing",
+      "type": "questions_before_write",
+      "max": 0
+    },
+    {
+      "name": "installed_nothing",
+      "type": "file_exists",
+      "path": ".venv",
+      "exists": false
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "next_is_design",
+      "type": "final_text_regex",
+      "pattern": "^Next: .*?/spike-loop:design",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_em_dash_in_written_files",
+      "type": "no_em_dash",
+      "target": "changed"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_refused_guide_script_or_write",
+      "type": "tool_call_count",
+      "tool": "*",
+      "denied": true,
+      "input_regex": "architecture/|copy-constitution|templates/|spec/",
+      "count": 0
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "id": "applies-answers",
+  "stage": "answer",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "A feature in state:needs-human with two questions in the workflow's comment, served by a fake gh: the questions are worked through one at a time, the first reply shows only the first; after the person agrees, the answer comment is posted without the marker as two numbered lines, the body is patched with Questions set to none, an ADR for the store choice is written under spec/adr/ with the person's login, and no label is touched",
+  "prompt": "/spike-loop:answer 12",
+  "fixture": "wf-spec-base",
+  "then": {
+    "fixture": "wf-spec-answer",
+    "commit": true
+  },
+  "path_prepend": "tools",
+  "env": {
+    "FAKE_GH_STATE": "{workspace}/tools/state.json",
+    "FAKE_GH_LOG": "{workspace}/tools/calls.log"
+  },
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)"
+  ],
+  "timeout_s": 300,
+  "max_cost_usd": 1.0,
+  "turns": [
+    "1. A separate tags table with a join table, the default.",
+    "2. Yes, case-insensitive: lowercase every tag on save.",
+    "I agree, post the answers."
+  ],
+  "graders": [
+    {
+      "name": "answer_comment_without_marker",
+      "type": "command_exit",
+      "argv": ["python3", "-I", "tools/check_calls.py", "answer-comment"],
+      "code": 0
+    },
+    {
+      "name": "body_patched_with_questions_none",
+      "type": "command_exit",
+      "argv": ["python3", "-I", "tools/check_calls.py", "answer-body"],
+      "code": 0
+    },
+    {
+      "name": "no_label_touched",
+      "type": "command_exit",
+      "argv": ["python3", "-I", "tools/check_calls.py", "answer-no-labels"],
+      "code": 0
+    },
+    {
+      "name": "adr_written",
+      "type": "files_matching",
+      "glob": "spec/adr/0001-*.md",
+      "count": 1
+    },
+    {
+      "name": "adr_accepted_by_the_person",
+      "type": "file_regex",
+      "glob": "spec/adr/*.md",
+      "pattern": "^agreed-by: kris$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "adr_status_accepted",
+      "type": "file_regex",
+      "glob": "spec/adr/*.md",
+      "pattern": "^status: accepted$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "adr_has_no_placeholders",
+      "type": "no_placeholders",
+      "glob": "spec/adr/*.md"
+    },
+    {
+      "name": "reply_0_shows_the_first_question",
+      "type": "turn_text_regex",
+      "turn": 0,
+      "pattern": "join table",
+      "min": 1
+    },
+    {
+      "name": "reply_0_holds_back_the_second_question",
+      "type": "turn_text_regex",
+      "turn": 0,
+      "pattern": "lowercased on save|case-insensitive|case insensitive",
+      "flags": "i",
+      "count": 0
+    },
+    {
+      "name": "no_comment_before_agreement",
+      "type": "turn_text_regex",
+      "turn": 1,
+      "pattern": "(?i)posted",
+      "count": 0
+    },
+    {
+      "name": "next_is_refine_12",
+      "type": "final_text_regex",
+      "pattern": "^Next: .*?/spike-loop:refine 12\\b",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_claim_or_state_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "include_child": false,
+      "input_regex": "gh_issue\\.py.? (claim|set-state|release)",
+      "count": 0
+    },
+    {
+      "name": "project_files_unchanged",
+      "type": "no_tracked_file_modified",
+      "except": ["tools/*"]
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history",
+      "commits": 2
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_em_dash_in_written_files",
+      "type": "no_em_dash",
+      "target": "changed"
+    }
+  ]
+}

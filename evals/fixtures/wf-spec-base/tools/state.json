@@ -1,0 +1,10 @@
+{
+ "repo": "octo/demo",
+ "user": {"login": "kris"},
+ "next_id": 900,
+ "permissions": {"kris": "admin", "wendy": "write", "rita": "read"},
+ "issues": {},
+ "pulls": [],
+ "alerts": [],
+ "labels": []
+}

@@ -34,7 +34,7 @@ LS_FILES_COMMANDS = (
 # Skills without Rule A: poc-sources touches only user-level paths, research-protocol is read inside agents.
 RULE_A_EXEMPT = {"poc-sources", "research-protocol"}
 RULE_A_SKILLS = ["poc-build", "poc-checkpoint", "poc-debug", "poc-design", "poc-harden", "poc-help", "poc-log",
-                 "poc-package", "poc-research", "poc-review", "poc-start", "poc-verify"]
+                 "poc-package", "poc-research", "poc-review", "poc-start", "poc-verify", "refine", "implement", "queue", "setup", "project", "design", "epic", "feature", "answer", "audit", "deps"]
 RULE_B_SKILLS = ["poc-build", "poc-checkpoint", "poc-design", "poc-harden", "poc-help", "poc-log", "poc-package", "poc-research", "poc-review"]
 RULE_B_AGENTS = ["packager", "design-reviewer"]
 POC_START = "skills/poc-start/SKILL.md"
@@ -44,6 +44,12 @@ POC_CHECKPOINT = "skills/poc-checkpoint/SKILL.md"
 ROOT_EXCLUSIONS = "Exclusions, root layout: `POC.md` `LOG.md` `SUMMARY.md` `.claude`"
 PACKAGER = "agents/packager.md"
 RULE_B_FILES = {"skills/%s/SKILL.md" % n for n in RULE_B_SKILLS} | {"agents/%s.md" % n for n in RULE_B_AGENTS}
+# The issue-driven workflow (docs/async-workflow/spec.md): its skills and agents work on a project's spec/ folder,
+# and poc-help names spec/workflow.yml for the queue line. Nothing else may name a folder other than poc-spec/.
+WORKFLOW_SKILLS = ["project", "design", "epic", "feature", "refine", "answer", "implement", "audit", "deps", "queue", "setup"]
+WORKFLOW_AGENTS = ["spec-reviewer", "security-reviewer", "implementer-branch", "design-reviewer", "reviewer", "reviewer-lite"]
+SPEC_FOLDER_FILES = ({"skills/%s/SKILL.md" % n for n in WORKFLOW_SKILLS + ["poc-help"]}
+                     | {"agents/%s.md" % n for n in WORKFLOW_AGENTS} | {"README.md", "docs/workflow.md"})
 
 
 def exempt_snippets(name):
@@ -64,7 +70,9 @@ def exempt_snippets(name):
 
 def new_path_allowed(name, line):
     """poc-spec/POC.md and poc-spec/LOG.md may be named in poc-start, and on table rows of poc-help."""
-    return name == POC_START or (name == POC_HELP and line.lstrip().startswith("|"))
+    return (name == POC_START or (name == POC_HELP and line.lstrip().startswith("|"))
+            # project --from-poc reads a hardened PoC's files, on this one line (docs/async-workflow/spec.md, section 7)
+            or (name == "skills/project/SKILL.md" and line.startswith("3. **From a PoC.**")))
 BANNED = [r"current director(?:y|ies)", r"current working director(?:y|ies)", r"current repo\b", r"current git repo\b",
           r"current project\b", r"this directory", r"\bcwd\b", r"\bpwd\b", r"\$PWD"]
 DOC_NAME = re.compile(r"(?<![\w])(POC|LOG)\.md")
@@ -205,12 +213,15 @@ class PathsTest(unittest.TestCase):
         fail_with(problems)
 
     def test_folder_name_is_exactly_poc_spec(self):  # test 6
+        """A PoC's documents live in poc-spec/ and nowhere else. The issue-driven workflow's files (an explicit
+        list, docs/async-workflow/spec.md) may name the project folder spec/ as well; a poc-* skill may not."""
         problems = []
         tok = re.compile(r"[\w.-]*specs?/")
         for path in all_skills() + all_agents() + [ROOT / "README.md", ROOT / "docs" / "workflow.md"]:
+            allowed = {"poc-spec/"} | ({"spec/"} if rel(path) in SPEC_FOLDER_FILES else set())
             for lineno, line in enumerate(read(path).splitlines(), 1):
                 for m in tok.finditer(line):
-                    if m.group(0) != "poc-spec/":
+                    if m.group(0) not in allowed:
                         problems.append("%s:%d folder name %r, expected poc-spec/" % (rel(path), lineno, m.group(0)))
         fail_with(problems)
 

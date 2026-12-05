@@ -1,0 +1,89 @@
+{
+ "repo": "octo/demo",
+ "user": {"login": "kris"},
+ "next_id": 900,
+ "permissions": {"kris": "admin", "wendy": "write", "rita": "read"},
+ "issues": {
+  "5": {
+   "number": 5,
+   "id": 50,
+   "title": "Tags and search",
+   "body": "## Goal\nA team member tags a bookmark on save and finds bookmarks by tag.\n\n## Scope\nCovers: tags on save, listing by tag on the api and the list page, the tag store.\nLeaves out: renaming tags, tag suggestions, more than one tag per filter.\n\n## Features\n- Tag a bookmark: a save carries zero or more tags and the api stores them with the bookmark.\n- Search by tag: the api and the list page filter bookmarks by one tag. after Tag a bookmark\n\n## Design\nData model (tags), Interfaces (`POST /api/bookmarks`, `GET /api/bookmarks` with `?tag={name}`), Components `api`, `store` and `web`.\n\n## Constitution rules\nP1.1\nP1.2\n\n## Done when\nEvery feature is merged and a tagged bookmark can be found by its tag on the api and on the list page.\n\n## Questions\nnone\n",
+   "state": "open",
+   "user": {"login": "kris"},
+   "labels": [{"name": "epic"}, {"name": "priority:high"}],
+   "assignees": [],
+   "comments": [],
+   "events": [
+    {"event": "labeled", "label": {"name": "epic"}, "created_at": "2026-12-04T14:00:00Z"},
+    {"event": "labeled", "label": {"name": "priority:high"}, "created_at": "2026-12-04T14:00:00Z"}
+   ],
+   "sub_issues": [12, 13],
+   "parent": null,
+   "blocked_by": [],
+   "editors": [],
+   "created_at": "2026-12-04T14:00:00Z"
+  },
+  "12": {
+   "number": 12,
+   "id": 120,
+   "title": "Tag a bookmark",
+   "body": "## Goal\nA save carries zero or more tags and the api stores them with the bookmark.\n\n## Scope (in and out)\nIn: tags on `POST /api/bookmarks`, stored by the store module, shown on the list page.\nOut: filtering by tag, renaming tags.\n\n## Acceptance\n- `uv run pytest tests/test_tags.py` passes: a save with two tags stores both, a save without tags stores none\n- `./verify.sh` posts a bookmark with two tags and reads both back from `GET /api/bookmarks`\n\n## Design\n- api: `POST /api/bookmarks` takes an optional `tags` list of strings\n- store: the tag store, as settled by the answer to question 1\n- web: the list page shows each bookmark's tags\n\n## Constitution rules\nP1.1\nP1.2\n\n## Done when\nEvery acceptance check passes and the pull request is merged.\n\n## Questions\n1. Should tags live in a separate `tags` table with a join table, or as a text array column on `bookmarks`? Default: a separate `tags` table with a join table\n2. Are tags matched case-insensitively? Default: yes, tags are lowercased on save\n\n## Rounds\n- Round 1 (2026-12-05 09:00): lint ok; review 2 findings, highest MINOR; questions for a person\n",
+   "state": "open",
+   "user": {"login": "kris"},
+   "labels": [{"name": "feature"}, {"name": "priority:high"}, {"name": "state:needs-human"}],
+   "assignees": [],
+   "comments": [
+    {
+     "id": 801,
+     "body": "Claimed by spike-loop (spike-loop) at 2026-12-05T09:00:00Z\n\n<!-- spike-loop -->\n",
+     "user": {"login": "kris"},
+     "created_at": "2026-12-05T09:00:00Z",
+     "author_association": "OWNER"
+    },
+    {
+     "id": 802,
+     "body": "Refine round 1: lint ok, review 2 findings, highest MINOR, both applied. Two choices the design does not settle and this feature depends on:\n\nQuestions for a person:\n1. Should tags live in a separate `tags` table with a join table, or as a text array column on `bookmarks`? Default: a separate `tags` table with a join table\n2. Are tags matched case-insensitively? Default: yes, tags are lowercased on save\nAnswer each number in a comment, or write \"go with the defaults\". Leave the labels as they are: the next run picks the answer up.\n\n<!-- spike-loop -->\n",
+     "user": {"login": "kris"},
+     "created_at": "2026-12-05T09:05:00Z",
+     "author_association": "OWNER"
+    }
+   ],
+   "events": [
+    {"event": "labeled", "label": {"name": "feature"}, "created_at": "2026-12-04T14:05:00Z"},
+    {"event": "labeled", "label": {"name": "priority:high"}, "created_at": "2026-12-04T14:05:00Z"},
+    {"event": "labeled", "label": {"name": "in-progress"}, "created_at": "2026-12-05T09:00:00Z"},
+    {"event": "labeled", "label": {"name": "state:needs-human"}, "created_at": "2026-12-05T09:05:00Z"},
+    {"event": "unlabeled", "label": {"name": "in-progress"}, "created_at": "2026-12-05T09:05:30Z"}
+   ],
+   "sub_issues": [],
+   "parent": 5,
+   "blocked_by": [],
+   "editors": [],
+   "created_at": "2026-12-04T14:05:00Z"
+  },
+  "13": {
+   "number": 13,
+   "id": 130,
+   "title": "Search by tag",
+   "body": "## Goal\nThe api and the list page filter bookmarks by one tag.\n\n## Scope (in and out)\nIn: `GET /api/bookmarks?tag={name}` and a tag filter on the list page.\nOut: more than one tag per filter, tag suggestions.\n\n## Acceptance\n- `uv run pytest tests/test_search.py` passes: a filter returns only bookmarks with that tag\n- `./verify.sh` saves two bookmarks with different tags and reads back one by tag\n\n## Design\n- api: `GET /api/bookmarks` with `?tag={name}`\n- store: a query by tag\n- web: the list page with a tag filter\n\n## Constitution rules\nP1.1\n\n## Done when\nEvery acceptance check passes and the pull request is merged.\n\n## Questions\nnone\n\n## Rounds\n",
+   "state": "open",
+   "user": {"login": "kris"},
+   "labels": [{"name": "feature"}, {"name": "priority:high"}],
+   "assignees": [],
+   "comments": [],
+   "events": [
+    {"event": "labeled", "label": {"name": "feature"}, "created_at": "2026-12-04T14:06:00Z"},
+    {"event": "labeled", "label": {"name": "priority:high"}, "created_at": "2026-12-04T14:06:00Z"}
+   ],
+   "sub_issues": [],
+   "parent": 5,
+   "blocked_by": [12],
+   "editors": [],
+   "created_at": "2026-12-04T14:06:00Z"
+  }
+ },
+ "pulls": [],
+ "alerts": [],
+ "labels": []
+}

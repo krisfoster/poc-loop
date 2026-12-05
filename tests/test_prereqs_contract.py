@@ -9,19 +9,27 @@ ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "plugins" / "spike-loop"
 CHECK = 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs"'
 RULES = ["Bash(sh ${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs *)", 'Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs" *)']
-TOOLS = ("git", "python3", "gitleaks", "typos", "gh-issues")
+TOOLS = ("git", "python3", "gitleaks", "typos", "gh", "gh-auth", "gh-issues")
 
 # The one list of what each command and agent checks. A change here is a design change: update the spec.
+# The issue-driven workflow's unattended skills (docs/async-workflow/spec.md) list gh and gh-auth as optional: the
+# runner's sandboxed session has no gh at all, and by hand a `skipped:` line for either stops the command.
 SKILLS = {
     "poc-build": "git", "poc-checkpoint": "git python3:optional", "poc-debug": "git", "poc-design": "git python3:optional",
     "poc-harden": "git python3 gitleaks:optional typos:optional", "poc-help": "git python3:optional gh-issues:optional",
     "poc-log": "git python3:optional", "poc-package": "git gitleaks:optional",
     "poc-research": "git python3:optional", "poc-review": "git", "poc-sources": "python3", "poc-start": "git python3:optional",
     "poc-verify": "git",
+    "refine": "git python3 gh:optional gh-auth:optional", "implement": "git python3 gh:optional gh-auth:optional",
+    "queue": "git python3 gh gh-auth", "setup": "git python3 gh gh-auth",
+    "project": "git python3:optional", "design": "git python3:optional",
+    "epic": "git python3 gh gh-auth", "feature": "git python3 gh gh-auth", "answer": "git python3 gh gh-auth",
+    "audit": "git python3 gh:optional gh-auth:optional", "deps": "git python3 gh:optional gh-auth:optional",
 }
 AGENTS = {
-    "debugger": "git", "design-reviewer": "git", "implementer": "git", "packager": "git gitleaks:optional", "researcher": "git",
-    "reviewer": "git", "reviewer-lite": "git", "verifier": "git",
+    "debugger": "git", "design-reviewer": "git", "implementer": "git", "implementer-branch": "git",
+    "packager": "git gitleaks:optional", "researcher": "git",
+    "reviewer": "git", "reviewer-lite": "git", "security-reviewer": "git", "spec-reviewer": "git", "verifier": "git",
 }
 NOT_CHECKED = {"research-protocol": "preloaded into agents, never a command; the researcher agent checks git"}
 
@@ -129,7 +137,7 @@ class GuardTests(unittest.TestCase):
 
     def test_registry_doc_names_the_users_of_each_tool(self):
         doc = (ROOT / "docs" / "prerequisites.md").read_text()
-        for tool in ("gitleaks", "typos", "python3", "gh-issues"):
+        for tool in ("gitleaks", "typos", "python3", "gh", "gh-auth", "gh-issues"):
             row = next(l for l in doc.splitlines() if l.startswith("| `%s` |" % tool))
             users = [n for n, t in list(SKILLS.items()) + list(AGENTS.items()) if tool in [x.split(":")[0] for x in t.split()]]
             for u in users:

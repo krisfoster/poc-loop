@@ -1,0 +1,23 @@
+# spec/workflow.yml: caps and allowlists for the Spike Loop runner and its unattended skills.
+rounds: 3
+no_progress_rounds: 2
+max_turns: 60
+max_budget_usd_per_session: 4
+max_budget_usd_per_feature: 10
+session_timeout_minutes: 60
+stale_claim_hours: 24
+poll_seconds: 300
+deps_interval_hours: 24
+# Most issues one audit run may open.
+audit_max_issues: 5
+max_checks: 8
+default_branch: main
+refine_model: sonnet
+implement_model: sonnet
+deps_auto_merge: false
+runner_id: spike-loop
+customer_facing_epics:
+allowed_commands:
+  - ./verify.sh
+  - python3 -m unittest
+  - uv run

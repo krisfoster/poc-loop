@@ -66,9 +66,16 @@ def main():
         "python3_found": shutil.which("python3") is not None,
         "python_found": shutil.which("python") is not None,
         "git_found": shutil.which("git") is not None,
+        # For the env and path_prepend case fields: the session's PATH, where gh resolves on it, and the values
+        # of the SPIKE_* variables (no other value is recorded, so a token can never land in a test file).
+        "path": os.environ.get("PATH", ""),
+        "gh_path": shutil.which("gh"),
+        "spike_env": {k: v for k, v in os.environ.items() if k.startswith("SPIKE_")},
     }
     with open("seen.json", "w") as f:
         json.dump(seen, f)
+    with open("env.log", "a") as f:  # one line per session, since seen.json keeps only the last session's
+        f.write(json.dumps({"prompt": prompt, "spike_env": seen["spike_env"]}) + "\n")
     # Cold-start runs: one line per session, saying whether a note left in the config dir by an earlier
     # session is still there (it must not be: the graded session starts with a fresh config).
     memo = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR", ""), "projects", "memo.txt")

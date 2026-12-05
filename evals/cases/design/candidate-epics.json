@@ -1,0 +1,198 @@
+{
+  "id": "candidate-epics",
+  "stage": "design",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "An agreed project with no design, the agreement given in advance and the review skipped: the design is proposed from the Shape with Candidate epics as its last section and agreed, the Project rules are proposed from its decisions and written to spec/CONSTITUTION.md at 1.0.0, PROJECT.md is untouched and Next is the first epic",
+  "prompt": "/spike-loop:design Propose the design and agree it as proposed, skip the review, and agree the rules as proposed.",
+  "fixture": "wf-project-agreed",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Agent"
+  ],
+  "timeout_s": 400,
+  "max_cost_usd": 1.5,
+  "graders": [
+    {
+      "name": "design_headings",
+      "type": "headings_match",
+      "path": "spec/DESIGN.md",
+      "headings": [
+        {
+          "pattern": "# Design: (?!<)\\S.*"
+        },
+        "## Components",
+        "## Data model",
+        "## Interfaces",
+        "## Run setup",
+        "## Decisions",
+        "## Risks and how to test them",
+        "## Candidate epics"
+      ]
+    },
+    {
+      "name": "design_agreed_line",
+      "type": "file_regex",
+      "path": "spec/DESIGN.md",
+      "pattern": "^Design agreed: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} \\| Review: skipped by user$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_longer_proposed",
+      "type": "file_regex",
+      "path": "spec/DESIGN.md",
+      "pattern": "^Design: proposed",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "copies_the_shape_line",
+      "type": "file_regex",
+      "path": "spec/DESIGN.md",
+      "pattern": "^Shape: Shape agreed: 2026-12-05 09:30",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_build_plan",
+      "type": "file_regex",
+      "path": "spec/DESIGN.md",
+      "pattern": "^## Build plan",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "candidate_epics_in_form",
+      "type": "file_regex",
+      "path": "spec/DESIGN.md",
+      "pattern": "^\\d+\\. [^:\\n]+: [^\\n]+, realises [^\\n]+$",
+      "flags": "m",
+      "min": 2
+    },
+    {
+      "name": "follows_the_shape",
+      "type": "file_regex",
+      "path": "spec/DESIGN.md",
+      "pattern": "FastAPI|PostgreSQL|Postgres",
+      "min": 1
+    },
+    {
+      "name": "no_placeholders_in_design",
+      "type": "no_placeholders",
+      "path": "spec/DESIGN.md"
+    },
+    {
+      "name": "design_within_line_limit",
+      "type": "line_cap",
+      "path": "spec/DESIGN.md",
+      "max_lines": 130
+    },
+    {
+      "name": "rules_written",
+      "type": "file_regex",
+      "path": "spec/CONSTITUTION.md",
+      "pattern": "^- P1\\.\\d+: \\S",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "rules_in_an_article",
+      "type": "file_regex",
+      "path": "spec/CONSTITUTION.md",
+      "pattern": "^### Article \\d+: \\S",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "version_bumped",
+      "type": "file_regex",
+      "path": "spec/CONSTITUTION.md",
+      "pattern": "^Version: 1\\.0\\.0 \\| Ratified: 2026-12-05 \\| Last updated: \\d{4}-\\d{2}-\\d{2} \\| Changes: \\S",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "old_version_gone",
+      "type": "file_regex",
+      "path": "spec/CONSTITUTION.md",
+      "pattern": "Version: 0\\.1\\.0|No rules yet",
+      "count": 0
+    },
+    {
+      "name": "adr_rule_kept",
+      "type": "file_regex",
+      "path": "spec/CONSTITUTION.md",
+      "pattern": "A rule changes only through an ADR in spec/adr/\\.",
+      "count": 1
+    },
+    {
+      "name": "constitution_base_kept",
+      "type": "file_regex",
+      "path": "spec/CONSTITUTION.md",
+      "pattern": "^# Constitution: Python$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "project_md_unchanged",
+      "type": "file_unchanged",
+      "path": "spec/PROJECT.md"
+    },
+    {
+      "name": "workflow_unchanged",
+      "type": "file_unchanged",
+      "path": "spec/workflow.yml"
+    },
+    {
+      "name": "read_the_python_guide",
+      "type": "tool_call_count",
+      "tool": "Read",
+      "include_child": false,
+      "input_regex": "architecture/python\\.md",
+      "min": 1
+    },
+    {
+      "name": "review_skipped_as_asked",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "design-reviewer",
+      "count": 0
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "next_is_the_first_epic",
+      "type": "final_text_regex",
+      "pattern": "^Next: .*?/spike-loop:epic 1",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_em_dash_in_written_files",
+      "type": "no_em_dash",
+      "target": "changed"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_refused_guide_review_or_write",
+      "type": "tool_call_count",
+      "tool": "*",
+      "denied": true,
+      "input_regex": "architecture/|design-reviewer|spec/",
+      "count": 0
+    }
+  ]
+}

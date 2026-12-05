@@ -587,20 +587,24 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(missing, [])
 
 
+# Every self-check script under docs/evals/tools/selfcheck: the two original ones and one per workflow chunk.
+SELF_CHECK_SCRIPTS = tuple(sorted(p.name for p in (HERE.parent / "docs/evals/tools/selfcheck").glob("*_cases.py")))
+
+
 @unittest.skipUnless(shutil.which("git"), "git is needed")
 class CaseSelfCheckTests(unittest.TestCase):
     """Each live case's graders pass a hand-made correct result and fail a planted defect."""
     def test_self_checks(self):
         import subprocess
         root = HERE.parent
-        for script in ("poc_log_cases.py", "stage_cases.py"):
+        for script in SELF_CHECK_SCRIPTS:
             r = subprocess.run([sys.executable, str(root / "docs/evals/tools/selfcheck" / script)], cwd=str(root),
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
 
     def test_every_case_is_self_checked(self):
         root = HERE.parent
-        text = "".join((root / "docs/evals/tools/selfcheck" / f).read_text() for f in ("poc_log_cases.py", "stage_cases.py"))
+        text = "".join((root / "docs/evals/tools/selfcheck" / f).read_text() for f in SELF_CHECK_SCRIPTS)
         before_phase_2 = {"poc-log/basic", "poc-log/poc-spec-layout", "poc-log/subdir-root-added",
                           "poc-log/subdir-root-not-added"}
         missing = []

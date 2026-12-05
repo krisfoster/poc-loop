@@ -24,7 +24,27 @@ Status: 0.6.0, early. The measurements are one run per variant on one small task
 
 Every command ends with a line starting `Next:` that names the command to run next, so you do not have to remember the flow. Run `/spike-loop:poc-help` any time to see the commands and where the current PoC stands.
 
-Eight subagents back these (`verifier`, `reviewer`, `reviewer-lite`, `design-reviewer`, `debugger`, `researcher`, `packager`, `implementer`). The research and review ones cannot edit files or write to a connector. They do keep `Bash` and web access, so their read-only rule is a prompt rule, not a sandbox: do not point them at untrusted content you would not paste into a chat. See [docs/workflow.md](docs/workflow.md) for how the pieces fit.
+### The issue-driven workflow
+
+For a product rather than a one-question PoC, the plugin has a second command family (1.0.0, see [docs/async-workflow/spec.md](docs/async-workflow/spec.md)): a project with a constitution and a design in a tracked `spec/` folder, work held as GitHub issues with `state:` labels, and a runner that refines specs and implements features unattended in a fresh clone inside a Docker Sandbox, with no GitHub credential in the session. People answer the questions an issue raises and merge the pull requests.
+
+| Command | Does |
+|---|---|
+| `/spike-loop:project` | Starts a product: interviews for goals, users, non-goals, constraints and visibility (or takes them from a hardened PoC with `--from-poc`), writes `spec/PROJECT.md`, `spec/CONSTITUTION.md` with an empty Project rules section, `spec/workflow.yml` and the `CLAUDE.md` section, then agrees the Shape with you after a design review |
+| `/spike-loop:design` | Writes `spec/DESIGN.md` from the agreed Shape with candidate epics in place of a build plan, agrees it with you after a design review, then proposes the Project rules the decisions imply and writes them to `spec/CONSTITUTION.md` at 1.0.0 on your agreement |
+| `/spike-loop:setup` | Guides a fine-grained GitHub token into 1Password (it never passes through the session), writes its reference to `.env`, creates the labels, writes `spec/workflow.yml` and the issue templates, checks the token and the branch protection, and prints the runner command |
+| `/spike-loop:epic` | Writes an epic and its features in the fixed issue format, has the `spec-reviewer` review it and applies the findings until you say it is ready, then opens the epic and its features as GitHub sub-issues |
+| `/spike-loop:feature` | Writes one feature in the fixed format with one spec review and opens it, under an epic or alone |
+| `/spike-loop:refine` | One unattended step for a feature issue: triage, apply a person's answers, then rounds of `spec_lint.py` and the `spec-reviewer` until the spec converges (`state:ready-to-implement`), needs a person (`state:needs-human`, with the questions and defaults on the issue) or runs out of rounds (`state:blocked`) |
+| `/spike-loop:answer` | Works through a `state:needs-human` issue's questions one at a time, says what each answer changes elsewhere, posts the answer under your login and writes an ADR when a design choice was settled |
+| `/spike-loop:implement` | One unattended implementation run on `feature/<n>-<slug>`: the branch implementer, the coverage gate, the acceptance checks and the `reviewer` in rounds until it converges or stops making progress, then the pull request (by hand) or its outbox for the runner |
+| `/spike-loop:audit` | Runs the `design-reviewer` (code mode), the `reviewer` and the `security-reviewer` in parallel on the codebase, de-duplicates against open issues and files at most `audit_max_issues` new issues |
+| `/spike-loop:deps` | Turns open Dependabot alerts into implementation-ready issues, one per manifest, skipping alerts Dependabot already has a PR for |
+| `/spike-loop:queue` | Shows the queue by state with ages, claims and stale claims, and the transition the runner would pick next |
+
+The runner (`plugins/spike-loop/runner/`, runbook in its [README](plugins/spike-loop/runner/README.md)) polls the issues, claims one, runs `refine`, `implement` or `deps` with `claude -p` in a sandboxed fresh clone, applies what the skill wrote to the issue, pushes only `feature/*` branches and opens the pull request. Caps and allowlists come from `spec/workflow.yml` on the default branch. Decisions taken while building this are in [docs/async-workflow/decisions.md](docs/async-workflow/decisions.md).
+
+Eleven subagents back these (`verifier`, `reviewer`, `reviewer-lite`, `design-reviewer`, `spec-reviewer`, `security-reviewer`, `debugger`, `researcher`, `packager`, `implementer`, `implementer-branch`). The research and review ones cannot edit files or write to a connector. They do keep `Bash` and web access, so their read-only rule is a prompt rule, not a sandbox: do not point them at untrusted content you would not paste into a chat. See [docs/workflow.md](docs/workflow.md) for how the pieces fit.
 
 ### Session start hook
 

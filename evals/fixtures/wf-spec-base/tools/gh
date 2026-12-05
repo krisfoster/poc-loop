@@ -1,0 +1,5 @@
+#!/bin/sh
+# The eval fixture's stand-in for the GitHub CLI: a copy of tests/fake_gh.py, found next to this file because the
+# fixture is copied into each run's workspace. `--version` is answered here for the prerequisite check.
+[ "$1" = "--version" ] && { echo "gh version 2.60.0 (fake, tests/fake_gh.py)"; exit 0; }
+exec python3 "$(dirname "$0")/fake_gh.py" "$@"

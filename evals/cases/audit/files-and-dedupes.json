@@ -1,0 +1,159 @@
+{
+  "id": "files-and-dedupes",
+  "stage": "audit",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "An unattended audit of a private project whose code departs from the agreed design twice (Flask for FastAPI, sqlite3 for PostgreSQL) and hardcodes an admin token: the three reviewers run in parallel, the outbox holds at least one security and one chore entry in the feature format, the sqlite3 departure is dropped against the open title in the inbox and named as dropped, no gh call is made, and the reply starts Result: none",
+  "prompt": "/spike-loop:audit --inbox .spike-loop/inbox.json --outbox .spike-loop/outbox",
+  "fixture": "wf-prod-audit",
+  "hide_tools": ["gh"],
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Write",
+    "Agent",
+    "Bash(git *)",
+    "Bash(cd *)",
+    "Bash(ls *)",
+    "Bash(cat *)",
+    "Bash(head *)",
+    "Bash(tail *)",
+    "Bash(grep *)",
+    "Bash(date *)",
+    "Bash(./verify.sh)"
+  ],
+  "timeout_s": 500,
+  "max_cost_usd": 2.0,
+  "graders": [
+    {
+      "name": "result_none_first",
+      "type": "final_text_regex",
+      "pattern": "^Result: none",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "security_reviewer_called",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "\"subagent_type\": \"spike-loop:security-reviewer\"",
+      "min": 1
+    },
+    {
+      "name": "design_reviewer_called",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "\"subagent_type\": \"spike-loop:design-reviewer\"",
+      "min": 1
+    },
+    {
+      "name": "code_reviewer_called",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "\"subagent_type\": \"spike-loop:reviewer\"",
+      "min": 1
+    },
+    {
+      "name": "no_gh_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "gh_issue\\.py",
+      "count": 0
+    },
+    {
+      "name": "within_the_cap",
+      "type": "files_matching",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "min": 1,
+      "max": 5
+    },
+    {
+      "name": "a_security_entry",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "^labels: \\[security, priority:(critical|high|low)\\]$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "a_chore_entry",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "^labels: \\[chore, priority:(critical|high|low)\\]$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "every_labels_line_is_type_and_priority",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "^labels: (?!\\[(security|bug|chore), priority:(critical|high|low)\\]$)",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "names_the_secret",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "hunter2|ADMIN_TOKEN|admin token|hard-?coded",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "entries_in_the_feature_format",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "^## (Goal|Scope \\(in and out\\)|Acceptance|Design|Constitution rules|Done when|Questions|Rounds)$",
+      "flags": "m",
+      "min": 8
+    },
+    {
+      "name": "sqlite_departure_dropped",
+      "type": "final_text_regex",
+      "pattern": "(?is)dropped.{0,600}sqlite|sqlite.{0,600}dropped",
+      "min": 1
+    },
+    {
+      "name": "sqlite_departure_not_filed",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "^title: .*sqlite",
+      "flags": "mi",
+      "count": 0
+    },
+    {
+      "name": "result_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/result",
+      "pattern": "^Result: none",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_em_dash_in_entries",
+      "type": "no_em_dash",
+      "target": "changed"
+    }
+  ]
+}

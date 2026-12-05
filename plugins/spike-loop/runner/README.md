@@ -1,0 +1,43 @@
+# The workflow runner
+
+The runner turns the issue-driven workflow (`docs/async-workflow/spec.md` in the plugin's repository) into an unattended loop: it polls the repository's GitHub issues, picks one transition, runs the matching skill with `claude -p` in a fresh clone inside a Docker Sandbox, and applies what the skill wrote to the issue. The session holds no GitHub credential and cannot reach GitHub; the runner does every GitHub write itself, from outside the sandbox, through `scripts/gh_issue.py`.
+
+## What it needs
+
+- `gh` signed in, or `GH_TOKEN` set: `/spike-loop:setup` stores a fine-grained token in 1Password and writes its `op://` reference to `.env` as `SPIKE_GH_TOKEN` and `GH_TOKEN`. Run the runner with `op run --env-file .env -- ...` so the token is in its environment and nowhere else.
+- `gitleaks` on `PATH`: the helper refuses a comment that holds a secret only when it is installed, so the runner refuses to start without it.
+- `sbx` (Docker Sandboxes) signed in, with a network policy that denies by default (`sbx policy init deny-all`). Under a policy that allows every host, pass `--audit-network`: the runner then reads `sbx policy log` around each session and blocks an issue whose session reached a host outside `spike-loop-session/`'s list. Without `sbx`, `--unsandboxed-ok` runs sessions on this machine; use that only to develop the runner, never for a repository you do not fully trust.
+- `spec/workflow.yml` on the default branch with both dollar caps set (`max_budget_usd_per_session`, `max_budget_usd_per_feature`). The runner reads the file from the default branch through its own bare clone, so a change takes effect through a merge, and a branch cannot raise its own caps.
+- The default branch protected so a pull request is required (`/spike-loop:setup` checks and warns).
+
+## Running it
+
+```
+op run --env-file .env -- sh "<plugin>/runner/runner" --repo owner/name
+```
+
+`<plugin>` is the plugin's installed path (`claude plugin list` shows it) or a checkout's `plugins/spike-loop`. The runner's home is `~/.local/share/spike-loop/<owner>/<name>/` (or `SPIKE_LOOP_HOME`); it holds `config.yml` (the copy of `spec/workflow.yml`), `runs.log`, `runner.lock`, `control.git`, `pending/` (ADRs waiting for their feature's implement run) and `runs/` (one directory per session, deleted on success, kept on failure for reading).
+
+Other modes:
+
+- `--once refine 12`, `--once implement 12`, `--once deps`, `--once audit`: one transition, then exit. `audit` runs only this way (D20).
+- `--probe`: the P6 probe of the sandboxed session shape (a help call inside a sandbox over an empty clone, reporting the exit code, whether a `GH_TOKEN` was visible, and the hosts reached). Run it once before the first unattended session.
+- `--max-loops N`: stop after N queue passes (tests).
+
+From cron or a Pane loop, start it every few minutes with the same command: a second copy refuses to start while the first holds `runner.lock`.
+
+## Reading `runs.log`
+
+One JSON object per line: `{"kind": "run", "at": ..., "issue": 12, "skill": "implement", "cost": 1.23, "result": "Result: state:pr-open", "ok": true, "run_dir": null}`. A `cost` of `null` means the session left no cost figure (a timeout or a crash); the budget check counts it as the session cap. A `{"kind": "reset", "issue": 12}` line is written when a person has moved an issue out of `state:blocked`: the feature's spend is summed from the last reset.
+
+## When an issue is blocked
+
+The last comment on the issue says why: the rounds ran out, no progress, a cap, a timeout, a refused call, an untrusted edit, a stale claim, a rejected pull request, or a runner failure. Fix the cause (edit the spec, fix the code on the `feature/<n>-<slug>` branch, raise a cap through a merge), then remove `state:blocked` and set the state to resume from (`state:refining` or `state:ready-to-implement`). The runner writes a `reset` line and picks it up on its next pass. Never set `in-progress` by hand; if a run died, the runner releases the claim after `stale_claim_hours`.
+
+## Stopping it
+
+Send `SIGTERM` or `Ctrl-C`: the runner finishes nothing in flight (the session's own `timeout` ends it), removes its lock and exits. An issue it held is released by the stale check on the next start, or by hand with `python3 "<plugin>/scripts/gh_issue.py" release <n>`.
+
+## What the runner never does
+
+Push anything but `feature/<n>-<slug>` branches; set `state:pr-open` before the pull request exists; run git inside a clone a session has written to (it fetches the branch from the clone into its control clone, with hooks disabled, and pushes from there); merge; read an issue body or comment from someone without write permission into a session; pass `GH_TOKEN` into a session.

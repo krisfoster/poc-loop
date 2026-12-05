@@ -1,0 +1,496 @@
+"""Tests for the workflow runner and its queue (docs/async-workflow/spec.md, Tests: Queue and Runner). No model, no
+network: the GitHub CLI is tests/fake_gh.py and the session is tests/fake_workflow_claude.py.
+Run: python3 -m unittest tests.test_workflow_runner
+"""
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+PLUGIN = ROOT / "plugins" / "spike-loop"
+RUNNER = PLUGIN / "runner" / "runner.py"
+QUEUE = PLUGIN / "runner" / "queue.py"
+FAKE_GH = HERE / "fake_gh.py"
+FAKE_CLAUDE = HERE / "fake_workflow_claude.py"
+MARKER = "<!-- spike-loop -->"
+sys.path.insert(0, str(PLUGIN / "runner"))
+sys.path.insert(0, str(PLUGIN / "scripts"))
+import queue as queue_mod  # noqa: E402
+import runner as runner_mod  # noqa: E402
+
+CONFIG = """rounds: 3
+no_progress_rounds: 2
+max_turns: 60
+max_budget_usd_per_session: 4
+max_budget_usd_per_feature: 10
+session_timeout_minutes: 60
+stale_claim_hours: 24
+poll_seconds: 0
+deps_interval_hours: 24
+audit_max_issues: 10
+max_checks: 8
+default_branch: main
+refine_model: sonnet
+implement_model: sonnet
+deps_auto_merge: false
+runner_id: test-runner
+customer_facing_epics:
+allowed_commands:
+  - ./verify.sh
+  - uv run
+"""
+
+BODY = "## Goal\nx\n\n## Scope (in and out)\nx\n\n## Acceptance\n- `./verify.sh` exits 0\n\n## Design\n- `api`\n\n## Constitution rules\nP1.1\n\n## Done when\nDone.\n\n## Questions\nnone\n\n## Rounds\n"
+
+
+def issue(number, title="Add health", labels=("feature", "priority:medium"), author="kris", comments=(), events=(),
+          blocked_by=(), created="2026-12-01T10:00:00Z", state="open"):
+    return {"number": number, "id": number * 10, "title": title, "body": BODY, "state": state, "user": {"login": author},
+            "labels": [{"name": lab} for lab in labels], "assignees": [], "comments": list(comments), "events": list(events),
+            "sub_issues": [], "parent": None, "blocked_by": list(blocked_by), "editors": [], "created_at": created}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        shim = self.bin / "gh"
+        shim.write_text("#!/bin/sh\nexec python3 '%s' \"$@\"\n" % FAKE_GH)
+        shim.chmod(shim.stat().st_mode | stat.S_IEXEC)
+        self.state_file = self.tmp / "state.json"
+        self.log_file = self.tmp / "calls.log"
+        self.home = self.tmp / "home"
+        self.origin = self.tmp / "origin.git"
+        self.make_origin(CONFIG)
+
+    def tearDown(self):
+        shutil.rmtree(str(self.tmp), ignore_errors=True)
+
+    def git(self, *args, cwd):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"] + list(args),
+                              cwd=str(cwd), capture_output=True, text=True, check=True)
+
+    def make_origin(self, config):
+        work = Path(tempfile.mkdtemp(dir=str(self.tmp), prefix="seed-"))
+        self.git("init", "-q", "-b", "main", cwd=work)
+        (work / "spec").mkdir()
+        (work / "spec" / "workflow.yml").write_text(config)
+        (work / "spec" / "PROJECT.md").write_text("# Project\n")
+        (work / "README.md").write_text("seed\n")
+        self.git("add", "-A", cwd=work)
+        self.git("commit", "-q", "-m", "seed", cwd=work)
+        self.git("clone", "-q", "--bare", str(work), str(self.origin), cwd=self.tmp)
+
+    def state(self, issues=None, **extra):
+        base = {"repo": "octo/demo", "user": {"login": "kris"}, "next_id": 900,
+                "permissions": {"kris": "admin", "wendy": "write", "rita": "read"},
+                "issues": {str(i["number"]): i for i in (issues or [])}, "pulls": [], "alerts": [], "labels": []}
+        base.update(extra)
+        self.state_file.write_text(json.dumps(base))
+
+    def current(self):
+        return json.loads(self.state_file.read_text())
+
+    def env(self, path_extra=(), mode="converge", token="dummy-token"):
+        dirs = [str(self.bin)] + list(path_extra)
+        for tool in ("python3", "git", "gitleaks"):
+            where = shutil.which(tool)
+            if where and os.path.dirname(where) not in dirs:
+                dirs.append(os.path.dirname(where))
+        env = {"PATH": os.pathsep.join(dirs), "HOME": str(self.tmp), "FAKE_GH_STATE": str(self.state_file),
+               "FAKE_GH_LOG": str(self.log_file), "FAKE_WF_MODE": mode}
+        if token:
+            env["GH_TOKEN"] = token
+        return env
+
+    def run_runner(self, *args, mode="converge", env=None, timeout=120):
+        cmd = [sys.executable, str(RUNNER), "--repo", "octo/demo", "--home", str(self.home), "--remote", str(self.origin),
+               "--unsandboxed-ok", "--claude", "%s %s --mode %s" % (sys.executable, FAKE_CLAUDE, mode), "--plugin-dir", str(PLUGIN)] + list(args)
+        r = subprocess.run(cmd, cwd=str(self.tmp), env=env or self.env(mode=mode), capture_output=True, text=True, timeout=timeout)
+        return r.returncode, r.stdout, r.stderr
+
+    def runs_log(self):
+        p = self.home / "runs.log"
+        return [json.loads(l) for l in p.read_text().splitlines() if l.strip()] if p.exists() else []
+
+    def seen(self):
+        runs = list((self.home / "runs").glob("*/seen.json")) if (self.home / "runs").exists() else []
+        return json.loads(runs[0].read_text()) if runs else None
+
+
+@unittest.skipUnless(shutil.which("gitleaks"), "gitleaks not installed")
+class RunnerRefusals(Base):
+    def test_refuses_with_caps_unset(self):
+        shutil.rmtree(str(self.origin))
+        self.make_origin(CONFIG.replace("max_budget_usd_per_feature: 10", "max_budget_usd_per_feature: unset"))
+        self.state([issue(12)])
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 2)
+        self.assertIn("unset", out)
+        self.assertEqual(self.runs_log(), [])
+        self.assertFalse((self.home / "runner.lock").exists())
+
+    def test_refuses_with_a_live_lock_and_runs_after_a_dead_one(self):
+        self.state([])
+        self.home.mkdir(parents=True)
+        (self.home / "runner.lock").write_text(str(os.getpid()))
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 2)
+        self.assertIn("another runner", out)
+        (self.home / "runner.lock").write_text("999999")
+        (self.home / "runs.log").write_text(json.dumps({"kind": "run", "at": queue_mod.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                                       "issue": None, "skill": "deps", "cost": 0.1, "result": "Result: none", "ok": True}) + "\n")
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("next: idle", out)
+
+    def test_refuses_without_gitleaks(self):
+        self.state([])
+        env = self.env()
+        env["PATH"] = os.pathsep.join(d for d in env["PATH"].split(os.pathsep) if not os.path.exists(os.path.join(d, "gitleaks")))
+        rc, out, _ = self.run_runner("--max-loops", "1", env=env)
+        self.assertEqual(rc, 2)
+        self.assertIn("gitleaks", out)
+
+    def test_refuses_without_a_token(self):
+        self.state([])
+        rc, out, _ = self.run_runner("--max-loops", "1", env=self.env(token=""))
+        self.assertEqual(rc, 2)
+        self.assertIn("token", out)
+
+
+@unittest.skipUnless(shutil.which("gitleaks"), "gitleaks not installed")
+class RunnerTransitions(Base):
+    def test_refine_run_end_to_end(self):
+        self.state([issue(12)])
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("next: refine 12", out)
+        iss = self.current()["issues"]["12"]
+        names = [lab["name"] for lab in iss["labels"]]
+        self.assertIn("state:ready-to-implement", names)
+        self.assertNotIn("in-progress", names)  # claimed, then released
+        bodies = [c["body"] for c in iss["comments"]]
+        self.assertTrue(any("Claimed by spike-loop (test-runner)" in b for b in bodies))
+        self.assertTrue(all(MARKER in b for b in bodies))
+        self.assertIn("refined", iss["body"])
+        seen = self.seen()
+        self.assertIsNone(seen)  # the run directory is deleted on success
+        log = self.runs_log()
+        self.assertEqual((log[-1]["issue"], log[-1]["skill"], log[-1]["cost"], log[-1]["ok"]), (12, "refine", 0.25, True))
+        self.assertEqual(log[-1]["result"], "Result: state:ready-to-implement")
+        self.assertTrue((self.home / "pending" / "12" / "adr" / "0001-choice.md").exists())
+        self.assertEqual((self.home / "config.yml").read_text(), CONFIG)
+
+    def test_session_environment_holds_no_token_and_runs_in_the_clone(self):
+        self.state([issue(12)])
+        rc, out, _ = self.run_runner("--max-loops", "1", mode="noresult")  # keeps the run directory
+        self.assertEqual(rc, 0, out)
+        seen = self.seen()
+        self.assertIsNotNone(seen)
+        self.assertNotIn("GH_TOKEN", seen["env_names"])
+        self.assertNotIn("FAKE_GH_STATE", seen["env_names"])
+        self.assertIn("GIT_AUTHOR_NAME", seen["env_names"])
+        self.assertTrue(Path(seen["cwd"]).resolve().as_posix().startswith((self.home / "runs").resolve().as_posix()))
+        self.assertTrue(seen["cwd"].endswith("/clone"))
+        self.assertEqual(seen["branch"], "main")
+        self.assertTrue(seen["inbox_exists"])
+        argv = seen["argv"]
+        self.assertIn("--permission-mode", argv)
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "dontAsk")
+        self.assertEqual(argv[argv.index("--max-budget-usd") + 1], "4.0")
+        self.assertEqual(argv[argv.index("--max-turns") + 1], "60")
+        self.assertEqual(argv[argv.index("--model") + 1], "sonnet")
+        self.assertTrue(argv[argv.index("-p") + 1].startswith("/spike-loop:refine 12 --inbox "))
+
+    def test_no_result_blocks_releases_and_keeps_the_run_directory(self):
+        self.state([issue(12)])
+        rc, out, _ = self.run_runner("--max-loops", "1", mode="noresult")
+        self.assertEqual(rc, 0, out)
+        iss = self.current()["issues"]["12"]
+        names = [lab["name"] for lab in iss["labels"]]
+        self.assertIn("state:blocked", names)
+        self.assertNotIn("in-progress", names)
+        self.assertIn("without a result", iss["comments"][-1]["body"])
+        log = self.runs_log()
+        self.assertFalse(log[-1]["ok"])
+        self.assertTrue(log[-1]["run_dir"])
+
+    def test_crash_blocks_with_the_output_in_a_fence(self):
+        self.state([issue(12)])
+        rc, out, _ = self.run_runner("--max-loops", "1", mode="crash")
+        self.assertEqual(rc, 0, out)
+        iss = self.current()["issues"]["12"]
+        self.assertIn("state:blocked", [lab["name"] for lab in iss["labels"]])
+        self.assertIn("exit 1", iss["comments"][-1]["body"])
+        self.assertIsNone(self.runs_log()[-1]["cost"])
+
+    def test_timeout_blocks(self):
+        shutil.rmtree(str(self.origin))
+        self.make_origin(CONFIG.replace("session_timeout_minutes: 60", "session_timeout_minutes: 0.03"))
+        self.state([issue(12)])
+        rc, out, _ = self.run_runner("--max-loops", "1", mode="sleep", timeout=180)
+        self.assertEqual(rc, 0, out)
+        iss = self.current()["issues"]["12"]
+        self.assertIn("state:blocked", [lab["name"] for lab in iss["labels"]])
+        self.assertIn("timeout", iss["comments"][-1]["body"])
+
+    def test_implement_pushes_only_the_feature_branch_and_opens_the_pr(self):
+        self.state([issue(12, labels=("feature", "priority:high", "state:ready-to-implement"))])
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("next: implement 12", out)
+        branches = subprocess.run(["git", "branch", "--list"], cwd=str(self.origin), capture_output=True, text=True).stdout
+        self.assertIn("feature/12-add-health", branches)
+        st = self.current()
+        self.assertEqual(len(st["pulls"]), 1)
+        pr = st["pulls"][0]
+        self.assertEqual((pr["head"]["ref"], pr["base"]["ref"]), ("feature/12-add-health", "main"))
+        self.assertIn("Fixes #12", pr["body"])
+        names = [lab["name"] for lab in st["issues"]["12"]["labels"]]
+        self.assertIn("state:pr-open", names)
+        self.assertNotIn("in-progress", names)
+        calls = [json.loads(l) for l in self.log_file.read_text().splitlines()]
+        pulls_post = [c for c in calls if c["argv"][0] == "api" and c["argv"][1].endswith("/pulls") and "POST" in c["argv"]]
+        states = [c for c in calls if "state:pr-open" in json.dumps(c)]
+        self.assertTrue(pulls_post and states)
+        self.assertLess(calls.index(pulls_post[0]), calls.index(states[0]))  # the PR exists before the state is set
+
+    def test_implement_reuses_an_existing_branch(self):
+        work = self.tmp / "w"
+        self.git("clone", "-q", str(self.origin), str(work), cwd=self.tmp)
+        self.git("checkout", "-q", "-b", "feature/12-add-health", cwd=work)
+        (work / "earlier.txt").write_text("from a blocked run\n")
+        self.git("add", "-A", cwd=work)
+        self.git("commit", "-q", "-m", "earlier", cwd=work)
+        self.git("push", "-q", "origin", "feature/12-add-health", cwd=work)
+        self.state([issue(12, labels=("feature", "priority:high", "state:ready-to-implement"))])
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 0, out)
+        files = subprocess.run(["git", "ls-tree", "--name-only", "feature/12-add-health"], cwd=str(self.origin),
+                               capture_output=True, text=True).stdout.split()
+        self.assertIn("earlier.txt", files)
+        self.assertIn("built.txt", files)
+
+    def test_implement_blocked_pushes_nothing(self):
+        self.state([issue(12, labels=("feature", "priority:high", "state:ready-to-implement"))])
+        rc, out, _ = self.run_runner("--max-loops", "1", mode="blocked")
+        self.assertEqual(rc, 0, out)
+        branches = subprocess.run(["git", "branch", "--list"], cwd=str(self.origin), capture_output=True, text=True).stdout
+        self.assertNotIn("feature/", branches)
+        st = self.current()
+        self.assertEqual(st["pulls"], [])
+        self.assertIn("state:blocked", [lab["name"] for lab in st["issues"]["12"]["labels"]])
+
+    def test_a_branch_that_is_not_the_feature_branch_is_never_pushed(self):
+        self.state([issue(12, labels=("feature", "priority:high", "state:ready-to-implement"))])
+        rc, out, _ = self.run_runner("--max-loops", "1", mode="badbranch")
+        self.assertEqual(rc, 0, out)
+        main_before = subprocess.run(["git", "rev-parse", "main"], cwd=str(self.origin), capture_output=True, text=True).stdout
+        st = self.current()
+        self.assertEqual(st["pulls"], [])
+        self.assertIn("state:blocked", [lab["name"] for lab in st["issues"]["12"]["labels"]])
+        self.assertIn("not this issue's feature branch", st["issues"]["12"]["comments"][-1]["body"])
+        self.assertTrue(main_before)
+
+    def test_caps_come_from_the_default_branch_not_the_clone(self):
+        self.state([issue(12), issue(13, created="2026-12-02T10:00:00Z")])
+        rc, out, _ = self.run_runner("--max-loops", "2", mode="editcaps")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual((self.home / "config.yml").read_text(), CONFIG)
+        seen_args = [json.loads(l) for l in self.log_file.read_text().splitlines()]
+        self.assertTrue(seen_args)
+
+    def test_untrusted_body_is_blocked_without_a_session(self):
+        self.state([issue(12, author="rita")])
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 0, out)
+        iss = self.current()["issues"]["12"]
+        self.assertIn("state:blocked", [lab["name"] for lab in iss["labels"]])
+        self.assertIn("rita", iss["comments"][-1]["body"])
+        self.assertNotIn("in-progress", [lab["name"] for lab in iss["labels"]])
+        self.assertIsNone(self.seen())
+        self.assertEqual(self.runs_log()[-1]["result"], "Result: untrusted")
+
+    def test_deps_runs_on_the_interval_and_opens_issues(self):
+        self.state([], alerts=[{"number": 1, "state": "open", "security_advisory": {"severity": "high", "summary": "x"},
+                                "dependency": {"manifest_path": "uv.lock", "package": {"name": "pytest"}}}])
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("next: deps", out)
+        st = self.current()
+        opened = [i for i in st["issues"].values() if i["title"] == "Bump something"]
+        self.assertEqual(len(opened), 1)
+        self.assertEqual(sorted(lab["name"] for lab in opened[0]["labels"]), ["dependencies", "priority:high"])
+        log = self.runs_log()
+        self.assertEqual([e["skill"] for e in log if e["kind"] == "run"], ["deps"])
+        self.assertIsNone(log[-1]["issue"])
+        # the next pass refines the opened issue rather than running deps again
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertIn("next: refine %d" % opened[0]["number"], out)
+
+
+class QueueTests(Base):
+    def gh(self):
+        os.environ.update({k: v for k, v in self.env().items() if k.startswith("FAKE_GH")})
+        os.environ["PATH"] = self.env()["PATH"]
+        import gh_issue
+        return gh_issue.Gh("octo/demo")
+
+    def cfg(self):
+        from spec_lint import read_config
+        p = self.tmp / "cfg.yml"
+        p.write_text(CONFIG)
+        return read_config(str(p))
+
+    def run_queue(self, mode, log=None):
+        args = [sys.executable, str(QUEUE), mode, "--root", str(self.tmp), "--config", str(self.tmp / "cfg.yml"), "--repo", "octo/demo"]
+        if log:
+            args += ["--log", str(log)]
+        (self.tmp / "cfg.yml").write_text(CONFIG)
+        r = subprocess.run(args, env=self.env(), capture_output=True, text=True, timeout=120)
+        return r.returncode, r.stdout
+
+    def test_pick_order_priority_then_state_then_age(self):
+        self.state([
+            issue(1, title="old low refining", labels=("feature", "priority:low", "state:refining"), created="2026-11-01T00:00:00Z"),
+            issue(2, title="high ready", labels=("feature", "priority:high", "state:ready-to-implement"), created="2026-12-01T00:00:00Z"),
+            issue(3, title="high untriaged", labels=("bug", "priority:high"), created="2026-10-01T00:00:00Z"),
+            issue(4, title="epic", labels=("epic", "priority:critical")),
+            issue(5, title="no priority", labels=("feature",)),
+            issue(6, title="blocked by 2", labels=("feature", "priority:critical", "state:ready-to-implement"), blocked_by=[2]),
+            issue(7, title="held", labels=("feature", "priority:critical", "state:refining", "in-progress"),
+                  events=[{"event": "labeled", "label": {"name": "in-progress"}, "created_at": queue_mod.now().strftime("%Y-%m-%dT%H:%M:%SZ")}])])
+        rc, out = self.run_queue("status")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("next: implement 2", out.splitlines()[-1])
+        self.assertIn("untriaged:", out)
+        self.assertIn("(in-progress)", out)
+        self.assertIn("blocked by #2", out)
+        # status changes nothing
+        self.assertEqual([lab["name"] for lab in self.current()["issues"]["7"]["labels"]], ["feature", "priority:critical", "state:refining", "in-progress"])
+
+    def test_needs_human_is_picked_only_with_an_answer(self):
+        q = "Questions for a person:\n1. Which? Default: a\n" + MARKER
+        self.state([issue(12, labels=("feature", "priority:high", "state:needs-human"),
+                          comments=[{"id": 1, "user": {"login": "kris"}, "body": q, "created_at": "2026-12-02T10:00:00Z"}]),
+                    issue(13, labels=("feature", "priority:low", "state:refining"))])
+        rc, out = self.run_queue("status")
+        self.assertIn("next: refine 13", out)
+        st = self.current()
+        st["issues"]["12"]["comments"].append({"id": 2, "user": {"login": "wendy"}, "body": "1. b", "created_at": "2026-12-02T11:00:00Z"})
+        self.state_file.write_text(json.dumps(st))
+        rc, out = self.run_queue("status")
+        self.assertIn("next: refine 12", out)
+
+    def test_stale_claim_is_released_and_blocked_by_next_but_only_marked_by_status(self):
+        self.state([issue(12, labels=("feature", "priority:high", "state:refining", "in-progress"),
+                          events=[{"event": "labeled", "label": {"name": "in-progress"}, "created_at": "2026-01-01T00:00:00Z"}])])
+        rc, out = self.run_queue("status")
+        self.assertIn("stale: #12", out)
+        self.assertIn("in-progress", [lab["name"] for lab in self.current()["issues"]["12"]["labels"]])
+        rc, out = self.run_queue("next")
+        self.assertIn("stale: #12", out)
+        names = [lab["name"] for lab in self.current()["issues"]["12"]["labels"]]
+        self.assertNotIn("in-progress", names)
+        self.assertIn("state:blocked", names)
+        self.assertIn("older than 24", self.current()["issues"]["12"]["comments"][-1]["body"])
+        self.assertIn("next: deps", out)  # nothing else is waiting, and deps has never run
+
+    def test_claim_with_no_labeled_event_is_stale(self):
+        self.state([issue(12, labels=("feature", "priority:high", "in-progress"))])
+        rc, out = self.run_queue("next")
+        self.assertIn("stale: #12", out)
+        self.assertIn("state:blocked", [lab["name"] for lab in self.current()["issues"]["12"]["labels"]])
+
+    def test_closed_or_missing_pr_blocks_the_issue(self):
+        self.state([issue(12, labels=("feature", "priority:high", "state:pr-open")),
+                    issue(13, labels=("feature", "priority:high", "state:pr-open")),
+                    issue(14, labels=("feature", "priority:high", "state:pr-open"))],
+                   pulls=[{"number": 1, "body": "Fixes #12", "state": "closed", "merged_at": None},
+                          {"number": 2, "body": "Fixes #14", "state": "open", "merged_at": None}])
+        rc, out = self.run_queue("next")
+        st = self.current()
+        self.assertIn("state:blocked", [lab["name"] for lab in st["issues"]["12"]["labels"]])
+        self.assertIn("closed without a merge", st["issues"]["12"]["comments"][-1]["body"])
+        self.assertIn("state:blocked", [lab["name"] for lab in st["issues"]["13"]["labels"]])
+        self.assertIn("not found", st["issues"]["13"]["comments"][-1]["body"])
+        self.assertIn("state:pr-open", [lab["name"] for lab in st["issues"]["14"]["labels"]])
+
+    def test_feature_budget_blocks_and_a_person_s_reset_clears_it(self):
+        log = self.tmp / "runs.log"
+        lines = [{"kind": "run", "at": "2026-12-01T00:00:00Z", "issue": 12, "skill": "implement", "cost": 6.0, "result": "Result: state:blocked", "ok": True},
+                 {"kind": "run", "at": "2026-12-01T01:00:00Z", "issue": 12, "skill": "implement", "cost": None, "result": "Result: state:blocked", "ok": False}]
+        log.write_text("\n".join(json.dumps(l) for l in lines) + "\n")
+        # a person set the state back to ready: the last run was blocked, so a reset line is written and the sum restarts
+        self.state([issue(12, labels=("feature", "priority:high", "state:ready-to-implement"))])
+        rc, out = self.run_queue("next", log=log)
+        self.assertIn("reset: #12", out)
+        self.assertIn("next: implement 12", out)
+        entries = [json.loads(l) for l in log.read_text().splitlines()]
+        self.assertEqual(entries[-1]["kind"], "reset")
+        # without the reset the unknown cost counts as the session cap and the budget is spent
+        log.write_text("\n".join(json.dumps(l) for l in lines) + "\n" + json.dumps(
+            {"kind": "run", "at": "2026-12-01T02:00:00Z", "issue": 12, "skill": "implement", "cost": 1.0, "result": "Result: state:pr-open", "ok": True}) + "\n")
+        rc, out = self.run_queue("next", log=log)
+        self.assertIn("budget: #12 spent 11.00 USD of 10.00", out)
+        self.assertIn("state:blocked", [lab["name"] for lab in self.current()["issues"]["12"]["labels"]])
+
+    def test_deps_interval_and_idle(self):
+        self.state([])
+        rc, out = self.run_queue("next")
+        self.assertEqual(out.strip().splitlines()[-1], "next: deps")
+        log = self.tmp / "runs.log"
+        log.write_text(json.dumps({"kind": "run", "at": queue_mod.now().strftime("%Y-%m-%dT%H:%M:%SZ"), "issue": None,
+                                   "skill": "deps", "cost": 0.1, "result": "Result: none", "ok": True}) + "\n")
+        rc, out = self.run_queue("next", log=log)
+        self.assertEqual(out.strip().splitlines()[-1], "next: idle")
+
+    def test_states_agree_with_the_helper(self):
+        import gh_issue
+        self.assertEqual(set(queue_mod.SKILL_FOR) - {None}, set(gh_issue.STATES) - {"state:pr-open", "state:blocked"})
+
+
+class RunnerUnitTests(unittest.TestCase):
+    def test_branch_names(self):
+        self.assertEqual(runner_mod.branch_for(12, "Add a Health endpoint!"), "feature/12-add-a-health-endpoint")
+        self.assertEqual(runner_mod.branch_for(3, "x" * 100), "feature/3-" + "x" * 40)
+        self.assertEqual(runner_mod.branch_for(4, "---"), "feature/4-feature")
+
+    def test_result_parsing(self):
+        cost, sub = runner_mod.Runner.parse_result(json.dumps({"type": "result", "total_cost_usd": 0.5, "subtype": "success"}))
+        self.assertEqual((cost, sub), (0.5, "success"))
+        stream = "\n".join([json.dumps({"type": "system"}), json.dumps({"type": "result", "total_cost_usd": 1, "subtype": "error_max_turns"})])
+        self.assertEqual(runner_mod.Runner.parse_result(stream), (1.0, "error_max_turns"))
+        self.assertEqual(runner_mod.Runner.parse_result("garbage"), (None, ""))
+
+    def test_kit_hosts_and_matching(self):
+        hosts = runner_mod.kit_hosts(runner_mod.KIT)
+        self.assertIn("api.anthropic.com", hosts)
+        self.assertFalse(any("github" in h for h in hosts))
+        self.assertTrue(runner_mod.host_allowed("api.anthropic.com:443", hosts))
+        self.assertFalse(runner_mod.host_allowed("api.github.com:443", hosts))
+
+    def test_allowed_tools_add_the_first_word_of_each_command(self):
+        a = type("A", (), {"repo": "o/r", "home": None, "remote": None, "claude": None, "sbx": None, "plugin_dir": None,
+                           "default_branch": "main"})()
+        r = runner_mod.Runner.__new__(runner_mod.Runner)
+        r.cfg = {"allowed_commands": ["./verify.sh", "uv run", "npm test"]}
+        tools = r.allowed_tools()
+        self.assertIn("Bash(./verify.sh *)", tools)
+        self.assertIn("Bash(uv *)", tools)
+        self.assertIn("Bash(npm *)", tools)
+        self.assertNotIn("Bash(rm *)", tools)
+        self.assertTrue(a)
+
+
+if __name__ == "__main__":
+    unittest.main()

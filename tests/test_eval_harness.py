@@ -457,6 +457,107 @@ class RunnerTests(unittest.TestCase):
             self.assertIsNone(case, bad)
             self.assertTrue(any("hide_tools" in e for e in errs), errs)
 
+    FAKE_GH = [["sh", "-c", "mkdir -p tools && printf '#!/bin/sh\\necho fake gh\\n' > tools/gh && chmod +x tools/gh"]]
+
+    def test_env_reaches_the_session_with_placeholders_filled_and_nothing_else(self):
+        r, seen = self.run_seen(env={"SPIKE_LOOP_INBOX": "{workspace}/inbox", "SPIKE_RUN": "{run_dir}/x", "SPIKE_PLAIN": "v"},
+                                setup=[["sh", "-c", "echo \"${SPIKE_PLAIN-unset}\" > setup-env.txt"]])
+        self.assertEqual(r["status"], "ok", r.get("reason"))
+        run_dir = Path(r["workspace_kept"])
+        self.assertEqual(seen["spike_env"], {"SPIKE_LOOP_INBOX": str(run_dir / "ws" / "inbox"),
+                                             "SPIKE_RUN": str(run_dir / "x"), "SPIKE_PLAIN": "v"})
+        self.assertEqual((run_dir / "ws" / "setup-env.txt").read_text(), "unset\n")  # setup does not get them
+        self.assertTrue(seen["has_oauth_token"])  # the isolation variables are still there
+        self.assertEqual(seen["home"], str(run_dir / "home"))
+
+    def test_first_session_env_adds_to_the_case_env_for_that_session_only(self):
+        case = case_from("MODE:ok", env={"SPIKE_BOTH": "b"}, first_session={"prompt": "MODE:ok first", "allowed_tools": [],
+                                                                            "env": {"SPIKE_FIRST": "{workspace}/first"}})
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(out), True)
+        r = runner.run_once(case, 1, ROOT, self.plugin, "dummy-token", out, EVALS / "fixtures",
+                            claude_cmd=(sys.executable, str(FAKE)), keep=True)
+        self.addCleanup(shutil.rmtree, r["workspace_kept"], True)
+        self.assertEqual(r["status"], "ok", r.get("reason"))
+        ws = Path(r["workspace_kept"]) / "ws"
+        sessions = [json.loads(l) for l in (ws / "env.log").read_text().splitlines()]
+        self.assertEqual([s["prompt"] for s in sessions], ["MODE:ok first", "MODE:ok"])
+        self.assertEqual(sessions[0]["spike_env"], {"SPIKE_BOTH": "b", "SPIKE_FIRST": str(ws / "first")})
+        self.assertEqual(sessions[1]["spike_env"], {"SPIKE_BOTH": "b"})
+
+    def test_env_is_validated_at_load(self):
+        path = str(EVALS / "cases" / "poc-log" / "basic.json")
+        for bad, field in ((["A=b"], "env"), ({"lower": "x"}, "env.lower"), ({"1X": "x"}, "env.1X"), ({"A-B": "x"}, "env.A-B"),
+                           ({"SPIKE_OK": 3}, "env.SPIKE_OK"), ({"PATH": "/x"}, "env.PATH"), ({"HOME": "/x"}, "env.HOME"),
+                           ({"CLAUDE_CONFIG_DIR": "/x"}, "env.CLAUDE_CONFIG_DIR"), ({"XDG_CONFIG_HOME": "/x"}, "env.XDG_CONFIG_HOME"),
+                           ({"CLAUDE_CODE_OAUTH_TOKEN": "t"}, "env.CLAUDE_CODE_OAUTH_TOKEN"),
+                           ({"ANTHROPIC_API_KEY": "k"}, "env.ANTHROPIC_API_KEY"), ({"CLAUDE_MODEL": "m"}, "env.CLAUDE_MODEL"),
+                           ({"ANTHROPIC_BASE_URL": "u"}, "env.ANTHROPIC_BASE_URL")):
+            case, errs = cases_mod.validate(dict(GOOD, env=bad), path, EVALS / "fixtures")
+            self.assertIsNone(case, bad)
+            self.assertTrue(any("'%s'" % field in e for e in errs), (bad, errs))
+        # The same rules under first_session.env, and a good case keeps its values untouched until the run.
+        case, errs = cases_mod.validate(dict(GOOD, first_session={"prompt": "x", "allowed_tools": [], "env": {"CLAUDE_X": "1"}}),
+                                        path, EVALS / "fixtures")
+        self.assertIsNone(case)
+        self.assertTrue(any("'first_session.env.CLAUDE_X'" in e for e in errs), errs)
+        case, errs = cases_mod.validate(dict(GOOD, env={"SPIKE_LOOP_INBOX": "{workspace}/in", "GH_HOST": "example.test"}),
+                                        path, EVALS / "fixtures")
+        self.assertEqual(errs, [])
+        self.assertEqual(case.env, {"SPIKE_LOOP_INBOX": "{workspace}/in", "GH_HOST": "example.test"})
+        self.assertEqual(case_from("MODE:ok").env, {})
+
+    def test_path_prepend_puts_the_directory_first_and_its_command_is_the_one_found(self):
+        r, seen = self.run_seen(setup=self.FAKE_GH, path_prepend="tools")
+        self.assertEqual(r["status"], "ok", r.get("reason"))
+        tools = Path(r["workspace_kept"]) / "ws" / "tools"
+        self.assertEqual(seen["path"].split(os.pathsep)[0], str(tools))
+        self.assertEqual(seen["gh_path"], str(tools / "gh"))
+        self.assertTrue(seen["git_found"])  # the rest of the PATH is still there
+        self.assertEqual(r["path_prepend"], str(tools))
+        self.assertEqual(subprocess.run([str(tools / "gh")], capture_output=True, text=True).stdout, "fake gh\n")
+
+    @unittest.skipUnless(shutil.which("python3"), "python3 needed")
+    def test_path_prepend_composes_with_hide_tools(self):
+        r, seen = self.run_seen(setup=self.FAKE_GH, path_prepend="tools", hide_tools=["python3"])
+        self.assertEqual(r["status"], "ok", r.get("reason"))
+        run_dir = Path(r["workspace_kept"])
+        self.assertEqual(seen["path"].split(os.pathsep), [str(run_dir / "ws" / "tools"), str(run_dir / "home" / "bin")])
+        self.assertEqual(seen["gh_path"], str(run_dir / "ws" / "tools" / "gh"))
+        self.assertFalse(seen["python3_found"])
+        self.assertTrue(seen["git_found"])
+        self.assertEqual(r["hidden_tools"], ["python3"])
+
+    def test_path_prepend_in_a_sandbox_comes_before_the_image_path(self):
+        env = runner.prepend_path({"PATH": "/host/bin"}, "/runs/x/ws/tools", object(), hidden=False)
+        self.assertEqual(env, "/runs/x/ws/tools" + os.pathsep + runner.sandbox_mod.SBX_PATH)
+        env = runner.prepend_path({"PATH": "/runs/x/home/bin"}, "/runs/x/ws/tools", object(), hidden=True)
+        self.assertEqual(env, "/runs/x/ws/tools" + os.pathsep + "/runs/x/home/bin")
+        self.assertEqual(runner.prepend_path({"PATH": "/host/bin"}, "/w/tools", None, hidden=False), "/w/tools" + os.pathsep + "/host/bin")
+
+    def test_a_missing_path_prepend_directory_is_a_harness_failure(self):
+        case = case_from("MODE:ok", path_prepend="tools")
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(out), True)
+        r = runner.run_once(case, 1, ROOT, self.plugin, "dummy-token", out, EVALS / "fixtures",
+                            claude_cmd=(sys.executable, str(FAKE)), keep=True)
+        self.addCleanup(shutil.rmtree, r["workspace_kept"], True)
+        self.assertEqual((r["status"], r["passed"]), ("harness_failure", False))
+        self.assertIn("path_prepend", r["reason"])
+        self.assertIn("tools", r["reason"])
+        self.assertFalse((Path(r["workspace_kept"]) / "ws" / "seen.json").exists())  # no session was started
+
+    def test_path_prepend_is_validated(self):
+        path = str(EVALS / "cases" / "poc-log" / "basic.json")
+        for bad in ("/usr/bin", "../tools", "tools/../..", " ", ["tools"], 3):
+            case, errs = cases_mod.validate(dict(GOOD, path_prepend=bad), path, EVALS / "fixtures")
+            self.assertIsNone(case, bad)
+            self.assertTrue(any("'path_prepend'" in e for e in errs), errs)
+        case, errs = cases_mod.validate(dict(GOOD, path_prepend="fake/bin"), path, EVALS / "fixtures")
+        self.assertEqual(errs, [])
+        self.assertEqual(case.path_prepend, "fake/bin")
+        self.assertEqual(case_from("MODE:ok").path_prepend, "")
+
     def test_plugin_copy_has_only_plugin_dirs(self):
         top = {p.name for p in self.plugin.iterdir()}
         self.assertIn("skills", top)

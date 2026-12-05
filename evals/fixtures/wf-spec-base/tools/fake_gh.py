@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+import urllib.parse
 from datetime import datetime, timezone
 
 
@@ -135,6 +136,12 @@ def rest(state, path, method, body):
         return (state.get("rules") or {}).get(parts[2], [])
     if rel == "labels" and method == "GET":
         return state.get("labels", [])
+    if rel.startswith("labels/") and method == "GET":
+        name = urllib.parse.unquote(rel[len("labels/"):])
+        for lab in state.get("labels", []):
+            if lab.get("name") == name:
+                return lab
+        fail("gh: Not Found (HTTP 404): label %s" % name)
     if rel == "labels" and method == "POST":
         state.setdefault("labels", []).append(body)
         return body

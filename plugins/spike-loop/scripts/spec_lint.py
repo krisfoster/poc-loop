@@ -36,9 +36,15 @@ Sections = Dict[str, List[str]]
 
 def read_config(path: str) -> Dict[str, object]:
     """workflow.yml as a flat mapping: `key: value` gives a string, `key:` followed by `  - item` lines a list."""
+    return parse_config(Path(path).read_text(encoding="utf-8"))
+
+
+def parse_config(text: str) -> Dict[str, object]:
+    """The one parser of workflow.yml text, shared by spec_lint, queue.py, runner.py and phase.py (R.5 G5). A UTF-8
+    byte order mark is ignored; an indented `key: value` under a list is not a mapping and is skipped."""
     out: Dict[str, object] = {}
     current: Optional[str] = None
-    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+    for raw in text.lstrip("﻿").splitlines():
         line = raw.split(" #", 1)[0].rstrip() if " #" in raw else raw.rstrip()
         if not line.strip() or line.lstrip().startswith("#"):
             continue
@@ -47,7 +53,7 @@ def read_config(path: str) -> Dict[str, object]:
             if isinstance(items, list):
                 items.append(line.strip()[2:].strip().strip("'\""))
             continue
-        if ":" not in line:
+        if ":" not in line or line.startswith((" ", "\t")):
             continue
         key, value = line.split(":", 1)
         value = value.strip()

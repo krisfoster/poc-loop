@@ -142,9 +142,17 @@ class Runner:
             self.git("clone", "--bare", "--quiet", self.remote, self.control)
         self.refresh()
 
+    def branch_name(self, name: object) -> str:
+        """A branch name from the config or the arguments, refused unless git accepts it (R.5 G12: a name starting
+        with `-` would be read as an option by `git show`)."""
+        text = str(name or "")
+        if not text or text.startswith("-") or self.git("check-ref-format", "--branch", text, cwd=self.control, check=False).returncode != 0:
+            raise Refused("default_branch %r is not a valid branch name" % text)
+        return text
+
     def refresh(self) -> None:
         self.git("fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/heads/*", cwd=self.control)
-        default = str(self.cfg.get("default_branch") or self.a.default_branch or "main")
+        default = self.branch_name(self.cfg.get("default_branch") or self.a.default_branch or "main")
         r = self.git("show", "%s:spec/workflow.yml" % default, cwd=self.control, check=False)
         if r.returncode != 0:
             raise Refused("spec/workflow.yml is not on %s: run /spike-loop:setup and merge it" % default)
@@ -156,10 +164,12 @@ class Runner:
                 float(str(self.cfg.get(key)))
             except (TypeError, ValueError):
                 raise Refused("%s is unset in spec/workflow.yml; set both dollar caps before running unattended" % key)
+        self.branch_name(self.cfg.get("default_branch") or default)
         # The phase guide on the default branch (docs/async-workflow/orchestrators.md, section 3): the runner works
-        # only on a wired project, and the markers it reads are the branch's, never a checkout's.
+        # only on a wired project, and the markers it reads are the branch's, never a checkout's. A reopened design
+        # keeps `next: queue` when the rest is wired, and the runner keeps going (D49).
         phase, nxt, because = phase_mod.evaluate(lambda rel: self.show(default, rel), self.repo_labels())
-        if phase != "wired":
+        if nxt != "queue":
             raise Refused("the default branch %s is not wired for the workflow (phase %s): %s. Next: %s" % (default, phase, because, nxt))
 
     def show(self, branch: str, rel: str) -> Optional[str]:
@@ -167,13 +177,15 @@ class Runner:
         return r.stdout if r.returncode == 0 else None
 
     def repo_labels(self) -> Optional[List[str]]:
+        """[state label] when the repository has it, [] when GitHub says it does not exist, None when that could
+        not be checked (R.5 G9: one label looked up by name, never a page of the label list)."""
         try:
-            data = self.gh.api(self.gh.path("labels?per_page=100"))
-        except gh_issue.GhError:
-            return None
-        if not isinstance(data, list):
-            return None
-        return [str(d.get("name")) for d in data if isinstance(d, dict)]
+            data = self.gh.api(self.gh.path("labels/%s" % phase_mod.STATE_LABEL))
+        except gh_issue.GhError as exc:
+            return [] if "404" in str(exc) else None
+        if isinstance(data, dict) and data.get("name") == phase_mod.STATE_LABEL:
+            return [phase_mod.STATE_LABEL]
+        return None
 
     def network_enforced(self) -> Optional[bool]:
         try:

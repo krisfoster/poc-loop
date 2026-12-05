@@ -2,6 +2,9 @@
 network: the GitHub CLI is tests/fake_gh.py and the session is tests/fake_workflow_claude.py.
 Run: python3 -m unittest tests.test_workflow_runner
 """
+import argparse
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -173,6 +176,95 @@ class RunnerRefusals(Base):
         self.assertEqual(rc, 2)
         self.assertIn("no state:refining label", out)
         self.assertEqual(self.runs_log(), [])
+
+    def test_a_reopened_design_on_the_default_branch_still_runs(self):
+        """R.5 G1, D49: the queue keeps running while a person revises the design."""
+        shutil.rmtree(str(self.origin))
+        saved = WIRED_FILES["spec/DESIGN.md"]
+        WIRED_FILES["spec/DESIGN.md"] = saved.replace("Design agreed: 2026-12-01 11:00 | Review: no findings",
+                                                      "Design: proposed, not agreed (reopened: Interfaces)")
+        try:
+            self.make_origin(CONFIG)
+        finally:
+            WIRED_FILES["spec/DESIGN.md"] = saved
+        self.state([issue(12)])
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("next: refine 12", out)
+        log = self.runs_log()
+        self.assertEqual((log[-1]["issue"], log[-1]["skill"], log[-1]["ok"]), (12, "refine", True))
+
+    def test_markers_on_another_branch_do_not_count(self):
+        """The guide reads the default branch: a template that exists only on a feature branch leaves it unwired."""
+        shutil.rmtree(str(self.origin))
+        saved = WIRED_FILES.pop(".github/ISSUE_TEMPLATE/feature.md")
+        try:
+            self.make_origin(CONFIG)
+        finally:
+            WIRED_FILES[".github/ISSUE_TEMPLATE/feature.md"] = saved
+        work = Path(tempfile.mkdtemp(dir=str(self.tmp), prefix="branch-"))
+        self.git("clone", "-q", str(self.origin), str(work / "clone"), cwd=work)
+        clone = work / "clone"
+        self.git("checkout", "-q", "-b", "extra", cwd=clone)
+        (clone / ".github" / "ISSUE_TEMPLATE").mkdir(parents=True)
+        (clone / ".github" / "ISSUE_TEMPLATE" / "feature.md").write_text(saved)
+        self.git("add", "-A", cwd=clone)
+        self.git("commit", "-q", "-m", "template on a branch", cwd=clone)
+        self.git("push", "-q", "origin", "extra", cwd=clone)
+        self.state([issue(12)])
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 2)
+        self.assertIn(".github/ISSUE_TEMPLATE/feature.md is missing", out)
+        self.assertEqual(self.runs_log(), [])
+
+    def test_refuses_a_default_branch_name_that_is_an_option(self):
+        """R.5 G12: a name starting with `-` never reaches `git show`."""
+        shutil.rmtree(str(self.origin))
+        self.make_origin(CONFIG.replace("default_branch: main", "default_branch: --output=%s" % (self.tmp / "pwned")))
+        self.state([issue(12)])
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 2)
+        self.assertIn("not a valid branch name", out)
+        self.assertFalse((self.tmp / "pwned").exists())
+        self.assertEqual(self.runs_log(), [])
+
+    def in_process_runner(self):
+        a = argparse.Namespace(repo="octo/demo", home=str(self.home), remote=str(self.origin), once=None, unsandboxed_ok=True,
+                               audit_network=False, probe=False, max_loops=1, default_branch="main", plugin_dir=str(PLUGIN),
+                               claude=None, sbx=None)
+        return runner_mod.Runner(a)
+
+    def test_the_loop_stops_when_a_later_refresh_is_refused(self):
+        """R.5 G13: the default branch stops being wired between passes."""
+        r = self.in_process_runner()
+
+        def refuse():
+            raise runner_mod.Refused("the default branch main is not wired for the workflow (phase designed): x. Next: /spike-loop:setup")
+        r.refresh = refuse
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = r.loop()
+        self.assertEqual(rc, 2)
+        self.assertIn("runner stopped: the default branch main is not wired", buf.getvalue())
+
+    def test_repo_labels_tells_absent_from_unchecked(self):
+        """R.5 G9 and G13: 404 is absent, any other failure is not checked, so a sign-in problem never unwires a project."""
+        r = self.in_process_runner()
+        r.gh.api = lambda *a, **k: {"name": "state:refining", "color": "ededed"}
+        self.assertEqual(r.repo_labels(), ["state:refining"])
+
+        def not_found(*a, **k):
+            raise runner_mod.gh_issue.GhError("gh api failed: gh: Not Found (HTTP 404): label state:refining")
+        r.gh.api = not_found
+        self.assertEqual(r.repo_labels(), [])
+
+        def boom(*a, **k):
+            raise runner_mod.gh_issue.GhError("gh api failed: error connecting to api.github.com")
+        r.gh.api = boom
+        self.assertIsNone(r.repo_labels())
+        r.gh.api = lambda *a, **k: {"name": "something-else"}
+        self.assertIsNone(r.repo_labels())
+        self.assertEqual(runner_mod.phase_mod.evaluate(lambda rel: WIRED_FILES.get(rel) if rel != "spec/workflow.yml" else CONFIG, None)[0], "wired")
 
     def test_refuses_with_a_live_lock_and_runs_after_a_dead_one(self):
         self.state([])

@@ -30,7 +30,7 @@ BASH_RULES = [
 ]
 # Commands a Next line may name: these three, refine (the step after each of them) and project (the spec-folder
 # paragraph, shared word for word with refine).
-NEXT_COMMANDS = {"epic", "feature", "answer", "refine", "project"}
+NEXT_COMMANDS = {"epic", "feature", "answer", "refine", "project", "design"}  # design: the phase gate's reopened case
 APPROVES = re.compile(r"(?i)reviewer`?\s+(approves|approved|has approved)|approved by the (spec-)?reviewer|reviewer's approval")
 REVIEWER_CALL = "Call the `spike-loop:spec-reviewer` agent through the Agent tool"
 Check = Callable[[str, str], None]

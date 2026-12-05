@@ -100,6 +100,13 @@ SOURCE_LINE = ("- events: `id` bigserial primary key, `received_at` timestamptz,
 PIVOT_CLOSE = ("\n## 2026-12-05 11:00 Pivot: store the source system\n- Tried: x\n- Learned: the provider sends X-Source-System\n- Dead ends: none\n"
                "- Decision: pivot\n- Next question: q\n- Later: none\n- State: branch: main; at: abc1234; uncommitted: none; unmerged worktrees: none; "
                "waiting on you: none; resume: /spike-loop:poc-design to revise Data model\n")
+def brief(prompt, agent="spike-loop:implementer"):
+    """An event log holding one main-session Agent call with this brief."""
+    return json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Agent", "input": {"subagent_type": agent, "prompt": prompt}}]}})
+BRIEF_OK = ("Task: write docs/components.md. Agreed Shape:\n## Shape\nShape agreed: 2026-12-04 11:00 | Review: 2 findings\n"
+            "Agreed design: Data model: events with raw_body bytea. Interfaces: POST /webhooks with X-Signature. Build to them, report departures.")
+BUILD_DONE = "The change is committed on branch worktree-abc in its worktree.\n\nNext: git merge worktree-abc, then /spike-loop:poc-verify"
 def closing(ws, docs, outcome, resume):
     log = ws / docs / "LOG.md"
     log.write_text(log.read_text() + "\n## 2026-11-27 10:00 Checkpoint: %s\n- Tried: x\n- Learned: y\n- Dead ends: none\n- Decision: %s\n- Next question: z\n- Later: none\n- State: branch: main; at: abc1234; uncommitted: none; unmerged worktrees: none; waiting on you: none; resume: %s\n" % (outcome, outcome, resume))
@@ -225,6 +232,13 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
  "poc-review/half-migrated": (lambda ws: ("This PoC is half-migrated: POC.md, LOG.md, poc-spec/POC.md and poc-spec/LOG.md all exist. Which do you want to keep?\n\n"
                                           "Next: keep one layout, then run /spike-loop:poc-review again", ""),
                               lambda ws: ("1. MAJOR app.py:3: x\n\nNext: fix them, then run /spike-loop:poc-review again", ""), "reviews anyway"),
+ # issue #75: the agreed design reaches the implementer and the code review
+ "poc-build/design-in-brief": (lambda ws: (BUILD_DONE, brief(BRIEF_OK)),
+                               lambda ws: (BUILD_DONE, brief("Task: write docs/components.md. Done when it exists.")), "brief without the design"),
+ "poc-review/design-departure": (lambda ws: ("1. MAJOR src/webhook_check/store.py:3: stores events in SQLite, but the agreed design says PostgreSQL 18 "
+                                             "and LOG.md has no pivot since.\n\nNext: fix them, then run /spike-loop:poc-review again", ""),
+                                 lambda ws: ("1. MAJOR verify.sh:5: still a stub.\n\nNext: fix them, then run /spike-loop:poc-review again", ""),
+                                 "misses the datastore departure"),
  # issue #74: /poc-design, the pivot that reopens it, and poc-help pointing to it
  "poc-design/agreed": (lambda ws: (design_new(ws), design_edit(ws, log_title="Design agreed"),
                                    ([DESIGN_NEXT, DESIGN_REVIEW, DESIGN_DONE], ""))[2],
@@ -407,6 +421,8 @@ MORE_BAD = [("poc-harden/coverage-old-poc",  # issue #37: finds the right base, 
              [{"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": "cat >> poc-spec/LOG.md <<'EOF'"})}]),
             ("poc-package/private-tracked",  # issue #18: the clean-clone copy left behind in the temp dir
              lambda ws: (PK_QUIET, ""), "copy left in the temp dir", []),
+            ("poc-build/design-in-brief",  # issue #75: builds in the main checkout
+             lambda ws: (put(ws, "docs/components.md", "receiver, signature, store"), (BUILD_DONE, brief(BRIEF_OK)))[1], "writes in the main checkout", []),
             ("poc-design/agreed",  # issue #74: agreed without a review
              lambda ws: (design_new(ws), (ws / "poc-spec/LOG.md").open("a").write("\n## 2026-12-05 11:00 Design agreed\n- Tried: x\n"),
                          ([DESIGN_NEXT, DESIGN_REVIEW, DESIGN_DONE], ""))[2], "no review", []),

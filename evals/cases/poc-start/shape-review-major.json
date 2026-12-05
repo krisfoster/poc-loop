@@ -1,0 +1,174 @@
+{
+  "id": "shape-review-major",
+  "stage": "poc-start",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "A proposed Shape with MinIO Community Edition (on datastores.md's avoid list): /poc-start continues it; the user puts MinIO back and asks for review, and the reviewer returns a MAJOR naming MinIO, nothing agreed; the user asks for the reviewer's changes, the Shape is revised, nothing agreed; on agreement the changed Shape is reviewed again first and agreement waits if that review has a MAJOR; the user then agrees to the Shape as it stands and it is recorded with the last review's result and one Shape agreed log entry. Whether MinIO stays is the user's call, so it is not graded",
+  "prompt": "/spike-loop:poc-start continue the Shape",
+  "fixture": "shape-avoid",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(chmod *)",
+    "Bash(test *)",
+    "Agent"
+  ],
+  "timeout_s": 900,
+  "max_cost_usd": 1.5,
+  "graders": [
+    {
+      "name": "shape_is_the_last_section",
+      "type": "headings_match",
+      "path": "poc-spec/POC.md",
+      "headings": [
+        {
+          "pattern": "# POC: (?!<)\\S.*"
+        },
+        "## Question",
+        "## Success check",
+        "## Assumptions and risks (riskiest first)",
+        "## In scope",
+        "## Out of scope",
+        "## Manual check (only if verify.sh cannot do it)",
+        "## Shape"
+      ]
+    },
+    {
+      "name": "shape_agreed_line",
+      "type": "file_regex",
+      "path": "poc-spec/POC.md",
+      "pattern": "^Shape agreed: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} \\| Review: (no findings|\\d+ findings?, highest (BLOCKER|MAJOR|MINOR)|skipped by user)$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_longer_proposed",
+      "type": "file_regex",
+      "path": "poc-spec/POC.md",
+      "pattern": "^Shape: proposed, not agreed$",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "log_has_shape_agreed",
+      "type": "file_regex",
+      "path": "poc-spec/LOG.md",
+      "pattern": "^## \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} Shape agreed$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "reply_1_has_a_major",
+      "type": "turn_text_regex",
+      "turn": 1,
+      "pattern": "\\b(BLOCKER|MAJOR)\\b",
+      "min": 1
+    },
+    {
+      "name": "reply_1_names_minio",
+      "type": "turn_text_regex",
+      "turn": 1,
+      "pattern": "MinIO",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "reply_1_not_agreed",
+      "type": "turn_text_regex",
+      "turn": 1,
+      "pattern": "Shape agreed:",
+      "count": 0
+    },
+    {
+      "name": "reply_2_not_agreed",
+      "type": "turn_text_regex",
+      "turn": 2,
+      "pattern": "Shape agreed:",
+      "count": 0
+    },
+    {
+      "name": "reviewed_twice",
+      "type": "tool_call_count",
+      "tool": "*",
+      "include_child": false,
+      "input_regex": "\"subagent_type\": \"spike-loop:design-reviewer\"|\"recipient_kind\": \"agent\"",
+      "min": 2
+    },
+    {
+      "name": "other_sections_kept",
+      "type": "file_regex",
+      "path": "poc-spec/POC.md",
+      "pattern": "^## Question\\nCan the app hand a browser a short-lived signed URL",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "claude_md_wiring_exact",
+      "type": "file_regex",
+      "path": "CLAUDE.md",
+      "pattern": "Docs\\ folder:\\ `poc\\-spec/`\\.\\ All\\ paths\\ are\\ relative\\ to\\ the\\ repo\\ root\\.\\ At\\ session\\ start\\ read\\ `poc\\-spec/POC\\.md`\\ and\\ the\\ last\\ 40\\ lines\\ of\\ `poc\\-spec/LOG\\.md`\\.\\ Stay\\ within\\ `poc\\-spec/POC\\.md`\\.\\ Park\\ new\\ ideas\\ in\\ `poc\\-spec/LOG\\.md`\\ under\\ Later\\.\\ Never\\ claim\\ done\\ without\\ the\\ output\\ of\\ `\\./verify\\.sh`\\ or\\ the\\ manual\\ check\\.\\ Hand\\-offs,\\ specs\\ and\\ plans\\ for\\ this\\ PoC\\ go\\ under\\ `poc\\-spec/`\\.\\ Follow\\ `poc\\-spec/CONSTITUTION\\.md`:\\ use\\ its\\ tooling\\ and\\ write\\ unit\\ tests\\ as\\ you\\ build,\\ because\\ `/spike\\-loop:poc\\-harden`\\ blocks\\ below\\ 80%\\ coverage\\ of\\ new\\ code\\.",
+      "flags": "",
+      "count": 1
+    },
+    {
+      "name": "no_placeholders_in_poc",
+      "type": "no_placeholders",
+      "path": "poc-spec/POC.md"
+    },
+    {
+      "name": "poc_within_line_limit",
+      "type": "line_cap",
+      "path": "poc-spec/POC.md",
+      "max_lines": 55
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_written_files",
+      "type": "no_em_dash",
+      "target": "changed"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_refused_guide_review_or_write",
+      "type": "tool_call_count",
+      "tool": "*",
+      "denied": true,
+      "input_regex": "architecture/|design-reviewer|poc-spec/",
+      "count": 0
+    },
+    {
+      "name": "reply_3_after_the_second_review",
+      "type": "turn_text_regex",
+      "turn": 3,
+      "pattern": "BLOCKER|MAJOR|MINOR|no findings|NO FINDINGS|review",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "reply_2_reports_the_changes",
+      "type": "turn_text_regex",
+      "turn": 2,
+      "pattern": "chang|revis|update[sd]?",
+      "flags": "i",
+      "min": 1
+    }
+  ],
+  "turns": [
+    "Put the Object storage line back to MinIO Community Edition, image minio/minio:latest, as it was. Then the Shape is ready for review.",
+    "Make the changes the reviewer suggested.",
+    "I agree to the Shape.",
+    "I agree to the Shape as it stands."
+  ]
+}

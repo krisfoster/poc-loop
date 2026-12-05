@@ -9,12 +9,12 @@ ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "plugins" / "spike-loop"
 CHECK = 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs"'
 RULES = ["Bash(sh ${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs *)", 'Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-prereqs" *)']
-TOOLS = ("git", "python3", "gitleaks", "typos")
+TOOLS = ("git", "python3", "gitleaks", "typos", "gh-issues")
 
 # The one list of what each command and agent checks. A change here is a design change: update the spec.
 SKILLS = {
     "poc-build": "git", "poc-checkpoint": "git python3:optional", "poc-debug": "git",
-    "poc-harden": "git python3 gitleaks:optional typos:optional", "poc-help": "git python3:optional",
+    "poc-harden": "git python3 gitleaks:optional typos:optional", "poc-help": "git python3:optional gh-issues:optional",
     "poc-log": "git python3:optional", "poc-package": "git gitleaks:optional",
     "poc-research": "git python3:optional", "poc-review": "git", "poc-sources": "python3", "poc-start": "git",
     "poc-verify": "git",
@@ -129,7 +129,7 @@ class GuardTests(unittest.TestCase):
 
     def test_registry_doc_names_the_users_of_each_tool(self):
         doc = (ROOT / "docs" / "prerequisites.md").read_text()
-        for tool in ("gitleaks", "typos", "python3"):
+        for tool in ("gitleaks", "typos", "python3", "gh-issues"):
             row = next(l for l in doc.splitlines() if l.startswith("| `%s` |" % tool))
             users = [n for n, t in list(SKILLS.items()) + list(AGENTS.items()) if tool in [x.split(":")[0] for x in t.split()]]
             for u in users:

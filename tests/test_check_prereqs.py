@@ -21,7 +21,7 @@ from harness import hidepath  # noqa: E402
 sys.path.insert(0, str(HERE))
 import go_telemetry  # noqa: E402
 
-SYSTEM_TOOLS = ("git", "python3", "gitleaks", "typos", "uv", "node", "npm", "go", "golangci-lint")
+SYSTEM_TOOLS = ("git", "python3", "gitleaks", "typos", "uv", "node", "npm", "go", "golangci-lint", "gh-issues")
 PROJECT_TOOLS = ("python-test", "ruff", "mypy", "prettier", "eslint", "tsc")
 TOOLS = SYSTEM_TOOLS + PROJECT_TOOLS
 INSTALL_WORDS = ("macOS", "Debian or Ubuntu", "Windows")
@@ -43,7 +43,8 @@ class CheckerTests(unittest.TestCase):
         shutil.rmtree(str(self.tmp))
 
     def run_checker(self, *args, hide=(), extra_bin=None):
-        path = hidepath.hidden_path(str(self.tmp / ("bin%d" % len(os.listdir(str(self.tmp))))), list(hide))
+        # claude is always hidden, so the gh-issues check never asks the real one; a test that wants it gives a shim.
+        path = hidepath.hidden_path(str(self.tmp / ("bin%d" % len(os.listdir(str(self.tmp))))), list(hide) + ["claude"])
         if extra_bin:
             path = extra_bin + os.pathsep + path
         env = {"PATH": path, "HOME": str(self.tmp), "SECRET_PROBE_VALUE": "do-not-print-me"}
@@ -86,6 +87,49 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(len(skip), 1, out)
         self.assertIn("/spike-loop:poc-log leaves out the time check", skip[0])
         self.assertEqual(out.strip().splitlines()[-1], "prereqs: ok")
+
+    def claude_listing(self, *plugins):
+        """A claude shim whose `plugin list --json` prints the given (id, version, enabled) entries."""
+        entries = ",\n".join('  {\n    "id": "%s",\n    "version": "%s",\n    "scope": "user",\n    "enabled": %s\n  }'
+                             % (i, v, "true" if e else "false") for i, v, e in plugins)
+        return self.fake("claude", 'case "$*" in "plugin list --json") cat <<\'EOF\'\n[\n%s\n]\nEOF\n;; *) exit 2;; esac\n' % entries)
+
+    def test_gh_issues_enabled_is_ok_with_its_version(self):
+        shim = self.claude_listing(("docker-writing@hivemind", "1.0.0", True), ("gh-issues@claude-gh-issues", "0.2.0", True))
+        code, out, _ = self.run_checker("poc-help", "gh-issues:optional", extra_bin=shim)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().splitlines(), ["ok: gh-issues 0.2.0", "prereqs: ok"])
+
+    def test_gh_issues_missing_disabled_or_another_plugin_is_skipped(self):
+        cases = {
+            "not listed": [("docker-writing@hivemind", "1.0.0", True)],
+            "disabled": [("gh-issues@claude-gh-issues", "0.2.0", False)],
+            "same name, other marketplace": [("gh-issues@someone-else", "9.9.9", True)],
+            "enabled one follows a disabled other": [("other@m", "1.0.0", False), ("gh-issues@someone-else", "1.0.0", True)],
+        }
+        for label, plugins in cases.items():
+            shim = self.claude_listing(*plugins)
+            code, out, _ = self.run_checker("poc-help", "gh-issues:optional", extra_bin=shim)
+            self.assertEqual(code, 0, (label, out))
+            skip = [l for l in out.splitlines() if l.startswith("skipped: ")]
+            self.assertEqual(len(skip), 1, (label, out))
+            self.assertIn("the gh-issues plugin is not installed and enabled, so /spike-loop:poc-help leaves out the GitHub issues pane", skip[0])
+            self.assertIn("claude plugin install gh-issues@claude-gh-issues", skip[0])
+            self.assertEqual(out.strip().splitlines()[-1], "prereqs: ok")
+
+    def test_gh_issues_without_claude_or_when_it_fails_is_skipped(self):
+        code, out, _ = self.run_checker("poc-help", "gh-issues:optional")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out.startswith("skipped: the gh-issues plugin is not installed and enabled"), out)
+        failing = self.fake("claude", "exit 1\n")
+        code, out, _ = self.run_checker("poc-help", "gh-issues:optional", extra_bin=failing)
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out.startswith("skipped: "), out)
+
+    def test_gh_issues_unmarked_is_required(self):
+        code, out, _ = self.run_checker("poc-help", "gh-issues")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(out.strip().splitlines()[-1], "prereqs: missing gh-issues")
 
     def python_as(self, version):
         """A python3 shim that runs the checker's real check with sys.version_info set to version."""
@@ -145,6 +189,9 @@ class CheckerTests(unittest.TestCase):
         for tool in SYSTEM_TOOLS:
             code, out, _ = self.run_checker("poc-harden", tool, hide=list(TOOLS))
             line = next(l for l in out.splitlines() if l.startswith("MISSING: "))
+            if tool == "gh-issues":  # a plugin, the same on every machine: it names the commands instead
+                self.assertIn("claude plugin install gh-issues@claude-gh-issues", line)
+                continue
             for w in INSTALL_WORDS:
                 self.assertIn(w, line, (tool, line))
 

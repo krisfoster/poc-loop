@@ -9,7 +9,7 @@
 # Exit 0 when nothing required is missing, 1 when something required is missing, 2 on a usage error.
 # Reads nothing, writes nothing, prints no path and no environment value. POSIX sh only.
 
-SYSTEM_TOOLS="git python3 gitleaks typos uv node npm go golangci-lint"
+SYSTEM_TOOLS="git python3 gitleaks typos uv node npm go golangci-lint gh-issues"
 PROJECT_TOOLS="python-test ruff mypy prettier eslint tsc"
 KIND=""
 COMMANDS="debugger design-reviewer implementer packager poc-build poc-checkpoint poc-debug poc-harden poc-help poc-log poc-package poc-research poc-review poc-sources poc-start poc-verify researcher reviewer reviewer-lite verifier"
@@ -53,6 +53,7 @@ feature() {
     eslint:*) echo "the lint" ;;
     gitleaks:*) echo "the secret scan" ;;
     typos:*) echo "the spell check" ;;
+    gh-issues:*) echo "the GitHub issues pane" ;;
   esac
 }
 
@@ -75,14 +76,33 @@ install() {
     prettier) echo '`npm install --save-dev prettier`' ;;
     eslint) echo '`npm install --save-dev eslint`' ;;
     tsc) echo '`npm install --save-dev typescript@~6.0` (typescript-eslint does not support TypeScript 7 yet)' ;;
+    gh-issues) echo 'a third-party plugin, so read https://github.com/Jajaho/claude-code-github-issues first; then run `claude plugin marketplace add Jajaho/claude-code-github-issues` and `claude plugin install gh-issues@claude-gh-issues`, and sign in to the GitHub CLI with `gh auth login`' ;;
   esac
 }
 
 # Sets VER (the version, or empty) and returns 0 when the tool is usable. For a python3 that is
 # there but too old, sets FOUND to its version. Runs in the current shell, never in $(...).
+# The gh-issues plugin is not a program on PATH: ask Claude Code which plugins are enabled. Sets VER to its
+# version. Only the exact id gh-issues@claude-gh-issues counts, never another plugin with the same name.
+plugin_probe() {
+  command -v claude >/dev/null 2>&1 || return 1
+  out=$(claude plugin list --json 2>/dev/null) || return 1
+  VER=$(echo "$out" | awk '
+    /"id": *"gh-issues@claude-gh-issues"/ { f = 1; next }
+    f && /"id":/ { f = 0 }
+    f && /"version":/ { v = $0; sub(/.*"version": *"/, "", v); sub(/".*/, "", v) }
+    f && /"enabled": *true/ { found = 1; ver = v }
+    END { if (found) { print ver; exit 0 } exit 1 }') || return 1
+  return 0
+}
+
 probe() {
   VER=""
   FOUND=""
+  if [ "$1" = gh-issues ]; then
+    plugin_probe
+    return $?
+  fi
   command -v "$1" >/dev/null 2>&1 || return 1
   case "$1" in
     git)
@@ -201,7 +221,9 @@ for spec in "$@"; do
   if [ "$rc" -eq 0 ]; then
     if [ -n "$VER" ]; then echo "ok: $tool $VER"; else echo "ok: $tool"; fi
   elif [ "$optional" -eq 1 ]; then
-    echo "skipped: $tool is not installed, so $(who "$cmd") leaves out $(feature "$tool" "$cmd"). To include it, install $tool ($(install "$tool")) and run the command again."
+    what="$tool is not installed"
+    [ "$tool" = gh-issues ] && what="the gh-issues plugin is not installed and enabled"
+    echo "skipped: $what, so $(who "$cmd") leaves out $(feature "$tool" "$cmd"). To include it, install $tool ($(install "$tool")) and run the command again."
   else
     name=$tool
     [ "$tool" = "python3" ] && name="python3 3.9 or later"

@@ -149,6 +149,21 @@ def final_text_regex(ctx, spec):
     return ok, "%d matches in the final text (expected %s)" % (n, want)
 
 
+@grader("turn_text_regex", required=["turn", "pattern"])
+def turn_text_regex(ctx, spec):
+    """The final text of one reply in a case with turns: turn 0 is the reply to the prompt, turn 1 the reply
+    to the first follow-up message, and so on. Fails when the run has no such reply (it stopped earlier)."""
+    texts = ctx.get("turn_texts") or [ctx["summary"].get("final_text") or ""]
+    turn = spec["turn"]
+    if not isinstance(turn, int) or isinstance(turn, bool) or turn < 0:
+        return False, "'turn' must be a whole number of at least 0"
+    if turn >= len(texts):
+        return False, "no reply %d: the run has %d" % (turn, len(texts))
+    n = len(re.findall(spec["pattern"], texts[turn] or "", _flags(spec)))
+    ok, want = _count_ok(n, spec)
+    return ok, "%d matches in reply %d (expected %s)" % (n, turn, want)
+
+
 def _check_echo(spec):
     out = []
     try:

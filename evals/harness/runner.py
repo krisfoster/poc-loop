@@ -373,13 +373,13 @@ class SandboxConfig:
         return sandbox_mod.Sbx(self.sbx_cmd, mount, self.nested, kits, network_allow=allow)
 
 
-def audited_session(executor, sandbox, result_key, result, *session_args):
+def audited_session(executor, sandbox, result_key, result, *session_args, resume=None):
     """_session, with the sandbox's policy log read before and after. Hosts the session reached outside the
     kits' allowlist make an ok run invalid; reached and blocked hosts are recorded either way."""
     if sandbox is None:
-        return _session(*session_args, executor)
+        return _session(*session_args, executor, resume=resume)
     before = executor.network_log()
-    out = list(_session(*session_args, executor))
+    out = list(_session(*session_args, executor, resume=resume))
     after = executor.network_log()
     if before is None or after is None:
         result[result_key] = {"error": "sbx policy log could not be read", "enforced": sandbox.enforced}
@@ -441,10 +441,11 @@ def _text(value):
 
 
 def _session(claude_cmd, prompt, allowed_tools, max_cost_usd, timeout_s, run_cwd, run_plugin, install_source,
-             settings, env, token, executor=None):
-    """One headless session. Returns (stdout, stderr, code, summary, init, status, reason)."""
+             settings, env, token, executor=None, resume=None):
+    """One headless session, or with resume (a session id) one more user message to that session.
+    Returns (stdout, stderr, code, summary, init, status, reason)."""
     executor = executor or sandbox_mod.Host()
-    cmd = list(claude_cmd) + ["-p", prompt] + (
+    cmd = list(claude_cmd) + ["-p", prompt] + (["--resume", resume] if resume else []) + (
         ["--plugin-dir", str(run_plugin)] if install_source is None else []) + [
         "--settings", json.dumps(settings)] + (
         # An empty --allowedTools would take the next flag as its value, so it is left out.
@@ -475,6 +476,41 @@ def _session(claude_cmd, prompt, allowed_tools, max_cost_usd, timeout_s, run_cwd
         elif summary["is_error"]:
             status, reason = "harness_failure", "result error: %s" % summary["result_subtype"]
     return stdout, ev.redact(stderr, (token,))[-500:], code, summary, init, status, reason
+
+
+def run_turns(case, result, executor, sandbox, stdout, summary, init, turn_texts, session_cmd, run_cwd, run_plugin,
+              install_source, settings, env, token):
+    """Send each of case.turns to the session with --resume, in order, stopping at the first that is not ok.
+    Returns the whole event log, the summary over all of it (final text from the last reply, cost the
+    conversation's total),
+    the status and reason, and the last exit code. turn_texts gets each reply's final text, and
+    result["turns"] a record per turn."""
+    session_id = (init or {}).get("session_id")
+    costs = [summary.get("cost_usd") or 0.0]
+    status, reason, code = "ok", None, None
+    result["turns"] = []
+    if not session_id:
+        return stdout, summary, "harness_failure", "no session id to resume for the turns", code
+    for n, message in enumerate(case.turns, 1):
+        out, _err, code, s, _init, status, reason = audited_session(
+            executor, sandbox, "turn%d_network" % n, result,
+            session_cmd, message, case.allowed_tools, case.max_cost_usd, case.timeout_s, run_cwd, run_plugin,
+            install_source, settings, env, token, resume=session_id)
+        stdout = stdout + ("" if stdout.endswith("\n") or not stdout else "\n") + out
+        costs.append(s.get("cost_usd") or 0.0)
+        turn_texts.append(s.get("final_text", ""))
+        result["turns"].append({"message": message, "status": status, "reason": reason,
+                                "final_text": s.get("final_text", ""), "cost_usd": s.get("cost_usd")})
+        if status != "ok":
+            reason = "turn %d: %s" % (n, reason)
+            break
+    events, bad_lines = ev.parse_lines(stdout.splitlines())
+    summary, _ = ev.summarise_events(events)
+    summary["non_json_lines"] = bad_lines
+    # Claude Code reports total_cost_usd for the whole conversation, so a resumed session's figure already
+    # includes the replies before it (#73): the run's cost is the largest, not the sum.
+    summary["cost_usd"] = round(max(costs), 6)
+    return stdout, summary, status, reason, code
 
 
 def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_dir,
@@ -617,6 +653,11 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
                 executor, sandbox, "network", result,
                 session_cmd, case.prompt, case.allowed_tools, case.max_cost_usd, case.timeout_s, run_cwd, run_plugin,
                 install_source, settings, env, token)
+            turn_texts = [summary.get("final_text", "")]
+            if case.turns and status == "ok":
+                stdout, summary, status, reason, code = run_turns(
+                    case, result, executor, sandbox, stdout, summary, init, turn_texts, session_cmd, run_cwd,
+                    run_plugin, install_source, settings, env, token)
             after = snapshot(ws)
             temp_left = temp_leftovers(temp_before, watched, (before, after)) if sandbox is None else None
             result["temp_left"] = temp_left
@@ -632,7 +673,8 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
 
             if result["status"] == "ok":
                 ctx = {"workspace": ws, "fixture": Path(fixtures_dir) / case.fixture, "summary": summary,
-                       "before": before, "after": after, "events_text": ev.redact(stdout, (token,)), "temp_left": temp_left}
+                       "before": before, "after": after, "events_text": ev.redact(stdout, (token,)), "temp_left": temp_left,
+                       "turn_texts": turn_texts}
                 ctx.update(grader_ctx(executor, sandbox, tmp))
                 result["grader_results"] = graders_mod.run_graders(case.graders, ctx)
                 if case.first_session:

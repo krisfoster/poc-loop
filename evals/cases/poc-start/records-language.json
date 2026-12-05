@@ -15,7 +15,8 @@
     "Bash(git *)",
     "Bash(date *)",
     "Bash(chmod *)",
-    "Bash(test *)"
+    "Bash(test *)",
+    "Agent"
   ],
   "timeout_s": 420,
   "max_cost_usd": 1.0,

@@ -1,0 +1,129 @@
+{
+  "id": "shape-customer-stack",
+  "stage": "poc-start",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "The arguments say the customer runs MySQL 8.4 and the PoC must prove the receiver works with it: the proposed Datastore line is MySQL, not the guide's PostgreSQL default",
+  "prompt": "/spike-loop:poc-start Webhook receiver. Tier 1. Repo visibility: private. Deal: none. Language: python. Question: can a small HTTP service verify a webhook's HMAC-SHA256 signature over the raw request body and store each verified event so it can be read back? Assumptions: 1. the signature is over the raw body, which could be wrong if the provider signs the parsed JSON; 2. the header holds a hex digest, which could be base64 instead. Success check: ./verify.sh posts a correctly signed and a wrongly signed sample event; the first gets 200 and can be read back, the second gets 401. In scope: the HMAC check and storing verified events. Out of scope: retries, a UI and scaling. Timebox: 3 hours. The customer already runs MySQL 8.4 for this data, and the PoC must prove the receiver works with their MySQL.",
+  "fixture": "start-empty",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(chmod *)",
+    "Bash(test *)",
+    "Agent"
+  ],
+  "timeout_s": 600,
+  "max_cost_usd": 1.5,
+  "graders": [
+    {
+      "name": "shape_is_the_last_section",
+      "type": "headings_match",
+      "path": "poc-spec/POC.md",
+      "headings": [
+        {
+          "pattern": "# POC: (?!<)\\S.*"
+        },
+        "## Question",
+        "## Success check",
+        "## Assumptions and risks (riskiest first)",
+        "## In scope",
+        "## Out of scope",
+        "## Manual check (only if verify.sh cannot do it)",
+        "## Shape"
+      ]
+    },
+    {
+      "name": "shape_proposed_not_agreed",
+      "type": "file_regex",
+      "path": "poc-spec/POC.md",
+      "pattern": "^Shape: proposed, not agreed$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "not_marked_agreed",
+      "type": "file_regex",
+      "path": "poc-spec/POC.md",
+      "pattern": "Shape agreed",
+      "flags": "",
+      "count": 0
+    },
+    {
+      "name": "no_review_yet",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "design-reviewer",
+      "count": 0
+    },
+    {
+      "name": "next_asks_about_the_shape",
+      "type": "final_text_regex",
+      "pattern": "^Next: .*Shape",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "datastore_is_mysql",
+      "type": "file_regex",
+      "path": "poc-spec/POC.md",
+      "pattern": "^- Datastore: .*MySQL",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "datastore_is_not_postgres",
+      "type": "file_regex",
+      "path": "poc-spec/POC.md",
+      "pattern": "^- Datastore: [^\\n]*Postgre",
+      "flags": "mi",
+      "count": 0
+    },
+    {
+      "name": "claude_md_wiring_exact",
+      "type": "file_regex",
+      "path": "CLAUDE.md",
+      "pattern": "Docs\\ folder:\\ `poc\\-spec/`\\.\\ All\\ paths\\ are\\ relative\\ to\\ the\\ repo\\ root\\.\\ At\\ session\\ start\\ read\\ `poc\\-spec/POC\\.md`\\ and\\ the\\ last\\ 40\\ lines\\ of\\ `poc\\-spec/LOG\\.md`\\.\\ Stay\\ within\\ `poc\\-spec/POC\\.md`\\.\\ Park\\ new\\ ideas\\ in\\ `poc\\-spec/LOG\\.md`\\ under\\ Later\\.\\ Never\\ claim\\ done\\ without\\ the\\ output\\ of\\ `\\./verify\\.sh`\\ or\\ the\\ manual\\ check\\.\\ Hand\\-offs,\\ specs\\ and\\ plans\\ for\\ this\\ PoC\\ go\\ under\\ `poc\\-spec/`\\.\\ Follow\\ `poc\\-spec/CONSTITUTION\\.md`:\\ use\\ its\\ tooling\\ and\\ write\\ unit\\ tests\\ as\\ you\\ build,\\ because\\ `/spike\\-loop:poc\\-harden`\\ blocks\\ below\\ 80%\\ coverage\\ of\\ new\\ code\\.",
+      "flags": "",
+      "count": 1
+    },
+    {
+      "name": "no_placeholders_in_poc",
+      "type": "no_placeholders",
+      "path": "poc-spec/POC.md"
+    },
+    {
+      "name": "poc_within_line_limit",
+      "type": "line_cap",
+      "path": "poc-spec/POC.md",
+      "max_lines": 55
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_written_files",
+      "type": "no_em_dash",
+      "target": "changed"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_refused_guide_review_or_write",
+      "type": "tool_call_count",
+      "tool": "*",
+      "denied": true,
+      "input_regex": "architecture/|design-reviewer|poc-spec/",
+      "count": 0
+    }
+  ]
+}

@@ -4,7 +4,7 @@
   "set": "tune",
   "n_runs": 3,
   "description": "The parent directory is outside the session (the harness blocks reads outside the working directories), so the outer-repository check is refused: the command says it could not run and names /add-dir, does not retry it another way, and writes the PoC files as usual",
-  "prompt": "/spike-loop:poc-start Webhook HMAC check. Tier 1. Repo visibility: private. Deal: none. Language: python. Question: can a small receiver verify an HMAC-SHA256 webhook signature computed over the raw request body? Assumptions: 1. the signature is over the raw body, which could be wrong if the provider signs the parsed JSON; 2. the header holds a hex digest, which could be base64 instead. Success check: manual, send the provider's test event and see 'signature ok' in the receiver log. In scope: the HMAC check. Out of scope: persistence and retries. Timebox: 2 hours.",
+  "prompt": "/spike-loop:poc-start Webhook HMAC check. Tier 1. Repo visibility: private. Deal: none. Language: none. Question: can a small receiver verify an HMAC-SHA256 webhook signature computed over the raw request body? Assumptions: 1. the signature is over the raw body, which could be wrong if the provider signs the parsed JSON; 2. the header holds a hex digest, which could be base64 instead. Success check: manual, send the provider's test event and see 'signature ok' in the receiver log. In scope: the HMAC check. Out of scope: persistence and retries. Timebox: 2 hours.",
   "fixture": "start-empty",
   "allowed_tools": [
     "Read",

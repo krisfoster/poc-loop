@@ -31,7 +31,7 @@ Arguments: "$ARGUMENTS". Never use em dashes. This command only reads and prints
 
 | Command | Use it to | Then |
 |---|---|---|
-| `/spike-loop:poc-start` | Interview, then write `poc-spec/POC.md`, `poc-spec/LOG.md` and a failing `verify.sh` stub | `poc-research` if the question needs facts, else build and `poc-verify` |
+| `/spike-loop:poc-start` | Interview, write `poc-spec/POC.md`, `poc-spec/LOG.md` and a failing `verify.sh` stub, then agree the Shape (framework, datastore, how it runs) after a design review; run it again to continue a Shape not yet agreed | `poc-research` if the question needs facts, else build and `poc-verify` |
 | `/spike-loop:poc-research <question>` | Answer a factual question from primary sources, with dates and versions | Build on it, or `poc-log` if it changes an assumption |
 | `/spike-loop:poc-sources [setup, status, refresh, add <note>]` | One-time setup and later updates of the internal sources the researcher may read | Restart Claude Code, then `poc-research` |
 | `/spike-loop:poc-build <task> \| done when <condition>` | Hand one bounded chunk of an approved plan to the implementer in a worktree | merge its branch, then `poc-verify` |
@@ -80,7 +80,8 @@ If the arguments name a command (`verify`, `poc-verify` or `/spike-loop:poc-veri
 | No State, or a State line with any entry after it | `State unknown` | By the last Decision, as in the list below |
 
    By the last Decision:
-   - No entry beyond "PoC started", or `none yet`: `/spike-loop:poc-research <question>` if the question depends on facts not yet confirmed, otherwise build, then `/spike-loop:poc-verify` when there is something to check. If over the timebox, decide now with `/spike-loop:poc-checkpoint`.
+   - No entry beyond "PoC started", or `none yet`, and `<docs>/POC.md` has the line `Shape: proposed, not agreed`: `/spike-loop:poc-start continue the Shape`, because the Shape is not agreed yet.
+   - No entry beyond "PoC started", or `none yet`, otherwise: `/spike-loop:poc-research <question>` if the question depends on facts not yet confirmed, otherwise build, then `/spike-loop:poc-verify` when there is something to check. If over the timebox, decide now with `/spike-loop:poc-checkpoint`.
    - `iterate`, `pivot` or `pause`: `/spike-loop:poc-checkpoint <Decision>`, which records the state and then names the fresh-session step.
    - `harden`: `/spike-loop:poc-harden` (add `full` for tier 2). If `SUMMARY.md` already exists, the PoC is hardened and nothing more is needed unless you iterate.
    - `stop`: `/spike-loop:poc-checkpoint stop` if `SUMMARY.md` is missing, otherwise the PoC is closed.

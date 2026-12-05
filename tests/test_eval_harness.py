@@ -44,6 +44,20 @@ def case_from(prompt="MODE:ok", **over):
     return case
 
 
+class TurnsCaseTests(unittest.TestCase):
+    def test_turns_are_checked(self):
+        for bad in ("one message", [""], ["ok", 3], ["m"] * (cases_mod.MAX_TURNS + 1)):
+            raw = dict(GOOD, turns=bad)
+            case, errs = cases_mod.validate(raw, str(EVALS / "cases" / "poc-log" / "basic.json"), EVALS / "fixtures")
+            self.assertIsNone(case, bad)
+            self.assertTrue(any("turns" in e for e in errs), errs)
+
+    def test_each_turn_counts_toward_the_run_cap(self):
+        case = case_from("MODE:ok", turns=["a", "b"], max_cost_usd=0.5)
+        self.assertAlmostEqual(case.run_cap_usd, 1.5)
+        self.assertAlmostEqual(case_from("MODE:ok", max_cost_usd=0.5).run_cap_usd, 0.5)
+
+
 class CaseTests(unittest.TestCase):
     def check(self, mutate, expect):
         raw = copy.deepcopy(GOOD)
@@ -130,6 +144,15 @@ class EventTests(unittest.TestCase):
         ]
         s, _ = ev.summarise_events(events)
         self.assertEqual([c["denied"] for c in s["tool_calls"]], [True, False])
+
+    def test_an_agent_call_keeps_its_subagent_type_past_a_long_brief(self):
+        # #73: with sorted keys a long prompt pushed subagent_type past the 600-character cut.
+        events = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "a", "name": "Agent", "input": {
+            "description": "Review", "prompt": "x" * 900, "subagent_type": "spike-loop:design-reviewer"}}]}}]
+        s, _ = ev.summarise_events(events)
+        shown = s["tool_calls"][0]["input"]
+        self.assertTrue(shown.startswith('{"subagent_type": "spike-loop:design-reviewer"'), shown[:80])
+        self.assertLessEqual(len(shown), 603)
 
     def test_child_calls_name_their_agent(self):
         events = [
@@ -240,6 +263,42 @@ class RunnerTests(unittest.TestCase):
         with mock.patch.dict(os.environ, env):
             return runner.run_once(case, 1, ROOT, self.plugin, "dummy-token", out, EVALS / "fixtures",
                                    claude_cmd=(sys.executable, str(FAKE)), keep=True), out
+
+    def test_turns_resume_the_session_and_are_graded_together(self):
+        case = case_from("MODE:ok", turns=["change the datastore", "I agree"])
+        case.graders = [
+            {"name": "first_reply", "type": "turn_text_regex", "turn": 0, "pattern": "FINAL ANSWER"},
+            {"name": "second_reply", "type": "turn_text_regex", "turn": 1, "pattern": "REPLY to fake: change the datastore"},
+            {"name": "last_is_final", "type": "final_text_regex", "pattern": "^REPLY to fake: I agree$", "flags": "m"},
+            {"name": "no_fourth_reply", "type": "turn_text_regex", "turn": 3, "pattern": "x"},
+        ]
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(out), True)
+        r = runner.run_once(case, 1, ROOT, self.plugin, "dummy-token", out, EVALS / "fixtures",
+                            claude_cmd=(sys.executable, str(FAKE)), keep=True)
+        self.addCleanup(shutil.rmtree, r["workspace_kept"], True)
+        self.assertEqual(r["status"], "ok", r.get("reason"))
+        self.assertEqual([g["passed"] for g in r["grader_results"]], [True, True, True, False])
+        self.assertEqual([t["message"] for t in r["turns"]], ["change the datastore", "I agree"])
+        self.assertAlmostEqual(r["cost_usd"], 0.1)  # the conversation's total, not a sum: a resumed figure includes earlier replies
+        self.assertEqual(r["final_text"], "REPLY to fake: I agree")
+        argv = json.loads((Path(r["workspace_kept"]) / "ws" / "seen.json").read_text())["argv"]
+        self.assertEqual(argv[argv.index("--resume") + 1], "fake")  # the last session resumed the first
+        self.assertEqual(argv[argv.index("-p") + 1], "I agree")
+        events = (out / "poc-log" / "basic" / "run1.events.jsonl").read_text()
+        self.assertEqual(events.count('"type": "result"'), 3)
+
+    def test_a_failed_turn_stops_the_run(self):
+        case = case_from("MODE:ok", turns=["MODE:crash", "never sent"])
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(out), True)
+        r = runner.run_once(case, 1, ROOT, self.plugin, "dummy-token", out, EVALS / "fixtures",
+                            claude_cmd=(sys.executable, str(FAKE)), keep=True)
+        self.addCleanup(shutil.rmtree, r["workspace_kept"], True)
+        self.assertEqual(r["status"], "harness_failure")
+        self.assertTrue(r["reason"].startswith("turn 1: "), r["reason"])
+        self.assertEqual(len(r["turns"]), 1)
+        self.assertFalse(r["passed"])
 
     def settings_in(self, seen):
         argv = seen["argv"]

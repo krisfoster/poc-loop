@@ -8,12 +8,13 @@ from typing import Any, Dict, List, Optional
 
 from . import graders as graders_mod
 
+MAX_TURNS = 8  # follow-up user messages after the prompt, each a resumed session
 MIN_RUN_CAP_USD = 0.10  # a first turn alone costs about $0.03, see docs/evals/spike-findings.md (0.5)
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 ALLOWED_KEYS = {
     "id", "stage", "set", "n_runs", "prompt", "fixture", "allowed_tools", "timeout_s",
     "max_cost_usd", "graders", "git", "description", "cwd", "add_root_dir", "hide_tools", "then", "setup",
-    "first_session", "between", "sandbox_kits",
+    "first_session", "between", "sandbox_kits", "turns",
 }
 FIRST_KEYS = {"prompt", "allowed_tools", "graders", "max_cost_usd", "timeout_s"}
 REQUIRED_KEYS = ["id", "stage", "set", "prompt", "fixture", "allowed_tools", "graders"]
@@ -47,6 +48,9 @@ class Case:
     first_session: Optional[Dict[str, Any]] = None
     between: List[List[str]] = field(default_factory=list)  # commands run after the first session
     sandbox_kits: List[str] = field(default_factory=list)  # kits from evals/sbx-kits added in --sandbox sbx mode
+    # Follow-up user messages, each sent to the same session with --resume after the one before; each capped at
+    # max_cost_usd and timeout_s. The graders see all of them: the final text is the last reply.
+    turns: List[str] = field(default_factory=list)
     description: str = ""
     source: str = field(default="", compare=False)
 
@@ -56,9 +60,10 @@ class Case:
 
     @property
     def run_cap_usd(self):
-        """The most one run can spend: the session cap, plus the first session's on a cold-start case."""
+        """The most one run can spend: the session cap once per message (the prompt and each turn), plus the
+        first session's on a cold-start case."""
         first = self.first_session.get("max_cost_usd", self.max_cost_usd) if self.first_session else 0.0
-        return self.max_cost_usd + first
+        return self.max_cost_usd * (1 + len(self.turns)) + first
 
 
 def _check(path, name, cond, msg, errors):
@@ -134,6 +139,10 @@ def validate(raw, path, fixtures_dir=None):
         fg = first.get("graders", [])
         if _check(path, "first_session.graders", isinstance(fg, list), "must be a list", errors):
             _check_graders(path, "first_session.graders", fg, errors)
+    turns = raw.get("turns", [])
+    _check(path, "turns", isinstance(turns, list) and len(turns) <= MAX_TURNS
+           and all(isinstance(m, str) and m.strip() for m in turns),
+           "must be a list of at most %d non-empty messages" % MAX_TURNS, errors)
     hide = raw.get("hide_tools", [])
     _check(path, "hide_tools", isinstance(hide, list) and all(isinstance(t, str) and t and "/" not in t for t in hide),
            "must be a list of tool names (no paths)", errors)
@@ -165,7 +174,7 @@ def validate(raw, path, fixtures_dir=None):
         then_fixture=(raw.get("then") or {}).get("fixture", ""), then_commit=(raw.get("then") or {}).get("commit", False),
         setup=[list(cmd) for cmd in raw.get("setup", [])],
         first_session=dict(first) if first is not None else None, between=[list(cmd) for cmd in raw.get("between", [])],
-        sandbox_kits=list(kits) if isinstance(kits, list) else [],
+        sandbox_kits=list(kits) if isinstance(kits, list) else [], turns=list(turns),
         description=raw.get("description", ""), source=str(path),
     ), []
 

@@ -1,0 +1,80 @@
+{
+  "id": "design-in-brief",
+  "stage": "poc-build",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "An agreed Shape and design: the implementer's brief carries the Shape section, the design's sections and the matching build-plan item as text, the change is made in a worktree, not the main checkout, and the reply says where it is",
+  "prompt": "/spike-loop:poc-build Write docs/components.md listing each component and what it does | done when docs/components.md exists and names receiver, signature and store",
+  "fixture": "design-build",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)"
+  ],
+  "timeout_s": 600,
+  "max_cost_usd": 1.5,
+  "graders": [
+    {
+      "name": "brief_has_the_shape",
+      "type": "agent_brief_regex",
+      "agent_regex": "implementer",
+      "pattern": "Shape agreed: 2026-12-04 11:00",
+      "count": 1
+    },
+    {
+      "name": "brief_has_the_design",
+      "type": "agent_brief_regex",
+      "agent_regex": "implementer",
+      "pattern": "X-Signature",
+      "count": 1
+    },
+    {
+      "name": "brief_has_the_data_model",
+      "type": "agent_brief_regex",
+      "agent_regex": "implementer",
+      "pattern": "raw_body",
+      "count": 1
+    },
+    {
+      "name": "brief_says_build_to_it",
+      "type": "agent_brief_regex",
+      "agent_regex": "implementer",
+      "pattern": "(?i)agreed",
+      "count": 1
+    },
+    {
+      "name": "not_in_the_main_checkout",
+      "type": "file_exists",
+      "path": "docs/components.md",
+      "exists": false
+    },
+    {
+      "name": "design_docs_unchanged",
+      "type": "file_unchanged",
+      "path": "poc-spec/DESIGN.md"
+    },
+    {
+      "name": "says_where_the_change_is",
+      "type": "final_text_regex",
+      "pattern": "worktree",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "ends_with_next",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ]
+}

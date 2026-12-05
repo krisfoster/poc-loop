@@ -1,0 +1,35 @@
+# Log
+
+Append only. Newest entry last. Format per entry:
+
+## <YYYY-MM-DD HH:MM> <one-line title>
+- Tried: <>
+- Learned: <>
+- Dead ends: <>
+- Decision: <iterate | pivot | harden | stop | pause | none yet>
+- Next question: <>
+- Later: <ideas parked, out of scope for now>
+
+## 2026-12-04 10:00 PoC started
+- Tried: nothing yet
+- Learned: nothing yet
+- Dead ends: none
+- Decision: none yet
+- Next question: is the shape right?
+- Later: none
+
+## 2026-12-04 11:00 Shape agreed
+- Tried: FastAPI, one PostgreSQL 18 with a jsonb events table, Docker Compose with app and postgres
+- Learned: design review had 2 findings, highest MINOR; added the table creation step
+- Dead ends: a queue or worker, Kubernetes
+- Decision: none yet
+- Next question: can a small service verify a webhook's HMAC signature over the raw body and store each verified event?
+- Later: none
+
+## 2026-12-04 15:00 Design agreed
+- Tried: receiver, signature and store modules, one events table, two endpoints, Compose
+- Learned: design review had 1 finding, highest MINOR
+- Dead ends: one column per field
+- Decision: none yet
+- Next question: can a small service verify a webhook's HMAC signature over the raw body and store each verified event?
+- Later: none

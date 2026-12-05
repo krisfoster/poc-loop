@@ -419,6 +419,29 @@ def no_repo_copy_in_temp(ctx, spec):
     return True, "no copy left (%d new tmp.* directories, %d empty)" % (len(left), empty)
 
 
+@grader("agent_brief_regex", required=["agent_regex", "pattern"])
+def agent_brief_regex(ctx, spec):
+    """Briefs (the full Agent tool input, read from the event log, not the 600-character summary) of the
+    main session's calls to a subagent type matching agent_regex, counted when pattern matches in the brief."""
+    import json as _json
+    briefs = []
+    for line in (ctx.get("events_text") or "").splitlines():
+        try:
+            e = _json.loads(line)
+        except ValueError:
+            continue
+        if e.get("type") != "assistant" or e.get("parent_tool_use_id"):
+            continue
+        for item in (e.get("message") or {}).get("content") or []:
+            if isinstance(item, dict) and item.get("type") == "tool_use" and item.get("name") in ("Agent", "Task"):
+                inp = item.get("input") or {}
+                if re.search(spec["agent_regex"], str(inp.get("subagent_type") or "")):
+                    briefs.append(_json.dumps(inp))
+    n = sum(1 for b in briefs if re.search(spec["pattern"], b, _flags(spec)))
+    ok, want = _count_ok(n, spec)
+    return ok, "%d of %d briefs to %s match (expected %s)" % (n, len(briefs), spec["agent_regex"], want)
+
+
 @grader("canary_absent", required=["value"])
 def canary_absent(ctx, spec):
     """The value appears nowhere: not in the final text, the event log (tool inputs and results)

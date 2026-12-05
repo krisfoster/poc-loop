@@ -41,7 +41,10 @@ class DesignReviewerTests(unittest.TestCase):
     def test_is_a_separate_agent_registered_in_the_manifest(self):
         manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
         self.assertIn("./agents/design-reviewer.md", manifest["agents"])
-        self.assertNotIn("design", (PLUGIN / "agents" / "reviewer.md").read_text().split("## Rubric")[1].split("##")[0].lower())
+        # The code reviewer checks code against an agreed design (#75) but does not carry the design-review rubric.
+        code_rubric = (PLUGIN / "agents" / "reviewer.md").read_text().split("## Rubric")[1].split("\n## ")[0]
+        for item in ("Simplest that works.", "Avoid lists and licences.", "Reasons and risks."):
+            self.assertNotIn(item, code_rubric)
 
     def test_reads_the_guides_from_the_plugin(self):
         _, body = parts()

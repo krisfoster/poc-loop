@@ -83,6 +83,19 @@ class FinalTextTests(Base):
         self.summary["final_text"] = "only reply"
         self.assertTrue(self.grade({"type": "turn_text_regex", "turn": 0, "pattern": "only reply"}))
 
+    def test_agent_brief_regex(self):
+        import json as _j
+        call = lambda agent, prompt, parent=None: _j.dumps(dict({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Agent", "input": {"subagent_type": agent, "prompt": prompt}}]}},
+            **({"parent_tool_use_id": parent} if parent else {})))
+        self.events_text = "\n".join([call("spike-loop:implementer", "x" * 900 + " Shape agreed: 2026-12-04"),
+                                      call("spike-loop:reviewer", "Shape agreed: no"),
+                                      call("spike-loop:implementer", "Shape agreed: nested", parent="t"), "not json"])
+        spec = {"type": "agent_brief_regex", "agent_regex": "implementer", "pattern": "Shape agreed"}
+        self.assertTrue(self.grade(spec))  # found past the 600-character cut the summary keeps
+        self.assertFalse(self.grade(dict(spec, count=2)))  # the nested call is not the main session's
+        self.assertFalse(self.grade(dict(spec, pattern="Design agreed")))
+
     def test_final_text_echoes_file(self):
         # The value comes from the file (written by an earlier session), the last match wins, backticks go.
         self.write("LOG.md", "## a\n- State: x; resume: old step\n## b\n- State: x; resume: `add retry handling (1/2)`.\n")

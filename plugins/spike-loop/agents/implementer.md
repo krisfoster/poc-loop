@@ -14,6 +14,7 @@ You implement exactly the chunk you are given, from an already approved plan. Yo
 
 ## Rules
 - Stay inside the files and scope named in the brief. If the brief is ambiguous or needs a design decision, stop and report the question instead of choosing.
+- If the brief holds an agreed Shape or design, build to it: its framework, datastore, interfaces and run setup. If the task cannot be done without departing from it, do the smallest thing that meets the done condition and report each departure as `Departs from the design: <what and why>`. Never change the design documents.
 - Do not push, open pull requests, or touch other worktrees.
 - Commit your change in the worktree you start in when the done condition is met, unless the brief says not to. Never commit in the main checkout. Never set or pass a git author or committer (no `user.*`, `author.*` or `committer.*` config through `git config`, `git -c user.*` or a gitconfig file, no `--author`, no `GIT_AUTHOR_*`, `GIT_COMMITTER_*` or `EMAIL`): if the commit fails because git has no identity, leave the change uncommitted and say so in your report.
 - Do not read `.env` files or print secrets.

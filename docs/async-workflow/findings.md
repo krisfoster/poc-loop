@@ -54,6 +54,14 @@ Conclusion. The runner's control-clone design holds on git 2.55.0: a run clone's
 
 `sbx` is installed (v0.55.1) but the daemon is not signed in to Docker on this machine (`sbx policy check` and `sbx ls` answer "not signed in"), and signing in is the maintainer's step. The probe is written up in the plan; the runner's sandbox code follows `evals/harness/sandbox.py` (create with `--skills off --static-mcp none`, one mount, `exec` with `env -i` and the proxy variables kept), which that harness has run (`docs/evals/spike-findings.md`). Run P6 before the first unattended session: `sbx login`, then `plugins/spike-loop/runner/runner --probe` (see the runbook).
 
+## Smoke: `/spike-loop:poc-help` in a project fixture (2026-12-05, two runs)
+
+Run. The `wf-core-spec` eval fixture (a project with `spec/` and no PoC files) copied to a scratch directory with `git init` and no remote; `claude -p "/spike-loop:poc-help"` with the plugin from the checkout, `dontAsk`, `--max-turns 10` then `16`, no `--allowedTools`.
+
+Result. Both runs printed both command tables and recognised the repository as a project, not a PoC (0.019 and 0.015 USD). The first run, which hit the 10-turn cap, ended with two `Next:` lines and no `Queue:` line; the second ended with one `Queue: not read (Bash is denied in this session, ...)` line and one `Next: /spike-loop:epic 1`, as the skill says. `queue.py status` itself, run by hand in that directory, prints `queue: gh repo view failed: no git remotes found` and exits 1, which is the graceful path the skill expects.
+
+Conclusion. The project branch of `poc-help` works; the `Queue:` line's reason varies with the session's grants, and a turn-capped Haiku run can print a second `Next:` line (a known model limit, `docs/evals/findings.md`). The `poc-help` eval cases for a project repository are future work.
+
 ## The eval cases for the new commands (defined, not run)
 
 Every new command has eval cases under `evals/cases/<command>/` with a self-check script under `docs/evals/tools/selfcheck/` (`workflow_spec_cases.py`, `workflow_project_cases.py`, `workflow_producer_cases.py`, `workflow_core_cases.py`), and `tests/test_eval_graders.py` runs every self-check and checks every case is covered. At their caps the cases total 23.3 USD (four refine cases at 1.00, three implement cases at 3.00, and 10.3 USD across the epic, feature, answer, project, design, audit and deps cases), above the 10 USD limit, so they were not run during the build (D16, D46). To run them, with the sandbox mode the README describes or `--unsandboxed-ok`:

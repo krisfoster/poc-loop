@@ -29,6 +29,7 @@ PLUGIN = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(PLUGIN, "scripts"))
 sys.path.insert(0, HERE)
 import gh_issue  # noqa: E402
+import phase as phase_mod  # noqa: E402
 import queue as queue_mod  # noqa: E402
 from spec_lint import read_config  # noqa: E402
 
@@ -155,6 +156,24 @@ class Runner:
                 float(str(self.cfg.get(key)))
             except (TypeError, ValueError):
                 raise Refused("%s is unset in spec/workflow.yml; set both dollar caps before running unattended" % key)
+        # The phase guide on the default branch (docs/async-workflow/orchestrators.md, section 3): the runner works
+        # only on a wired project, and the markers it reads are the branch's, never a checkout's.
+        phase, nxt, because = phase_mod.evaluate(lambda rel: self.show(default, rel), self.repo_labels())
+        if phase != "wired":
+            raise Refused("the default branch %s is not wired for the workflow (phase %s): %s. Next: %s" % (default, phase, because, nxt))
+
+    def show(self, branch: str, rel: str) -> Optional[str]:
+        r = self.git("show", "%s:%s" % (branch, rel), cwd=self.control, check=False)
+        return r.stdout if r.returncode == 0 else None
+
+    def repo_labels(self) -> Optional[List[str]]:
+        try:
+            data = self.gh.api(self.gh.path("labels?per_page=100"))
+        except gh_issue.GhError:
+            return None
+        if not isinstance(data, list):
+            return None
+        return [str(d.get("name")) for d in data if isinstance(d, dict)]
 
     def network_enforced(self) -> Optional[bool]:
         try:
@@ -177,7 +196,11 @@ class Runner:
     def loop(self) -> int:
         loops = 0
         while True:
-            self.refresh()
+            try:
+                self.refresh()
+            except Refused as exc:
+                print("runner stopped: %s" % exc, flush=True)
+                return 2
             issues = gh_issue.search(self.gh, [], False, None, True)
             notes = queue_mod.housekeeping(self.gh, issues, self.cfg, self.log_path, False)
             picked, more = queue_mod.candidates(self.gh, issues, False)

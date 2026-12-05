@@ -133,6 +133,8 @@ def rest(state, path, method, body):
         return [a for a in state.get("alerts", []) if a.get("state", "open") == params.get("state", "open")]
     if rel.startswith("rules/branches/"):
         return (state.get("rules") or {}).get(parts[2], [])
+    if rel == "labels" and method == "GET":
+        return state.get("labels", [])
     if rel == "labels" and method == "POST":
         state.setdefault("labels", []).append(body)
         return body

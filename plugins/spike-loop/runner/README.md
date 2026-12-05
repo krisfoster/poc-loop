@@ -8,6 +8,7 @@ The runner turns the issue-driven workflow (`docs/async-workflow/spec.md` in the
 - `gitleaks` on `PATH`: the helper refuses a comment that holds a secret only when it is installed, so the runner refuses to start without it.
 - `sbx` (Docker Sandboxes) signed in, with a network policy that denies by default (`sbx policy init deny-all`). Under a policy that allows every host, pass `--audit-network`: the runner then reads `sbx policy log` around each session and blocks an issue whose session reached a host outside `spike-loop-session/`'s list. Without `sbx`, `--unsandboxed-ok` runs sessions on this machine; use that only to develop the runner, never for a repository you do not fully trust.
 - `spec/workflow.yml` on the default branch with both dollar caps set (`max_budget_usd_per_session`, `max_budget_usd_per_feature`). The runner reads the file from the default branch through its own bare clone, so a change takes effect through a merge, and a branch cannot raise its own caps.
+- A wired project on the default branch (`scripts/phase.py`, the phase guide): an agreed Shape in `spec/PROJECT.md`, an agreed design in `spec/DESIGN.md`, Project rules at version 1.0.0 or later in `spec/CONSTITUTION.md`, the feature issue template, and the `state:refining` label on the repository. The runner refuses to start otherwise and says which marker is missing and which command adds it; it also stops when a later pass finds one gone.
 - The default branch protected so a pull request is required (`/spike-loop:setup` checks and warns).
 
 ## Running it

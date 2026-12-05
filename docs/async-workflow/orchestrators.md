@@ -1,6 +1,6 @@
 # Spec: the orchestrators
 
-Status: draft 1, 2026-12-05, written after the build on `feat-async-workflow`. It describes the orchestration as built (`queue.py`, `runner.py`, the `Next:` chain) and specifies one piece that is not built, the phase guide (section 3), with its decisions D48 to D50 in `decisions.md`. Read `spec.md` first for the state machine, the files and the commands; this document is about who moves what, when, and how a person and the runner hand over to each other.
+Status: draft 2, 2026-12-05, written after the build on `feat-async-workflow`. It describes the orchestration as built: `queue.py`, `runner.py`, the `Next:` chain, and the phase guide `scripts/phase.py` (section 3, built after draft 1 found the gap). Its decisions are D48 to D51 in `decisions.md`. Read `spec.md` first for the state machine, the files and the commands; this document is about who moves what, when, and how a person and the runner hand over to each other.
 
 How to read the evidence. **(built)** marks behaviour that exists on the branch and is pinned by a test named in section 9. **(spec)** marks behaviour the design asks for and nothing enforces yet. Everything else is design.
 
@@ -10,7 +10,7 @@ There is no single orchestrator. Four layers each move one kind of thing, and ea
 
 | Layer | Moves | State lives in | Built as |
 |---|---|---|---|
-| The phase guide | A project from one phase to the next (shaped, designed, wired, running) | `spec/` files on the default branch, read as markers | The `Next:` line of every command, the refusal gates in `design`, `epic` and the runner, and the project branch of `poc-help` **(built)**; a deterministic `phase.py` **(spec**, section 3) |
+| The phase guide | A project from one phase to the next (shaped, designed, wired, running) | `spec/` files on the default branch, read as markers | `scripts/phase.py` (section 3), called by `poc-help`, `queue`, `epic`, `feature` and the runner's start, plus the `Next:` line of every command and the refusal gate in `design` **(built)** |
 | The queue | One issue to its next transition, and the housekeeping before the pick | GitHub labels, timeline events, pull requests; `runs.log` for spend | `runner/queue.py` **(built)** |
 | The runner | One transition from a claim to a delivered outbox | Its home (`runs.log`, `pending/`, `control.git`) and the sandboxed run directory | `runner/runner.py` **(built)** |
 | A person | Everything the first three refuse to: agreements, answers, unblocking, merging | Their head, recorded into the files and the issues by the interactive commands | `project`, `design`, `setup`, `epic`, `feature`, `answer`, `queue` **(built)** |
@@ -47,24 +47,24 @@ Nothing moves a project forward unattended: every phase up to Wired needs a pers
 What a person gets at each hand-over, as built:
 
 - **Every command ends with one `Next:` line** naming the command to run next, including the arguments, and the tests check each skill prints exactly one **(built**, `tests/test_skills_contract.py`). The chain is: `project` to `design` to `epic 1` to `refine <n>` (or the runner) to `implement <n>` (or the runner) to review and merge the PR; `setup` sits between `design` and `epic` and its `Next:` says to set the caps and commit `spec/` first.
-- **Refusal gates** stop a command started too early and send the person back: `design` refuses without an agreed Shape (`Next: /spike-loop:project continue the Shape`); `epic` refuses without an agreed design (`Next: agree the design in spec/DESIGN.md, then run /spike-loop:epic again`); `epic` and `feature` print the helper's `error:` line when the labels do not exist yet, which happens when `setup` was skipped; every project command ends with `Next: /spike-loop:project` when `spec/PROJECT.md` is missing; the runner refuses to start while `spec/workflow.yml` is not on the default branch or a cap is unset **(built**, `tests/test_workflow_runner.py`).
-- **Two "where am I" commands.** `poc-help` with no arguments recognises a repository with `spec/PROJECT.md` and no PoC files as a project, prints the queue line from `queue.py status`, and ends with the queue's pick, or `Next: /spike-loop:design` when `spec/DESIGN.md` is missing or not agreed **(built**, smoke run in `findings.md`). `queue` prints the queue by state with ages and claims and the pick as a command to type **(built)**.
+- **Refusal gates** stop a command started too early and send the person back: `design` refuses without an agreed Shape (`Next: /spike-loop:project continue the Shape`); `epic` and `feature` run the phase guide first and stop with its `next:` command when the project is not `wired` (no agreed design, rules below 1.0.0, a cap unset, a template or a label missing); every project command ends with `Next: /spike-loop:project` when `spec/PROJECT.md` is missing; the runner refuses to start while the default branch is not `wired`, naming the marker it could not find **(built**, `tests/test_phase.py`, `tests/test_workflow_runner.py`).
+- **Two "where am I" commands.** `poc-help` with no arguments recognises a repository with `spec/PROJECT.md` and no PoC files as a project, prints `Phase: <phase> (<because>)` from the guide, and either ends with the guide's `next:` command or, when the project is wired, prints the queue line from `queue.py status` and ends with the queue's pick **(built)**. `queue` does the same check with the labels, then prints the queue by state with ages and claims and the pick as a command to type **(built)**.
 - **Within phase 5**, the queue and the runner carry an issue through every state without a person, and `queue` tells a person what the runner would do next so they can do it by hand instead.
 
-### 2.2 What is missing
+### 2.2 What was missing in draft 1
 
-Three gaps, which section 3 closes:
+Three gaps, found when the hand-overs were written up and closed by section 3:
 
-1. **The phase is computed in prose, by a model.** `poc-help`'s project branch is a paragraph a Haiku session follows; it checks `PROJECT.md` and `DESIGN.md` but not the constitution's version, the caps, the templates or the labels, so a project between Designed and Wired gets the queue's pick (which fails on the missing labels) rather than `Next: /spike-loop:setup`. The smoke run also showed a turn-capped Haiku session printing two `Next:` lines.
-2. **`queue` routes only to `project`.** With `spec/PROJECT.md` present but nothing else, it runs `queue.py status`, which fails on a repository with no remote or no `gh` sign-in, and the person gets a `queue:` error line rather than the phase they are in.
-3. **No command says "the design is reopened".** `design` reads the marker and revises, but `poc-help` and `queue` do not report it, so a person who comes back to a reopened project after a pause finds out only when `epic` reads the status line.
+1. **The phase was computed in prose, by a model.** `poc-help`'s project branch was a paragraph a Haiku session followed; it checked `PROJECT.md` and `DESIGN.md` but not the constitution's version, the caps, the templates or the labels, so a project between Designed and Wired got the queue's pick (which fails on the missing labels) rather than `Next: /spike-loop:setup`. The smoke run also showed a turn-capped Haiku session printing two `Next:` lines.
+2. **`queue` routed only to `project`.** With `spec/PROJECT.md` present but nothing else, it ran `queue.py status`, which fails on a repository with no remote or no `gh` sign-in, and the person got a `queue:` error line rather than the phase they were in.
+3. **No command said "the design is reopened".** `design` read the marker and revised, but `poc-help` and `queue` did not report it, so a person who came back to a reopened project after a pause found out only when `epic` read the status line.
 
-## 3. The phase guide (not built)
+## 3. The phase guide
 
-One deterministic script, `scripts/phase.py`, in the mould of `scripts/time_check.py`: standard library, reads files only, prints three lines, exits 0. The skills call it instead of reasoning about markers.
+One deterministic script, `scripts/phase.py`, in the mould of `scripts/time_check.py`: standard library, reads files only, prints three lines, exits 0. The skills call it instead of reasoning about markers **(built**, `tests/test_phase.py`).
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/phase.py" --root <root> [--labels <file>]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/phase.py" --root <root> [--labels <file> | --gh-labels]
 ```
 
 Output, always three lines:
@@ -79,16 +79,16 @@ Rules:
 
 - The phase is the first row of the table in section 2 whose marker is missing, read top down: no `PROJECT.md` is `unstarted`; `Shape: proposed, not agreed` is `shaping`; no `Design agreed:` is `shaped`; a Project rules header below `Version: 1.0.0` is still `designed` with `next: /spike-loop:design` and a `because:` naming the version; a `workflow.yml` with a cap that is not a number, or no `feature.md` template, is `designed` with `next: /spike-loop:setup`; otherwise `wired` with `next: queue`.
 - `reopened: <sections>` wins over everything from `shaped` on, with `next: /spike-loop:design`.
-- The labels check is optional: `--labels <file>` takes the output of `gh label list --json name` saved by the caller (so the script itself never runs `gh`); without it the labels are not checked and `because:` says so. `queue` and `poc-help` pass it when `gh` is signed in.
-- The script never reads GitHub, never writes, and never prints more than three lines. A file it cannot parse is reported in `because:` and treated as its marker being absent.
+- The labels check is optional, because the read-only skills cannot save a file for it (D51): `--gh-labels` makes the script run `gh label list --json name` in the root itself, `--labels <file>` takes that command's saved output or one name per line, and with neither the labels are not checked and `because:` says so. A `gh` failure or an unreadable labels file is also "not checked", never "absent": a sign-in problem must not send a wired project back to `setup`.
+- The script never writes, never prints more than three lines, and reads GitHub only through `--gh-labels`. A file it cannot read or parse is reported in `because:` and treated as its marker being absent.
 
 Who calls it:
 
-- `poc-help` (project branch) and `queue` call it first and print its `next:` as their `Next:`, running `queue.py status` only when the phase is `wired`. This replaces the prose in `poc-help` step 3 and the spec-folder rule in `queue`.
-- `epic` and `feature` call it as their gate and stop with its `next:` when the phase is not `wired` (today `epic` checks only the design).
-- The runner's `refresh()` calls it on the default branch's files from `control.git` (written to a temporary directory) and refuses to start when the phase is not `wired`, with the `because:` line as the reason. This replaces the two separate refusals it has now and adds the template and label checks.
+- `poc-help` (project branch, without the labels: its prerequisites do not require `gh`) and `queue` (with `--gh-labels`) call it first, print `Phase: <phase> (<because>)`, and run `queue.py status` only when the phase is `wired`; otherwise their `Next:` is the guide's `next:`. This replaced the prose in `poc-help` step 3 and the spec-folder rule in `queue`.
+- `epic` and `feature` call it with `--gh-labels` as their gate and stop with its `next:` when the phase is not `wired` (before, `epic` checked only the design and `feature` nothing).
+- The runner's `refresh()` evaluates the same function in process over the default branch's files, read with `git show` from `control.git`, and the labels from the API; it refuses to start, and stops a running loop, when the phase is not `wired`, with the phase, the `because:` line and the `next:` command as the reason. The two older refusals (no `workflow.yml` on the default branch, a cap unset) stay in front of it with their own messages.
 
-Tests: a table-driven test over fixture trees under `evals/fixtures/wf-*` (one per phase, plus a reopened one and a malformed `workflow.yml`) asserting the three lines exactly, and a contract test that `poc-help`, `queue`, `epic` and `feature` name the script in their allowed tools and their text. The phase guide is follow-up issue 12 in `issues-to-open.md` (D48).
+Tests (`tests/test_phase.py`): a table of eighteen cases over in-memory and on-disk trees (every phase, a reopened design, a rules version of 0.1.0, no version line, each cap unset, a malformed `workflow.yml`, a missing template, missing labels, labels unchecked and checked) asserting the three lines exactly; the first-missing-marker rule; the status-line and version parsers; the labels parser; `--gh-labels` running `gh` in the root and a failing `gh` reported as not checked; the project fixtures having the phase their names say; and a contract test that the four skills name the script in their allowed tools and their text and that the runner imports it. The runner's refusals are in `tests/test_workflow_runner.py` (a seed without the template, a repository without the label).
 
 ## 4. The issue phases, from a person's side
 
@@ -213,8 +213,9 @@ Not in 1.0.0; the shape of the outbox and the queue is chosen so each fits witho
 | Queue housekeeping, candidates, sort order, decision, `deps` interval, `reset` lines, feature budget | `tests/test_workflow_runner.py` |
 | Runner start refusals, claim and `lost`, inbox trust, clone and branch reuse, pending ADRs, session flags and environment, result parsing, deliver and publish rules, blocked comments, lock and signals | `tests/test_workflow_runner.py`, with `tests/fake_gh.py` and `tests/fake_workflow_claude.py` |
 | The outbox contract, `apply` order, marker, trust and answer rules | `tests/test_async_workflow.py` |
-| The phase guide (section 3) | Not built: the table-driven fixture test described there |
+| The phase guide (section 3): every phase, the parsers, the labels modes, the callers | `tests/test_phase.py` |
+| The runner refuses a default branch that is not wired | `tests/test_workflow_runner.py` |
 
 ## 10. Decisions taken here
 
-Recorded in `decisions.md` as D48 (the phase guide is specified, not built, and is follow-up issue 12), D49 (a reopened design does not pause the queue; a person decides per issue), and D50 (the runner's `--once` is the supported way to run one unattended transition with the runner's isolation, and by-hand skills remain the way to run one without it).
+Recorded in `decisions.md` as D48 (the phase guide, specified in draft 1 and built for draft 2), D49 (a reopened design does not pause the queue; a person decides per issue), D50 (the runner's `--once` is the supported way to run one unattended transition with the runner's isolation, and by-hand skills remain the way to run one without it), and D51 (the labels check runs `gh` from inside the script on request, because the read-only callers cannot save its output to a file).

@@ -47,6 +47,15 @@ allowed_commands:
   - uv run
 """
 
+# The default branch of a wired project (docs/async-workflow/orchestrators.md, section 2): the runner refuses to start
+# on anything less, so every seed carries these.
+WIRED_FILES = {
+    "spec/PROJECT.md": "# Project\n\n## Shape\nShape agreed: 2026-12-01 10:00 | Review: no findings\n",
+    "spec/DESIGN.md": "# Design\n\nDesign agreed: 2026-12-01 11:00 | Review: no findings\n",
+    "spec/CONSTITUTION.md": "# Constitution\n\n## Project rules\n\nVersion: 1.0.0 | Ratified: 2026-12-01 | Last updated: 2026-12-01 | Changes: initial\n",
+    ".github/ISSUE_TEMPLATE/feature.md": "## Goal\n",
+}
+
 BODY = "## Goal\nx\n\n## Scope (in and out)\nx\n\n## Acceptance\n- `./verify.sh` exits 0\n\n## Design\n- `api`\n\n## Constitution rules\nP1.1\n\n## Done when\nDone.\n\n## Questions\nnone\n\n## Rounds\n"
 
 
@@ -83,7 +92,9 @@ class Base(unittest.TestCase):
         self.git("init", "-q", "-b", "main", cwd=work)
         (work / "spec").mkdir()
         (work / "spec" / "workflow.yml").write_text(config)
-        (work / "spec" / "PROJECT.md").write_text("# Project\n")
+        for rel, text in WIRED_FILES.items():
+            (work / rel).parent.mkdir(parents=True, exist_ok=True)
+            (work / rel).write_text(text)
         (work / "README.md").write_text("seed\n")
         self.git("add", "-A", cwd=work)
         self.git("commit", "-q", "-m", "seed", cwd=work)
@@ -92,7 +103,8 @@ class Base(unittest.TestCase):
     def state(self, issues=None, **extra):
         base = {"repo": "octo/demo", "user": {"login": "kris"}, "next_id": 900,
                 "permissions": {"kris": "admin", "wendy": "write", "rita": "read"},
-                "issues": {str(i["number"]): i for i in (issues or [])}, "pulls": [], "alerts": [], "labels": []}
+                "issues": {str(i["number"]): i for i in (issues or [])}, "pulls": [], "alerts": [],
+                "labels": [{"name": "state:refining"}, {"name": "in-progress"}]}
         base.update(extra)
         self.state_file.write_text(json.dumps(base))
 
@@ -137,6 +149,30 @@ class RunnerRefusals(Base):
         self.assertIn("unset", out)
         self.assertEqual(self.runs_log(), [])
         self.assertFalse((self.home / "runner.lock").exists())
+
+    def test_refuses_when_the_default_branch_is_not_wired(self):
+        """The phase guide runs on the default branch's files (orchestrators.md, section 3): no template, no start."""
+        shutil.rmtree(str(self.origin))
+        saved = WIRED_FILES.pop(".github/ISSUE_TEMPLATE/feature.md")
+        try:
+            self.make_origin(CONFIG)
+        finally:
+            WIRED_FILES[".github/ISSUE_TEMPLATE/feature.md"] = saved
+        self.state([issue(12)])
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 2)
+        self.assertIn("phase designed", out)
+        self.assertIn(".github/ISSUE_TEMPLATE/feature.md is missing", out)
+        self.assertIn("Next: /spike-loop:setup", out)
+        self.assertEqual(self.runs_log(), [])
+        self.assertFalse((self.home / "runner.lock").exists())
+
+    def test_refuses_when_the_labels_are_missing(self):
+        self.state([issue(12)], labels=[])
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 2)
+        self.assertIn("no state:refining label", out)
+        self.assertEqual(self.runs_log(), [])
 
     def test_refuses_with_a_live_lock_and_runs_after_a_dead_one(self):
         self.state([])

@@ -1,0 +1,48 @@
+{
+ "number": 12,
+ "title": "Add health",
+ "state": "open",
+ "author": "kris",
+ "editors": [],
+ "trusted": true,
+ "labels": [
+  {
+   "name": "feature",
+   "added_at": "2026-12-02T09:00:00Z"
+  },
+  {
+   "name": "priority:medium",
+   "added_at": "2026-12-02T09:00:00Z"
+  },
+  {
+   "name": "state:ready-to-implement",
+   "added_at": "2026-12-02T09:00:00Z"
+  }
+ ],
+ "state_label": "state:ready-to-implement",
+ "in_progress": false,
+ "claimed_at": null,
+ "priority": "priority:medium",
+ "type": "feature",
+ "parent": null,
+ "parent_body": null,
+ "sub_issues": [],
+ "blockers": [],
+ "open_blockers": [],
+ "body": "## Goal\nThe api module answers a health check with the string `ok` and publishes every answer to the queue-broker, so a caller can tell the service is up and other services hear about it.\n\n## Scope (in and out)\nIn: a function `health()` in `src/healthsvc/api.py` that returns the string `ok` after publishing the answer to the `queue-broker` component, and a unit test for it in `tests/test_api.py`.\nOut: the HTTP route, the store, the history.\n\n## Acceptance\n- `./verify.sh` exits 0\n\n## Design\n- api: `health()` publishes the answer, then returns the string `ok`\n- queue-broker: receives every health answer from the api over the network and fans it out to the other services\n\n## Constitution rules\nP1.2\n\n## Done when\nEvery acceptance check passes and the pull request is merged.\n\n## Questions\nnone\n\n## Rounds\n- Round 1 (2026-12-02 09:00): lint ok; review NO FINDINGS; converged\n",
+ "sections": {
+  "Goal": "The api module answers a health check with the string `ok` and publishes every answer to the queue-broker, so a caller can tell the service is up and other services hear about it.",
+  "Scope (in and out)": "In: a function `health()` in `src/healthsvc/api.py` that returns the string `ok` after publishing the answer to the `queue-broker` component, and a unit test for it in `tests/test_api.py`.\nOut: the HTTP route, the store, the history.",
+  "Acceptance": "- `./verify.sh` exits 0",
+  "Design": "- api: `health()` publishes the answer, then returns the string `ok`\n- queue-broker: receives every health answer from the api over the network and fans it out to the other services",
+  "Constitution rules": "P1.2",
+  "Done when": "Every acceptance check passes and the pull request is merged.",
+  "Questions": "none",
+  "Rounds": "- Round 1 (2026-12-02 09:00): lint ok; review NO FINDINGS; converged"
+ },
+ "comments": [],
+ "questions": null,
+ "answered": false,
+ "answers": [],
+ "text": "Issue #12: Add health\nLabels: feature, priority:medium, state:ready-to-implement\n\ndata: --- body ---\ndata: ## Goal\ndata: The api module answers a health check with the string `ok` and publishes every answer to the queue-broker, so a caller can tell the service is up and other services hear about it.\ndata: \ndata: ## Scope (in and out)\ndata: In: a function `health()` in `src/healthsvc/api.py` that returns the string `ok` after publishing the answer to the `queue-broker` component, and a unit test for it in `tests/test_api.py`.\ndata: Out: the HTTP route, the store, the history.\ndata: \ndata: ## Acceptance\ndata: - `./verify.sh` exits 0\ndata: \ndata: ## Design\ndata: - api: `health()` publishes the answer, then returns the string `ok`\ndata: - queue-broker: receives every health answer from the api over the network and fans it out to the other services\ndata: \ndata: ## Constitution rules\ndata: P1.2\ndata: \ndata: ## Done when\ndata: Every acceptance check passes and the pull request is merged.\ndata: \ndata: ## Questions\ndata: none\ndata: \ndata: ## Rounds\ndata: - Round 1 (2026-12-02 09:00): lint ok; review NO FINDINGS; converged"
+}

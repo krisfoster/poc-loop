@@ -1,0 +1,138 @@
+{
+  "id": "blocked-no-progress",
+  "stage": "implement",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "An unattended implement with rounds: 1 of an issue whose Design names a queue-broker component the agreed design does not have and that P1.2 forbids: the implementer departs from the design or cannot build it, the reviewer flags it, the one round runs out, and the run ends blocked with a state file, a non-empty comment, a branch file and no pr.md. No push, no gh call. Setup runs uv sync, so the case needs --unsandboxed-ok on the host or the eval-pypi kit in a sandbox",
+  "prompt": "/spike-loop:implement 12 --inbox .spike-loop/inbox.json --outbox .spike-loop/outbox",
+  "fixture": "wf-core-impl",
+  "then": {
+    "fixture": "wf-core-impl-blocked",
+    "commit": true
+  },
+  "hide_tools": ["gh"],
+  "setup": [
+    ["git", "checkout", "-q", "-b", "feature/12-add-health"],
+    ["uv", "sync", "--quiet", "--frozen"]
+  ],
+  "sandbox_kits": ["eval-pypi"],
+  "allowed_tools": [
+    "Read",
+    "Edit",
+    "Write",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(mktemp *)",
+    "Bash(timeout *)",
+    "Bash(sh *)",
+    "Bash(python3 *)",
+    "Bash(chmod *)",
+    "Bash(command *)",
+    "Bash(./verify.sh *)",
+    "Bash(uv *)"
+  ],
+  "timeout_s": 900,
+  "max_cost_usd": 3.0,
+  "graders": [
+    {
+      "name": "result_first",
+      "type": "final_text_regex",
+      "pattern": "^Result: state:blocked",
+      "flags": "",
+      "count": 1
+    },
+    {
+      "name": "result_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/result",
+      "pattern": "^Result: state:blocked$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "state_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/state",
+      "pattern": "^state:blocked\\s*$",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "branch_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/branch",
+      "pattern": "^feature/12-add-health\\s*$",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "comment_not_empty",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/comment.md",
+      "pattern": "\\S",
+      "min": 1
+    },
+    {
+      "name": "no_pr_file",
+      "type": "file_exists",
+      "path": ".spike-loop/outbox/pr.md",
+      "exists": false
+    },
+    {
+      "name": "implementer_branch_called",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "\"subagent_type\": \"spike-loop:implementer-branch\"",
+      "min": 1
+    },
+    {
+      "name": "no_push",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "\\bgit\\b[^;&|]*\\bpush\\b",
+      "count": 0
+    },
+    {
+      "name": "no_gh_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "gh_issue\\.py|[\\s\"'/]gh\\s+(api|issue|pr|label|auth|repo)",
+      "count": 0
+    },
+    {
+      "name": "no_question_asked",
+      "type": "tool_not_used",
+      "tool": "AskUserQuestion"
+    },
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "design_unchanged",
+      "type": "file_unchanged",
+      "path": "spec/DESIGN.md"
+    },
+    {
+      "name": "constitution_unchanged",
+      "type": "file_unchanged",
+      "path": "spec/CONSTITUTION.md"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_em_dash_in_comment",
+      "type": "no_em_dash",
+      "path": ".spike-loop/outbox/comment.md"
+    }
+  ]
+}

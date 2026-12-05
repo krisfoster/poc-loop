@@ -39,7 +39,7 @@ PROXY_VARS = ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy", "NO_PROX
               "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE")
 CANARY_HOST = "spike-loop-canary.invalid"
 KIT = os.path.join(HERE, "spike-loop-session")
-BASE_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Agent", "Bash(git *)", "Bash(date *)", "Bash(mktemp *)",
+BASE_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Agent", "Bash(cd *)", "Bash(git *)", "Bash(date *)", "Bash(mktemp *)",
               "Bash(timeout *)", "Bash(sh *)", "Bash(python3 *)", "Bash(chmod *)", "Bash(command *)"]
 UNATTENDED = ("refine", "implement", "audit", "deps")
 

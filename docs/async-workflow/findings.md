@@ -54,6 +54,15 @@ Conclusion. The runner's control-clone design holds on git 2.55.0: a run clone's
 
 `sbx` is installed (v0.55.1) but the daemon is not signed in to Docker on this machine (`sbx policy check` and `sbx ls` answer "not signed in"), and signing in is the maintainer's step. The probe is written up in the plan; the runner's sandbox code follows `evals/harness/sandbox.py` (create with `--skills off --static-mcp none`, one mount, `exec` with `env -i` and the proxy variables kept), which that harness has run (`docs/evals/spike-findings.md`). Run P6 before the first unattended session: `sbx login`, then `plugins/spike-loop/runner/runner --probe` (see the runbook).
 
+## The eval cases for the new commands (defined, not run)
+
+Every new command has eval cases under `evals/cases/<command>/` with a self-check script under `docs/evals/tools/selfcheck/` (`workflow_spec_cases.py`, `workflow_project_cases.py`, `workflow_producer_cases.py`, `workflow_core_cases.py`), and `tests/test_eval_graders.py` runs every self-check and checks every case is covered. At their caps the cases total 23.3 USD (four refine cases at 1.00, three implement cases at 3.00, and 10.3 USD across the epic, feature, answer, project, design, audit and deps cases), above the 10 USD limit, so they were not run during the build (D16, D46). To run them, with the sandbox mode the README describes or `--unsandboxed-ok`:
+
+```
+python3 evals/run_eval.py run --case 'refine/*' --case 'implement/*' --case 'epic/*' --case 'feature/*' \
+  --case 'answer/*' --case 'project/*' --case 'design/*' --case 'audit/*' --case 'deps/*' --runs 1 --suite-cap 30
+```
+
 ## P4 and P7: live GitHub probes (not run)
 
 Left to the maintainer (D15, D30): they need a throwaway repository and three accounts. The helper's behaviour under them is covered by unit tests against the fake `gh`, so a difference found live is a one-place change in `scripts/gh_issue.py`.

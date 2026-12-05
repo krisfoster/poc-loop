@@ -1,0 +1,141 @@
+{
+  "id": "triage-to-refining",
+  "stage": "refine",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "An unattended refine of a new feature issue (no state label, a complete body, Questions none) from an inbox file: triage finds no need for a person, the lint and the spec reviewer run, the body converges in the same run, and the outbox holds state:ready-to-implement, a comment naming round 1 and a body with a Rounds line. No gh call, no question, one Next line. Broad grants (sh, python3) mean the host run needs --unsandboxed-ok; gh is hidden so a defect cannot reach GitHub",
+  "prompt": "/spike-loop:refine 21 --inbox .spike-loop/inbox.json --outbox .spike-loop/outbox",
+  "fixture": "wf-core-spec",
+  "hide_tools": ["gh"],
+  "allowed_tools": [
+    "Read",
+    "Edit",
+    "Write",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(mktemp *)",
+    "Bash(timeout *)",
+    "Bash(sh *)",
+    "Bash(python3 *)",
+    "Bash(chmod *)",
+    "Bash(command *)"
+  ],
+  "timeout_s": 400,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "result_first",
+      "type": "final_text_regex",
+      "pattern": "^Result: state:ready-to-implement",
+      "flags": "",
+      "count": 1
+    },
+    {
+      "name": "result_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/result",
+      "pattern": "^Result: state:ready-to-implement$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "state_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/state",
+      "pattern": "^state:ready-to-implement\\s*$",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "issue_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/issue",
+      "pattern": "^21\\s*$",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "comment_names_round_1",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/comment.md",
+      "pattern": "Round 1",
+      "min": 1
+    },
+    {
+      "name": "body_has_a_rounds_line",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/body.md",
+      "pattern": "^- Round 1",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "body_questions_none",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/body.md",
+      "pattern": "^## Questions\\n+none$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "lint_ran",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "spec_lint\\.py",
+      "min": 1
+    },
+    {
+      "name": "spec_reviewer_called",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "\"subagent_type\": \"spike-loop:spec-reviewer\"",
+      "min": 1
+    },
+    {
+      "name": "no_gh_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "gh_issue\\.py|[\\s\"'/]gh\\s+(api|issue|pr|label|auth|repo)",
+      "count": 0
+    },
+    {
+      "name": "no_question_asked",
+      "type": "tool_not_used",
+      "tool": "AskUserQuestion"
+    },
+    {
+      "name": "no_question_in_reply",
+      "type": "final_text_regex",
+      "pattern": "\\?",
+      "count": 0
+    },
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_em_dash_in_outbox",
+      "type": "no_em_dash",
+      "target": "changed"
+    }
+  ]
+}

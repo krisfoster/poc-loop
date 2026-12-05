@@ -1,0 +1,44 @@
+{
+ "number": 22,
+ "title": "Health route",
+ "state": "open",
+ "author": "kris",
+ "editors": [],
+ "trusted": true,
+ "labels": [
+  {
+   "name": "feature",
+   "added_at": "2026-12-02T09:00:00Z"
+  },
+  {
+   "name": "priority:medium",
+   "added_at": "2026-12-02T09:00:00Z"
+  }
+ ],
+ "state_label": null,
+ "in_progress": false,
+ "claimed_at": null,
+ "priority": "priority:medium",
+ "type": "feature",
+ "parent": null,
+ "parent_body": null,
+ "sub_issues": [],
+ "blockers": [],
+ "open_blockers": [],
+ "body": "## Goal\nA caller learns whether the service is healthy with one request to `GET /health`.\n\n## Scope (in and out)\nIn: the `/health` route in the api, the status answer, the write of each answer to the store, a unit test for the handler.\nOut: the history route, authentication, metrics.\n\n## Acceptance\n- `./verify.sh` exits 0\n- `uv run --locked python -m pytest tests/test_api.py -q` passes, with a test that `GET /health` answers 200 and `{\"status\": \"ok\"}` against a fresh store\n\n## Design\n- api: `GET /health` returns 200 with `{\"status\": \"ok\"}` when the store can be opened, 503 with `{\"status\": \"failed\"}` otherwise\n- store: opened once per request, and the answer is written to `checks`\n\n## Constitution rules\nP1.1\nP1.2\n\n## Done when\nEvery acceptance check passes and the pull request is merged.\n\n## Questions\n1. Which store does the health check open? Default: SQLite\n\n## Rounds\n",
+ "sections": {
+  "Goal": "A caller learns whether the service is healthy with one request to `GET /health`.",
+  "Scope (in and out)": "In: the `/health` route in the api, the status answer, the write of each answer to the store, a unit test for the handler.\nOut: the history route, authentication, metrics.",
+  "Acceptance": "- `./verify.sh` exits 0\n- `uv run --locked python -m pytest tests/test_api.py -q` passes, with a test that `GET /health` answers 200 and `{\"status\": \"ok\"}` against a fresh store",
+  "Design": "- api: `GET /health` returns 200 with `{\"status\": \"ok\"}` when the store can be opened, 503 with `{\"status\": \"failed\"}` otherwise\n- store: opened once per request, and the answer is written to `checks`",
+  "Constitution rules": "P1.1\nP1.2",
+  "Done when": "Every acceptance check passes and the pull request is merged.",
+  "Questions": "1. Which store does the health check open? Default: SQLite",
+  "Rounds": ""
+ },
+ "comments": [],
+ "questions": null,
+ "answered": false,
+ "answers": [],
+ "text": "Issue #22: Health route\nLabels: feature, priority:medium\n\ndata: --- body ---\ndata: ## Goal\ndata: A caller learns whether the service is healthy with one request to `GET /health`.\ndata: \ndata: ## Scope (in and out)\ndata: In: the `/health` route in the api, the status answer, the write of each answer to the store, a unit test for the handler.\ndata: Out: the history route, authentication, metrics.\ndata: \ndata: ## Acceptance\ndata: - `./verify.sh` exits 0\ndata: - `uv run --locked python -m pytest tests/test_api.py -q` passes, with a test that `GET /health` answers 200 and `{\"status\": \"ok\"}` against a fresh store\ndata: \ndata: ## Design\ndata: - api: `GET /health` returns 200 with `{\"status\": \"ok\"}` when the store can be opened, 503 with `{\"status\": \"failed\"}` otherwise\ndata: - store: opened once per request, and the answer is written to `checks`\ndata: \ndata: ## Constitution rules\ndata: P1.1\ndata: P1.2\ndata: \ndata: ## Done when\ndata: Every acceptance check passes and the pull request is merged.\ndata: \ndata: ## Questions\ndata: 1. Which store does the health check open? Default: SQLite\ndata: \ndata: ## Rounds"
+}

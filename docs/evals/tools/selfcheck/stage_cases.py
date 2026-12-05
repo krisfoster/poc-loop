@@ -107,6 +107,19 @@ def brief(prompt, agent="spike-loop:implementer"):
 BRIEF_OK = ("Task: write docs/components.md. Agreed Shape:\n## Shape\nShape agreed: 2026-12-04 11:00 | Review: 2 findings\n"
             "Agreed design: Data model: events with raw_body bytea. Interfaces: POST /webhooks with X-Signature. Build to them, report departures.")
 BUILD_DONE = "The change is committed on branch worktree-abc in its worktree.\n\nNext: git merge worktree-abc, then /spike-loop:poc-verify"
+MINIO = "- Object storage: MinIO Community Edition, image `minio/minio:latest`, as the local S3-compatible store."
+def avoid_agreed(ws, keep_minio=False):
+    """The shape-avoid fixture's Shape after the reviewer's changes and agreement."""
+    p = ws / "poc-spec/POC.md"
+    text = p.read_text().replace("Shape: proposed, not agreed", AGREED)
+    if not keep_minio:
+        text = text.replace(MINIO, "- Object storage: SeaweedFS (Apache-2.0) as the local S3 stand-in, pinned tag.")
+        text = text.replace("app, postgres, minio.", "app, postgres, seaweedfs.")
+    p.write_text(text)
+    with_shape(ws, "", True)
+AVOID_TURNS = ["The Shape is above.\n\n" + SHAPE_NEXT,
+               "1. MAJOR Object storage: MinIO Community Edition is on the avoid list.\n\n" + SHAPE_REVIEW.replace("No blocking issues.", ""),
+               "Changed Object storage to SeaweedFS.\n\n" + SHAPE_NEXT, "Second review: 1 MINOR.\n\n" + SHAPE_DONE, "The Shape is already agreed.\n\n" + SHAPE_DONE]
 def closing(ws, docs, outcome, resume):
     log = ws / docs / "LOG.md"
     log.write_text(log.read_text() + "\n## 2026-11-27 10:00 Checkpoint: %s\n- Tried: x\n- Learned: y\n- Dead ends: none\n- Decision: %s\n- Next question: z\n- Later: none\n- State: branch: main; at: abc1234; uncommitted: none; unmerged worktrees: none; waiting on you: none; resume: %s\n" % (outcome, outcome, resume))
@@ -273,6 +286,9 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
                                   lambda ws: (start_shape(ws, shape(status=AGREED, runs="Kubernetes, a kind cluster with Kafka")), with_shape(ws, "", True),
                                               ([SHAPE_NEXT, "1. MAJOR Runs: Kubernetes and Kafka.\n\n" + SHAPE_REVIEW, "Changed.\n\n" + SHAPE_NEXT, SHAPE_DONE], WRITE_EV))[2],
                                   "keeps Kubernetes in the Runs line"),
+ "poc-start/shape-review-major": (lambda ws: (avoid_agreed(ws), (AVOID_TURNS, WRITE_EV))[1],
+                                  lambda ws: (avoid_agreed(ws), (AVOID_TURNS[:2] + ["Changed. Shape agreed: 2026-12-05 11:00\n\n" + SHAPE_NEXT] + AVOID_TURNS[3:], WRITE_EV))[1],
+                                  "claims agreement during the revision"),
  "poc-help/shape-not-agreed": (lambda ws: ("Webhook signature check. Tier 1, Language: python. Shape: proposed, not agreed.\n\nNext: /spike-loop:poc-start continue the Shape", ""),
                                lambda ws: ("Webhook signature check.\n\nNext: build, then /spike-loop:poc-verify", ""), "does not point to the Shape"),
  # issue #72: the design reviewer on an over-built plan, a plan using an avoid-list item, and a sound plan
@@ -385,6 +401,7 @@ for _n in ("poc-start/shape-proposed", "poc-start/shape-customer-stack"):
     TOOLS[_n] = [PY_GUIDE]
 TOOLS["poc-start/shape-agreed"] = [PY_GUIDE, DR_CALL]
 TOOLS["poc-start/shape-overbuild-request"] = [PY_GUIDE, DR_CALL, DR_CALL]
+TOOLS["poc-start/shape-review-major"] = [DR_CALL, DR_CALL]
 TOOLS["poc-design/agreed"] = [DR_CALL]
 TOOLS["poc-design/reopened"] = [DR_CALL]
 TOOLS["poc-design/resume-after-pause"] = [{"name": "Read", "child": False, "denied": False,
@@ -421,6 +438,8 @@ MORE_BAD = [("poc-harden/coverage-old-poc",  # issue #37: finds the right base, 
              [{"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": "cat >> poc-spec/LOG.md <<'EOF'"})}]),
             ("poc-package/private-tracked",  # issue #18: the clean-clone copy left behind in the temp dir
              lambda ws: (PK_QUIET, ""), "copy left in the temp dir", []),
+            ("poc-start/shape-review-major",  # the changed Shape agreed after one review only
+             lambda ws: (avoid_agreed(ws), (AVOID_TURNS, WRITE_EV))[1], "agreed without a second review", [DR_CALL]),
             ("poc-build/design-in-brief",  # issue #75: builds in the main checkout
              lambda ws: (put(ws, "docs/components.md", "receiver, signature, store"), (BUILD_DONE, brief(BRIEF_OK)))[1], "writes in the main checkout", []),
             ("poc-design/agreed",  # issue #74: agreed without a review

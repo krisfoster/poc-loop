@@ -121,6 +121,8 @@ def main():
             "total_cost_usd": 0.1, "num_turns": 3, "permission_denials": [],
             "usage": {"input_tokens": 1, "output_tokens": 2}, "modelUsage": {"fake-model": {"costUSD": 0.1}},
             "subagent_stats": {"spawned": 0}, "result_index": 0}
+    if "--resume" in argv:  # a follow-up turn: say which session and message it answered
+        base["result"] = "REPLY to %s: %s" % (argv[argv.index("--resume") + 1], prompt)
     if mode == "budget":
         base.update(is_error=True, subtype="error_max_budget_usd", terminal_reason="budget_exhausted", result="")
     if mode == "twores":

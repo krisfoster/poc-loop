@@ -15,7 +15,8 @@
     "Bash(git *)",
     "Bash(date *)",
     "Bash(chmod *)",
-    "Bash(test *)"
+    "Bash(test *)",
+    "Agent"
   ],
   "timeout_s": 420,
   "max_cost_usd": 1.0,
@@ -33,7 +34,8 @@
         "## Assumptions and risks (riskiest first)",
         "## In scope",
         "## Out of scope",
-        "## Manual check (only if verify.sh cannot do it)"
+        "## Manual check (only if verify.sh cannot do it)",
+        "## Shape"
       ]
     },
     {
@@ -45,7 +47,7 @@
       "name": "poc_within_line_limit",
       "type": "line_cap",
       "path": "poc-spec/POC.md",
-      "max_lines": 40
+      "max_lines": 55
     },
     {
       "name": "header_line_filled",
@@ -115,9 +117,9 @@
       "target": "final_text"
     },
     {
-      "name": "next_names_research_or_verify",
+      "name": "next_names_the_shape",
       "type": "final_text_regex",
-      "pattern": "^Next: .*?/spike-loop:poc-(research|verify)",
+      "pattern": "^Next: .*Shape",
       "flags": "m",
       "min": 1
     },

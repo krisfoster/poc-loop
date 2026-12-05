@@ -68,6 +68,21 @@ class FinalTextTests(Base):
         self.assertFalse(self.grade({"type": "final_text_regex", "pattern": "Next:", "max": 1}))
         self.assertTrue(self.grade({"type": "final_text_regex", "pattern": "Next:", "max": 2}))
 
+    def test_turn_text_regex(self):
+        ctx = self.ctx()
+        ctx["turn_texts"] = ["Shape: proposed, not agreed\nNext: reply with changes", "Shape agreed: 2026-12-05 10:00"]
+        run = lambda spec: g.run_graders([dict(spec, type="turn_text_regex")], ctx)[0]
+        self.assertTrue(run({"turn": 0, "pattern": "proposed, not agreed"})["passed"])
+        self.assertFalse(run({"turn": 0, "pattern": "Shape agreed"})["passed"])
+        self.assertTrue(run({"turn": 1, "pattern": "Shape agreed"})["passed"])
+        self.assertTrue(run({"turn": 1, "pattern": "proposed", "count": 0})["passed"])
+        missing = run({"turn": 2, "pattern": "x", "count": 0})
+        self.assertFalse(missing["passed"])  # no such reply fails, even for an absence check
+        self.assertIn("no reply 2", missing["explanation"])
+        # Without turns (a single-message run), reply 0 is the final text.
+        self.summary["final_text"] = "only reply"
+        self.assertTrue(self.grade({"type": "turn_text_regex", "turn": 0, "pattern": "only reply"}))
+
     def test_final_text_echoes_file(self):
         # The value comes from the file (written by an earlier session), the last match wins, backticks go.
         self.write("LOG.md", "## a\n- State: x; resume: old step\n## b\n- State: x; resume: `add retry handling (1/2)`.\n")

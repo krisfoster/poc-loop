@@ -83,7 +83,15 @@ def summarise_events(events):
         content = (e.get("message") or {}).get("content") or []
         for item in content if isinstance(content, list) else []:
             if isinstance(item, dict) and item.get("type") == "tool_use":
-                tool_calls.append({"name": item.get("name"), "child": child, "input": _short(item.get("input", {}), 600),
+                raw = item.get("input", {})
+                if item.get("name") in ("Agent", "Task") and isinstance(raw, dict) and "subagent_type" in raw:
+                    # The subagent type goes first, so a long brief cannot push it past the cut (#73).
+                    raw = dict([("subagent_type", raw["subagent_type"])] + sorted((k, v) for k, v in raw.items() if k != "subagent_type"))
+                    shown = json.dumps(raw)
+                    shown = shown if len(shown) <= 600 else shown[:600] + "..."
+                else:
+                    shown = _short(raw, 600)
+                tool_calls.append({"name": item.get("name"), "child": child, "input": shown,
                                    "denied": item.get("id") in denied_ids, "agent": agent})
 
     denials = []

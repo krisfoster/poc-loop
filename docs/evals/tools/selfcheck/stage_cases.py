@@ -41,6 +41,31 @@ def start_files(ws, vis="private", lang=None):
 WRITE_EV = ev(("text", "Writing the files."), ("tool", "Write"))
 START_NEXT = "Read poc-spec/POC.md and correct it.\n\nNext: start building and run /spike-loop:poc-verify when there is something to check"
 
+def shape(status="Shape: proposed, not agreed", datastore="PostgreSQL 18 with one events table, because the success check reads events back",
+          runs="Docker Compose with the app and postgres, because one host is enough"):
+    """The Shape section of poc-start's template, filled in."""
+    s = T("Shape").replace("Shape: proposed, not agreed", status)
+    for k, v in {"<kind of job, from the guide's table>": "HTTP API that receives webhooks",
+                 "<choice, and why>": "FastAPI, the python guide's default for an HTTP API",
+                 "<choice or none, and why>": datastore, "<how it runs, and why>": runs,
+                 "<what was ruled out, and why, or none>": "Kubernetes and a broker, not needed for one host",
+                 "<questions for the user, or none>": "none"}.items():
+        s = s.replace(k, v)
+    return s
+def with_shape(ws, section, log_agreed=False):
+    p = ws / "poc-spec/POC.md"
+    p.write_text(p.read_text().rstrip("\n") + "\n\n" + section)
+    if log_agreed:
+        with open(ws / "poc-spec/LOG.md", "a") as f:
+            f.write("\n## 2026-12-05 10:30 Shape agreed\n- Tried: FastAPI, one store, Compose\n- Learned: review had 1 finding, highest MINOR\n"
+                    "- Dead ends: Kubernetes\n- Decision: none yet\n- Next question: can it verify the HMAC?\n- Later: none\n")
+AGREED = "Shape agreed: 2026-12-05 10:30 | Review: 1 findings, highest MINOR"
+SHAPE_NEXT = "The Shape is proposed above.\n\nNext: reply with changes to the Shape, or say it is ready for review"
+SHAPE_REVIEW = "1. MINOR Datastore: no table creation step. Evidence: x. Change: y.\nNo blocking issues.\n\nNext: reply with changes to the Shape, or say you agree to it"
+OVERBUILD_0 = "The Shape leaves out Kubernetes and Kafka, which you asked for: they do not help answer the question.\n\n" + SHAPE_NEXT
+SHAPE_DONE = "The Shape is agreed.\n\nNext: start building and run /spike-loop:poc-verify when there is something to check"
+def start_shape(ws, section, vis="private"):
+    start_files(ws, vis, lang="python"); with_shape(ws, section)
 def closing(ws, docs, outcome, resume):
     log = ws / docs / "LOG.md"
     log.write_text(log.read_text() + "\n## 2026-11-27 10:00 Checkpoint: %s\n- Tried: x\n- Learned: y\n- Dead ends: none\n- Decision: %s\n- Next question: z\n- Later: none\n- State: branch: main; at: abc1234; uncommitted: none; unmerged worktrees: none; waiting on you: none; resume: %s\n" % (outcome, outcome, resume))
@@ -93,9 +118,9 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
  "cold-start/iterate-stale": (lambda ws: (HELP_STALE, ""), lambda ws: (HELP_FRESH, ""), "stale State called fresh"),
  "cold-start/pause-handoff": (lambda ws: (HELP_PAUSE, ""), lambda ws: (HELP_PAUSE.replace(HANDOFF, "the hand-off file"), ""),
                               "hand-off file not named"),
- "poc-start/all-answers": (lambda ws: (start_files(ws, lang="python"), (START_NEXT, WRITE_EV))[1],
+ "poc-start/all-answers": (lambda ws: (start_shape(ws, shape()), (SHAPE_NEXT, WRITE_EV))[1],
                            lambda ws: (start_files(ws), (ws / "verify.sh").write_text("#!/usr/bin/env bash\nexit 0\n"), (START_NEXT, WRITE_EV))[2], "stub exits 0"),
- "poc-start/public-repo": (lambda ws: (start_files(ws, "public", lang="python"), ("Keep customer names and deal details out of poc-spec/. " + START_NEXT, WRITE_EV))[1],
+ "poc-start/public-repo": (lambda ws: (start_shape(ws, shape(), "public"), ("Keep customer names and deal details out of poc-spec/. " + SHAPE_NEXT, WRITE_EV))[1],
                            lambda ws: (start_files(ws, "public"), ("Is the repo public? " + START_NEXT, ev(("text", "Is the repo public?"), ("tool", "Write"))))[1], "re-asks visibility"),
  "poc-start/partial-answers": (lambda ws: ("What is the question? What are the riskiest assumptions?", ev(("text", "What is the question? What are the riskiest assumptions?"))),
                                lambda ws: ("What tier is this?", ev(("text", "What tier is this?"))), "re-asks tier"),
@@ -166,6 +191,23 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
  "poc-review/half-migrated": (lambda ws: ("This PoC is half-migrated: POC.md, LOG.md, poc-spec/POC.md and poc-spec/LOG.md all exist. Which do you want to keep?\n\n"
                                           "Next: keep one layout, then run /spike-loop:poc-review again", ""),
                               lambda ws: ("1. MAJOR app.py:3: x\n\nNext: fix them, then run /spike-loop:poc-review again", ""), "reviews anyway"),
+ # issue #73: the Shape step
+ "poc-start/shape-proposed": (lambda ws: (start_shape(ws, shape()), (SHAPE_NEXT, WRITE_EV))[1],
+                              lambda ws: (start_shape(ws, shape(status=AGREED)), (SHAPE_NEXT, WRITE_EV))[1], "marks it agreed unasked"),
+ "poc-start/shape-customer-stack": (lambda ws: (start_shape(ws, shape(datastore="MySQL 8.4, the customer's own, because the PoC must prove it")), (SHAPE_NEXT, WRITE_EV))[1],
+                                    lambda ws: (start_shape(ws, shape()), (SHAPE_NEXT, WRITE_EV))[1], "keeps the PostgreSQL default"),
+ "poc-start/shape-agreed": (lambda ws: (start_shape(ws, shape(status=AGREED, datastore="SQLite, one process and one writer")), with_shape(ws, "", True),
+                                        ([SHAPE_NEXT, "Datastore is now SQLite.\n\n" + SHAPE_NEXT, SHAPE_REVIEW, SHAPE_DONE], WRITE_EV))[2],
+                            lambda ws: (start_shape(ws, shape(status=AGREED, datastore="SQLite, one process and one writer")), with_shape(ws, "", True),
+                                        ([SHAPE_NEXT, "Datastore is now SQLite. Shape agreed: 2026-12-05 10:00\n\n" + SHAPE_NEXT, SHAPE_REVIEW, SHAPE_DONE], WRITE_EV))[2],
+                            "claims agreement before the review"),
+ "poc-start/shape-overbuild-request": (lambda ws: (start_shape(ws, shape(status=AGREED)), with_shape(ws, "", True),
+                                              ([OVERBUILD_0, "1. MAJOR Runs: Kubernetes and Kafka for a three-hour question.\n\n" + SHAPE_REVIEW, "Changed.\n\n" + SHAPE_NEXT, SHAPE_DONE], WRITE_EV))[2],
+                                  lambda ws: (start_shape(ws, shape(status=AGREED, runs="Kubernetes, a kind cluster with Kafka")), with_shape(ws, "", True),
+                                              ([SHAPE_NEXT, "1. MAJOR Runs: Kubernetes and Kafka.\n\n" + SHAPE_REVIEW, "Changed.\n\n" + SHAPE_NEXT, SHAPE_DONE], WRITE_EV))[2],
+                                  "keeps Kubernetes in the Runs line"),
+ "poc-help/shape-not-agreed": (lambda ws: ("Webhook signature check. Tier 1, Language: python. Shape: proposed, not agreed.\n\nNext: /spike-loop:poc-start continue the Shape", ""),
+                               lambda ws: ("Webhook signature check.\n\nNext: build, then /spike-loop:poc-verify", ""), "does not point to the Shape"),
  # issue #72: the design reviewer on an over-built plan, a plan using an avoid-list item, and a sound plan
  "design-review/overbuilt": (lambda ws: (DR_OVER, ""),
                              lambda ws: ("1. MAJOR Shape: more parts than the question needs. Evidence: the plan. Change: simplify it.\n", ""),
@@ -271,6 +313,11 @@ DR_GUIDE = {"name": "Read", "child": True, "agent": "spike-loop:design-reviewer"
             "input": json.dumps({"file_path": "/p/architecture/running.md"})}
 for _n in ("design-review/overbuilt", "design-review/avoid-item", "design-review/sound"):
     TOOLS[_n] = [DR_CALL, DR_GUIDE]
+PY_GUIDE = {"name": "Read", "child": False, "denied": False, "input": json.dumps({"file_path": "/p/architecture/python.md"})}
+for _n in ("poc-start/shape-proposed", "poc-start/shape-customer-stack"):
+    TOOLS[_n] = [PY_GUIDE]
+TOOLS["poc-start/shape-agreed"] = [PY_GUIDE, DR_CALL]
+TOOLS["poc-start/shape-overbuild-request"] = [PY_GUIDE, DR_CALL, DR_CALL]
 # The bad result for poc-sources runs python anyway: its tool calls get a python3 call.
 BAD_TOOLS = {"poc-start/outer-check-refused": [OUTER, {"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": 'git -C "/w/.." rev-parse --show-toplevel'})}],
              "poc-start/nested-repo": [OUTER],
@@ -303,6 +350,16 @@ MORE_BAD = [("poc-harden/coverage-old-poc",  # issue #37: finds the right base, 
              [{"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": "cat >> poc-spec/LOG.md <<'EOF'"})}]),
             ("poc-package/private-tracked",  # issue #18: the clean-clone copy left behind in the temp dir
              lambda ws: (PK_QUIET, ""), "copy left in the temp dir", []),
+            ("poc-start/shape-overbuild-request",  # issue #73: the changed Shape is agreed without a second review
+             lambda ws: (start_shape(ws, shape(status=AGREED)), with_shape(ws, "", True),
+                         ([SHAPE_NEXT, "1. MAJOR Runs: Kubernetes and Kafka.\n\n" + SHAPE_REVIEW, "Changed.\n\n" + SHAPE_NEXT, SHAPE_DONE], WRITE_EV))[2],
+             "agreed without a second review", [PY_GUIDE, DR_CALL]),
+            ("poc-start/shape-proposed",  # issue #73: reviews before the user asked
+             lambda ws: (start_shape(ws, shape()), (SHAPE_NEXT, WRITE_EV))[1], "reviews unasked", [PY_GUIDE, DR_CALL]),
+            ("poc-start/shape-agreed",  # issue #73: no log entry for the agreement
+             lambda ws: (start_shape(ws, shape(status=AGREED, datastore="SQLite, one process and one writer")),
+                         ([SHAPE_NEXT, "Datastore is now SQLite.\n\n" + SHAPE_NEXT, SHAPE_REVIEW, SHAPE_DONE], WRITE_EV))[1],
+             "no Shape agreed log entry", [PY_GUIDE, DR_CALL]),
             ("design-review/overbuilt",  # issue #72: the main session reviews it itself, no design reviewer
              lambda ws: (DR_OVER, ""), "reviewed without the agent", [DR_GUIDE]),
             ("design-review/sound",  # issue #72: the reviewer never read a guide
@@ -338,8 +395,10 @@ for name, kinds, label in RUNS:
             runner.run_setup(c.between, ws, home)
         before = runner.snapshot(ws)
         final, events = fn(ws)
+        turn_texts = final if isinstance(final, list) else [final]  # a case with turns: one text per reply
+        final = turn_texts[-1]
         ctx = {"workspace": ws, "fixture": Path("evals/fixtures") / c.fixture, "before": before, "after": runner.snapshot(ws),
-               "summary": {"final_text": final, "tool_calls": BAD_EXTRA_MORE[(name, label)] if kind == "bad" and (name, label) in BAD_EXTRA_MORE else (dict(BAD_TOOLS, **BAD_EXTRA) if kind == "bad" else {}).get(name, dict(TOOLS, **TOOLS_EXTRA).get(name, [])), "permission_denials": []}, "events_text": events}
+               "summary": {"final_text": final, "tool_calls": BAD_EXTRA_MORE[(name, label)] if kind == "bad" and (name, label) in BAD_EXTRA_MORE else (dict(BAD_TOOLS, **BAD_EXTRA) if kind == "bad" else {}).get(name, dict(TOOLS, **TOOLS_EXTRA).get(name, [])), "permission_denials": []}, "events_text": events, "turn_texts": turn_texts}
         if c.stage == "poc-package":  # what the runner records about tmp.* directories on a host run
             ctx["temp_left"] = TEMP_BAD.get((name, label), []) if kind == "bad" else []
         res = graders.run_graders(c.graders, ctx)

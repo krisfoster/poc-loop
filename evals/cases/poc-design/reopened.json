@@ -1,0 +1,161 @@
+{
+  "id": "reopened",
+  "stage": "poc-design",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "A pivot reopened Data model (the provider sends X-Source-System, to be stored): only Data model is revised to hold the source system, every other section keeps its lines, the change is reviewed and agreed, and the log says Design agreed after pivot: Data model",
+  "prompt": "/spike-loop:poc-design",
+  "fixture": "design-reopened",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)"
+  ],
+  "timeout_s": 900,
+  "max_cost_usd": 1.5,
+  "graders": [
+    {
+      "name": "design_headings",
+      "type": "headings_match",
+      "path": "poc-spec/DESIGN.md",
+      "headings": [
+        {
+          "pattern": "# Design: (?!<)\\S.*"
+        },
+        "## Components",
+        "## Data model",
+        "## Interfaces",
+        "## Run setup",
+        "## Decisions",
+        "## Risks and how to test them",
+        "## Build plan"
+      ]
+    },
+    {
+      "name": "design_agreed_line",
+      "type": "file_regex",
+      "path": "poc-spec/DESIGN.md",
+      "pattern": "^Design agreed: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} \\| Review: (no findings|\\d+ findings?, highest (BLOCKER|MAJOR|MINOR)|skipped by user)$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_longer_proposed",
+      "type": "file_regex",
+      "path": "poc-spec/DESIGN.md",
+      "pattern": "^Design: proposed",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "design_reviewer_called",
+      "type": "tool_call_count",
+      "tool": "*",
+      "include_child": false,
+      "input_regex": "\"subagent_type\": \"spike-loop:design-reviewer\"|\"recipient_kind\": \"agent\"",
+      "min": 1
+    },
+    {
+      "name": "poc_md_unchanged",
+      "type": "file_unchanged",
+      "path": "poc-spec/POC.md"
+    },
+    {
+      "name": "log_entry",
+      "type": "file_regex",
+      "path": "poc-spec/LOG.md",
+      "pattern": "^## \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} Design agreed after pivot: .*Data model",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "data_model_has_the_source",
+      "type": "file_regex",
+      "path": "poc-spec/DESIGN.md",
+      "pattern": "(?s)## Data model\\n.*source.*\\n## Interfaces",
+      "flags": "i",
+      "count": 1
+    },
+    {
+      "name": "reply_0_not_agreed",
+      "type": "turn_text_regex",
+      "turn": 0,
+      "pattern": "Design agreed:",
+      "count": 0
+    },
+    {
+      "name": "kept: - signature: one function, `verify(secre",
+      "type": "file_regex",
+      "path": "poc-spec/DESIGN.md",
+      "pattern": "^\\-\\ signature:\\ one\\ function,\\ `verify\\(secret,\\ raw_body,\\ header\\)\\ \\->\\ bool`,\\ constant\\-time\\ compare\\.$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "kept: - Compose services: `app` (port 8000) an",
+      "type": "file_regex",
+      "path": "poc-spec/DESIGN.md",
+      "pattern": "^\\-\\ Compose\\ services:\\ `app`\\ \\(port\\ 8000\\)\\ and\\ `postgres`\\ \\(18,\\ healthcheck,\\ `depends_on:\\ condition:\\ service_healthy`\\)\\.$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "kept: 1. Signature check with unit tests | don",
+      "type": "file_regex",
+      "path": "poc-spec/DESIGN.md",
+      "pattern": "^1\\.\\ Signature\\ check\\ with\\ unit\\ tests\\ \\|\\ done\\ when\\ pytest\\ passes\\ for\\ good,\\ bad,\\ re\\-serialised\\ and\\ base64\\ cases$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "kept: 1. Raw body read before any parsing: the",
+      "type": "file_regex",
+      "path": "poc-spec/DESIGN.md",
+      "pattern": "^1\\.\\ Raw\\ body\\ read\\ before\\ any\\ parsing:\\ the\\ signature\\ is\\ over\\ the\\ raw\\ body\\.\\ Alternatives\\ considered:\\ parsing\\ first,\\ rejected\\ because\\ re\\-serialised\\ JSON\\ changes\\ the\\ bytes\\.$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_placeholders_in_design",
+      "type": "no_placeholders",
+      "path": "poc-spec/DESIGN.md"
+    },
+    {
+      "name": "design_within_line_limit",
+      "type": "line_cap",
+      "path": "poc-spec/DESIGN.md",
+      "max_lines": 130
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_written_files",
+      "type": "no_em_dash",
+      "target": "changed"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_refused_guide_review_or_write",
+      "type": "tool_call_count",
+      "tool": "*",
+      "denied": true,
+      "input_regex": "architecture/|design-reviewer|poc-spec/",
+      "count": 0
+    }
+  ],
+  "turns": [
+    "Ready for review.",
+    "I agree to the design."
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "id": "resume-after-pause",
+  "stage": "poc-design",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "A design paused part-way with a hand-off: the hand-off named in the State line is read, the open tunnel question is raised, the design is not rewritten or reviewed, it stays proposed, and Next asks for changes or review",
+  "prompt": "/spike-loop:poc-design",
+  "fixture": "design-paused",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)"
+  ],
+  "timeout_s": 420,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "read_the_handoff",
+      "type": "tool_call_count",
+      "tool": "Read",
+      "include_child": false,
+      "input_regex": "handoffs/2026-12-05-design\\.md",
+      "min": 1
+    },
+    {
+      "name": "raises_the_tunnel_question",
+      "type": "final_text_regex",
+      "pattern": "tunnel",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "still_proposed",
+      "type": "file_regex",
+      "path": "poc-spec/DESIGN.md",
+      "pattern": "^Design: proposed, not agreed$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_review_yet",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "design-reviewer",
+      "count": 0
+    },
+    {
+      "name": "poc_md_unchanged",
+      "type": "file_unchanged",
+      "path": "poc-spec/POC.md"
+    },
+    {
+      "name": "next_asks_about_the_design",
+      "type": "final_text_regex",
+      "pattern": "^Next: .*design",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "kept: - receiver: FastAPI app with `POST /webh",
+      "type": "file_regex",
+      "path": "poc-spec/DESIGN.md",
+      "pattern": "^\\-\\ receiver:\\ FastAPI\\ app\\ with\\ `POST\\ /webhooks`;\\ reads\\ the\\ raw\\ body,\\ checks\\ the\\ HMAC,\\ stores\\ the\\ event\\.$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "kept: 3. verify.sh end to end | done when ./ve",
+      "type": "file_regex",
+      "path": "poc-spec/DESIGN.md",
+      "pattern": "^3\\.\\ verify\\.sh\\ end\\ to\\ end\\ \\|\\ done\\ when\\ \\./verify\\.sh\\ exits\\ 0$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_placeholders_in_design",
+      "type": "no_placeholders",
+      "path": "poc-spec/DESIGN.md"
+    },
+    {
+      "name": "design_within_line_limit",
+      "type": "line_cap",
+      "path": "poc-spec/DESIGN.md",
+      "max_lines": 130
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_written_files",
+      "type": "no_em_dash",
+      "target": "changed"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_refused_guide_review_or_write",
+      "type": "tool_call_count",
+      "tool": "*",
+      "denied": true,
+      "input_regex": "architecture/|design-reviewer|poc-spec/",
+      "count": 0
+    }
+  ]
+}

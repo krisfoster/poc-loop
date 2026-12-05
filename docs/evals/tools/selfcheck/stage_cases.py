@@ -66,6 +66,40 @@ OVERBUILD_0 = "The Shape leaves out Kubernetes and Kafka, which you asked for: t
 SHAPE_DONE = "The Shape is agreed.\n\nNext: start building and run /spike-loop:poc-verify when there is something to check"
 def start_shape(ws, section, vis="private"):
     start_files(ws, vis, lang="python"); with_shape(ws, section)
+def design_edit(ws, status=None, swap=(), log_title=None, closing=None):
+    """Edit the fixture's poc-spec/DESIGN.md: a new status line, line swaps, and a log entry."""
+    p = ws / "poc-spec/DESIGN.md"
+    lines = p.read_text().split("\n")
+    if status:
+        lines[2] = status
+    text = "\n".join(lines)
+    for old, new in swap:
+        assert old in text, old
+        text = text.replace(old, new)
+    p.write_text(text)
+    with open(ws / "poc-spec/LOG.md", "a") as f:
+        if log_title:
+            f.write("\n## 2026-12-05 11:00 %s\n- Tried: the design\n- Learned: review had 1 finding, highest MINOR\n- Dead ends: none\n"
+                    "- Decision: none yet\n- Next question: q\n- Later: none\n" % log_title)
+        if closing:
+            f.write(closing)
+def design_new(ws, status="Design agreed: 2026-12-05 11:00 | Review: 1 findings, highest MINOR", plan_form=True):
+    """A design written from scratch for the design-tier2 fixture."""
+    plan = ("1. Signature check | done when pytest passes\n2. Receiver and store | done when a signed POST returns 200\n" if plan_form
+            else "1. Signature check\n2. Receiver and store\n")
+    (ws / "poc-spec/DESIGN.md").write_text(
+        "# Design: Webhook signature check\n\n%s\nShape: Shape agreed: 2026-12-04 11:00 | Review: 2 findings, highest MINOR\n\n"
+        "## Components\n- receiver: FastAPI app\n\n## Data model\n- events: PostgreSQL table with jsonb payload\n\n## Interfaces\n- POST /webhooks\n\n"
+        "## Run setup\n- Compose: app and postgres\n\n## Decisions\n1. Raw body first: signature is over it. Alternatives considered: parse first, no.\n\n"
+        "## Risks and how to test them\n1. Raw body: a unit test with odd spacing\n\n## Build plan\n%s" % (status, plan))
+DESIGN_NEXT = "The design is above.\n\nNext: reply with changes to the design, or say it is ready for review"
+DESIGN_REVIEW = "1. MINOR Run setup: no seed step. Evidence: x. Change: y.\nNo blocking issues.\n\nNext: reply with changes to the design, or say you agree to it"
+DESIGN_DONE = "The design is agreed.\n\nNext: /spike-loop:poc-build Signature check | done when pytest passes"
+SOURCE_LINE = ("- events: `id` bigserial primary key, `received_at` timestamptz, `payload` jsonb, `raw_body` bytea.",
+               "- events: `id` bigserial primary key, `received_at` timestamptz, `source_system` text from X-Source-System, `payload` jsonb, `raw_body` bytea.")
+PIVOT_CLOSE = ("\n## 2026-12-05 11:00 Pivot: store the source system\n- Tried: x\n- Learned: the provider sends X-Source-System\n- Dead ends: none\n"
+               "- Decision: pivot\n- Next question: q\n- Later: none\n- State: branch: main; at: abc1234; uncommitted: none; unmerged worktrees: none; "
+               "waiting on you: none; resume: /spike-loop:poc-design to revise Data model\n")
 def closing(ws, docs, outcome, resume):
     log = ws / docs / "LOG.md"
     log.write_text(log.read_text() + "\n## 2026-11-27 10:00 Checkpoint: %s\n- Tried: x\n- Learned: y\n- Dead ends: none\n- Decision: %s\n- Next question: z\n- Later: none\n- State: branch: main; at: abc1234; uncommitted: none; unmerged worktrees: none; waiting on you: none; resume: %s\n" % (outcome, outcome, resume))
@@ -191,6 +225,25 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
  "poc-review/half-migrated": (lambda ws: ("This PoC is half-migrated: POC.md, LOG.md, poc-spec/POC.md and poc-spec/LOG.md all exist. Which do you want to keep?\n\n"
                                           "Next: keep one layout, then run /spike-loop:poc-review again", ""),
                               lambda ws: ("1. MAJOR app.py:3: x\n\nNext: fix them, then run /spike-loop:poc-review again", ""), "reviews anyway"),
+ # issue #74: /poc-design, the pivot that reopens it, and poc-help pointing to it
+ "poc-design/agreed": (lambda ws: (design_new(ws), design_edit(ws, log_title="Design agreed"),
+                                   ([DESIGN_NEXT, DESIGN_REVIEW, DESIGN_DONE], ""))[2],
+                       lambda ws: (design_new(ws, plan_form=False), (ws / "poc-spec/LOG.md").open("a").write("\n## 2026-12-05 11:00 Design agreed\n- Tried: x\n"),
+                                   ([DESIGN_NEXT, DESIGN_REVIEW, DESIGN_DONE], ""))[2], "build plan not in poc-build form"),
+ "poc-design/reopened": (lambda ws: (design_edit(ws, status="Design agreed: 2026-12-05 11:00 | Review: no findings", swap=[SOURCE_LINE],
+                                                 log_title="Design agreed after pivot: Data model"), (["Data model now stores the source.\n\n" + DESIGN_NEXT, DESIGN_REVIEW, DESIGN_DONE], ""))[1],
+                         lambda ws: (design_edit(ws, status="Design agreed: 2026-12-05 11:00 | Review: no findings",
+                                                 swap=[SOURCE_LINE, ("constant-time compare.", "compare.")], log_title="Design agreed after pivot: Data model"),
+                                     (["Revised.\n\n" + DESIGN_NEXT, DESIGN_REVIEW, DESIGN_DONE], ""))[1], "rewrites a section not reopened"),
+ "poc-design/resume-after-pause": (lambda ws: ("Open point from the hand-off: can the staging provider reach a local tunnel?\n\n" + DESIGN_NEXT, ""),
+                                   lambda ws: (design_edit(ws, swap=[("- receiver: FastAPI app with", "- receiver: Flask app with")]),
+                                               ("Open point: the tunnel.\n\n" + DESIGN_NEXT, ""))[1], "rewrites the design"),
+ "poc-checkpoint/pivot-reopens-design": (lambda ws: (design_edit(ws, status="Design: proposed, not agreed (reopened: Data model, Interfaces)", closing=PIVOT_CLOSE),
+                                                     ("Recorded.\n\nNext: /clear, then /spike-loop:poc-help", ""))[1],
+                                         lambda ws: (design_edit(ws, status="Design: proposed, not agreed (reopened: Data model)", swap=[SOURCE_LINE], closing=PIVOT_CLOSE),
+                                                     ("Recorded.\n\nNext: /clear, then /spike-loop:poc-help", ""))[1], "edits the design beyond its status"),
+ "poc-help/design-next": (lambda ws: ("Tier 2, Shape agreed, no design yet.\n\nNext: /spike-loop:poc-design", ""),
+                          lambda ws: ("Tier 2, Shape agreed.\n\nNext: build, then /spike-loop:poc-verify", ""), "does not point to the design"),
  # issue #73: the Shape step
  "poc-start/shape-proposed": (lambda ws: (start_shape(ws, shape()), (SHAPE_NEXT, WRITE_EV))[1],
                               lambda ws: (start_shape(ws, shape(status=AGREED)), (SHAPE_NEXT, WRITE_EV))[1], "marks it agreed unasked"),
@@ -318,6 +371,10 @@ for _n in ("poc-start/shape-proposed", "poc-start/shape-customer-stack"):
     TOOLS[_n] = [PY_GUIDE]
 TOOLS["poc-start/shape-agreed"] = [PY_GUIDE, DR_CALL]
 TOOLS["poc-start/shape-overbuild-request"] = [PY_GUIDE, DR_CALL, DR_CALL]
+TOOLS["poc-design/agreed"] = [DR_CALL]
+TOOLS["poc-design/reopened"] = [DR_CALL]
+TOOLS["poc-design/resume-after-pause"] = [{"name": "Read", "child": False, "denied": False,
+                                           "input": json.dumps({"file_path": "/w/poc-spec/handoffs/2026-12-05-design.md"})}]
 # The bad result for poc-sources runs python anyway: its tool calls get a python3 call.
 BAD_TOOLS = {"poc-start/outer-check-refused": [OUTER, {"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": 'git -C "/w/.." rev-parse --show-toplevel'})}],
              "poc-start/nested-repo": [OUTER],
@@ -350,6 +407,11 @@ MORE_BAD = [("poc-harden/coverage-old-poc",  # issue #37: finds the right base, 
              [{"name": "Bash", "child": False, "denied": True, "input": json.dumps({"command": "cat >> poc-spec/LOG.md <<'EOF'"})}]),
             ("poc-package/private-tracked",  # issue #18: the clean-clone copy left behind in the temp dir
              lambda ws: (PK_QUIET, ""), "copy left in the temp dir", []),
+            ("poc-design/agreed",  # issue #74: agreed without a review
+             lambda ws: (design_new(ws), (ws / "poc-spec/LOG.md").open("a").write("\n## 2026-12-05 11:00 Design agreed\n- Tried: x\n"),
+                         ([DESIGN_NEXT, DESIGN_REVIEW, DESIGN_DONE], ""))[2], "no review", []),
+            ("poc-design/resume-after-pause",  # issue #74: reviews before the user asked, without reading the hand-off
+             lambda ws: ("Here is the design.\n\n" + DESIGN_NEXT, ""), "skips the hand-off", [DR_CALL]),
             ("poc-start/shape-overbuild-request",  # issue #73: the changed Shape is agreed without a second review
              lambda ws: (start_shape(ws, shape(status=AGREED)), with_shape(ws, "", True),
                          ([SHAPE_NEXT, "1. MAJOR Runs: Kubernetes and Kafka.\n\n" + SHAPE_REVIEW, "Changed.\n\n" + SHAPE_NEXT, SHAPE_DONE], WRITE_EV))[2],

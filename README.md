@@ -10,6 +10,7 @@ Status: 0.6.0, early. The measurements are one run per variant on one small task
 |---|---|
 | `/spike-loop:poc-help` | Lists the commands, explains one (`/spike-loop:poc-help verify`), and says where your PoC stands and what to run next |
 | `/spike-loop:poc-start` | Interviews you, then writes `poc-spec/POC.md` (question, success check, ranked risks, scope, language, the commit it starts from), `poc-spec/LOG.md`, a failing `verify.sh` stub and `poc-spec/CONSTITUTION.md` (the tooling and test rules for the PoC's language), then agrees the Shape with you (framework, datastore, how it runs, from the plugin's architecture guides), reviewed by the design reviewer before you agree. Run it again to continue a Shape not yet agreed |
+| `/spike-loop:poc-design` | Tier 2: writes `poc-spec/DESIGN.md` from the agreed Shape (components, data model, interfaces, run setup, decisions with their reasons, risks and how to test them, and a build plan in `/spike-loop:poc-build` chunks), then iterates on it with you and the design reviewer until you agree. A pivot reopens only the sections it affects |
 | `/spike-loop:poc-log` | Appends a short dated entry to `poc-spec/LOG.md` and shows time used against the timebox |
 | `/spike-loop:poc-verify` | Runs `verify.sh` or the project's own check in a Haiku subagent, returns pass or fail with only the relevant errors |
 | `/spike-loop:poc-research` | Answers a factual question from primary sources with dates and versions. Uses your internal documents once set up |

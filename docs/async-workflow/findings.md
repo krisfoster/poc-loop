@@ -102,6 +102,21 @@ The feature cost 2.34 USD against the provisional caps of 4 per session and 10 p
 
 Conclusion. One small feature through `refine`, `answer`, `refine` and `implement` costs about 2.3 USD on the account's default model and finishes well inside both provisional caps. One feature is not a measurement: #92 and #93 still have to run three features and measure one end to end before the caps in `templates/workflow.yml` are set. Not shown: the `queue` mode (this used `--once`), a `blocked` path, and the stale-claim release.
 
+## P4: the claim under a race, the token's login, a present label (2026-12-06, issue #89)
+
+Run. On a throwaway private repository, under the fine-grained token the runner uses (scoped to that repository: Issues, Pull requests, Contents read and write, Metadata read, Dependabot alerts read), against a scratch issue: `gh_issue.py claim` started twice at once from one shell (two background jobs, then `wait`), six trials, `release` between trials; then `POST /issues/<n>/labels` for a label already present, twice, three seconds apart, reading the timeline between. Also `gh_issue.py whoami` and `gh api user`, and the two endpoints D27 relies on.
+
+Result.
+- **The claim is not atomic.** In all six trials both claims printed `claimed` and exited 0. The issue ended with `in-progress` once, but held twelve claim comments for the twelve calls and ten `labeled` events for `in-progress` (an add that lands while the label is already present sometimes records an event and sometimes does not). Each caller read the labels before the other had written, so neither saw `lost`.
+- **A label that is already present records no new `labeled` event.** Two adds three seconds apart left the count of `labeled` events at 11 both times and the last event's timestamp unchanged. So the stale-claim age, which reads the last `labeled` event for `in-progress`, cannot be moved by anything short of a release and a new claim.
+- **The token's login.** `gh_issue.py whoami` and `gh api user` both return the owner's login under the fine-grained token, as the spec assumed.
+- **The rules endpoint does not see classic branch protection.** `GET /repos/<repo>/rules/branches/main` answers 200 under the token, but it returned `[]` while `main` required a pull request through classic branch protection (set by `PUT /branches/main/protection`); only rulesets appear in it. `GET /branches/main/protection` answers 403 under the token (no Administration permission).
+
+Conclusion.
+- The spec's statement that the claim protects against a second runner started by mistake, and not against two started on purpose, holds only if the two do not start in the same second: a simultaneous pair both win. The runner's `runner.lock` stops two runners on one machine; nothing stops two machines. Nothing in 1.0.0 relies on the claim being atomic, so `gh_issue.py` is not changed. A fix, if wanted later, is a tie-break after the claim: each claim comment carries a unique id, the earliest claim comment since the last release wins and the other caller releases nothing and reports `lost`. Not done here.
+- D27 stays a warning. The rules endpoint cannot show classic protection, so a hard stop on `[]` would refuse a correctly protected repository, and the protection endpoint needs a permission the token does not have (and should not be given). `setup` must word the warning as "could not confirm that the default branch requires a pull request", not "it does not".
+- Left for P7 and for #89: `userContentEdits` and the collaborator permission endpoint for four accounts, which needs two more accounts.
+
 ## Smoke: `/spike-loop:poc-help` in a project fixture (2026-12-05, two runs)
 
 Run. The `wf-core-spec` eval fixture (a project with `spec/` and no PoC files) copied to a scratch directory with `git init` and no remote; `claude -p "/spike-loop:poc-help"` with the plugin from the checkout, `dontAsk`, `--max-turns 10` then `16`, no `--allowedTools`.

@@ -64,7 +64,24 @@ What the runs fixed on the way (all in the #90 branch): `--probe` no longer need
 
 A finding about this machine, not the runner. The sandbox network policy here is governed by an organisation policy with a rule named "Allow All Hosts and IPs" that wins over the local `default-deny-all`: `sbx policy check network api.github.com` answers allowed. So on this machine the kit's allowlist is not enforced, and the runner's `--audit-network` mode (block the issue when the policy log shows a host outside the list) is the protection that applies. The runner refuses to start without that flag under such a policy, which is the designed behaviour. A machine whose policy is default-deny gets enforcement as well as the audit. The filesystem policies of the organisation did not stop the write into the mounted run directory.
 
-Not shown: a real `refine` through the runner (the third part of #90), which waits for the throwaway repository from #89.
+## The first unattended `refine` through the runner (2026-12-06, issue #90)
+
+Run. A throwaway private repository wired by hand from the `wf-core-spec` eval fixture (the project files, the feature template, the labels from `scripts/labels`, the provisional caps of 4 and 10 USD, `main` requiring a pull request), with one feature issue written from the template and labelled `state:refining`. The runner started with `--once refine 1 --audit-network`, a fine-grained token scoped to that one repository, and the environment from `op run`.
+
+Result. Exit 0 after about a minute and a half. The runner claimed the issue (a claim comment), ran one `refine` session in the sandbox, and applied what it wrote: the body edited (a `Rounds` line added, five changes to Scope and Acceptance), one comment, and the label set to `state:needs-human`. The issue carried two questions, each with a `Default:`, and the comment named the unsettled BLOCKER (a store that cannot be opened cannot receive its `failed` row) as question 2. `runs.log` holds the line:
+
+```
+{"kind": "run", "issue": 1, "skill": "refine", "cost": 0.5074046999999999, "result": "Result: state:needs-human", "ok": true, "run_dir": null, "at": "2026-12-06T08:03:30Z"}
+```
+
+The cost is 0.51 USD for one round, far under the 4 USD session cap. No host outside the allowed list was reached (the audit did not block the issue).
+
+Also learned on the way, for #89 (P4 and D27):
+- Under the fine-grained token, `gh_issue.py whoami` returns the login and `search` answers, so the identity the runner acts as is readable.
+- `GET /repos/<repo>/branches/main/protection` answers 403 `Resource not accessible by personal access token`: the token has no Administration permission, and the plan's token list has none. D27 cannot become a hard stop through that endpoint with these permissions. P4 still has to try the rules endpoint and the claim and label-event checks.
+- The `op item create` line in `skills/setup/SKILL.md` failed with `invalid JSON in piped input` and, in its corrected form run without a terminal, stored an empty token and still printed `stored` (issue #106).
+
+Not shown: the answer round (`answer`, then a second `refine` that converges), `implement` through the runner, and the budget caps under load.
 
 ## Smoke: `/spike-loop:poc-help` in a project fixture (2026-12-05, two runs)
 

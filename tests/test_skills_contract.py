@@ -38,7 +38,7 @@ class SkillsContractTest(unittest.TestCase):
             for line in read("skills", name, "SKILL.md").splitlines():
                 if "`Next:" not in line and "Next:" not in line:
                     continue
-                for cmd in re.findall(r"/spike-loop:(poc-[a-z]+)", line):
+                for cmd in re.findall(r"/spike-loop:([a-z][a-z-]*)", line):
                     self.assertIn(cmd, real, "%s points at /spike-loop:%s" % (name, cmd))
 
     def test_help_lists_every_command(self):

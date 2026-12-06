@@ -1,0 +1,7 @@
+{
+ "open_titles": [
+  "Major: store uses sqlite3 in place of the agreed PostgreSQL",
+  "Add a GET /entries list route"
+ ],
+ "scope": ""
+}

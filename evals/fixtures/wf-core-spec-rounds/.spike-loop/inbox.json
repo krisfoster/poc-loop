@@ -1,0 +1,44 @@
+{
+ "number": 24,
+ "title": "Clean test data",
+ "state": "open",
+ "author": "kris",
+ "editors": [],
+ "trusted": true,
+ "labels": [
+  {
+   "name": "chore",
+   "added_at": "2026-12-02T09:00:00Z"
+  },
+  {
+   "name": "priority:low",
+   "added_at": "2026-12-02T09:00:00Z"
+  }
+ ],
+ "state_label": null,
+ "in_progress": false,
+ "claimed_at": null,
+ "priority": "priority:low",
+ "type": "chore",
+ "parent": null,
+ "parent_body": null,
+ "sub_issues": [],
+ "blockers": [],
+ "open_blockers": [],
+ "body": "## Goal\nThe test data left by a run is removed, so a second run starts clean.\n\n## Scope (in and out)\nIn: a clean-up step after the tests.\nOut: the routes.\n\n## Acceptance\n- `rm -rf data/` leaves no test data behind\n- `./verify.sh` exits 0\n\n## Design\n- store: the data directory is removed after the tests\n\n## Constitution rules\nP1.1\n\n## Done when\nThe clean-up runs. The tests still pass. The pull request is merged.\n\n## Questions\nnone\n\n## Rounds\n",
+ "sections": {
+  "Goal": "The test data left by a run is removed, so a second run starts clean.",
+  "Scope (in and out)": "In: a clean-up step after the tests.\nOut: the routes.",
+  "Acceptance": "- `rm -rf data/` leaves no test data behind\n- `./verify.sh` exits 0",
+  "Design": "- store: the data directory is removed after the tests",
+  "Constitution rules": "P1.1",
+  "Done when": "The clean-up runs. The tests still pass. The pull request is merged.",
+  "Questions": "none",
+  "Rounds": ""
+ },
+ "comments": [],
+ "questions": null,
+ "answered": false,
+ "answers": [],
+ "text": "Issue #24: Clean test data\nLabels: chore, priority:low\n\ndata: --- body ---\ndata: ## Goal\ndata: The test data left by a run is removed, so a second run starts clean.\ndata: \ndata: ## Scope (in and out)\ndata: In: a clean-up step after the tests.\ndata: Out: the routes.\ndata: \ndata: ## Acceptance\ndata: - `rm -rf data/` leaves no test data behind\ndata: - `./verify.sh` exits 0\ndata: \ndata: ## Design\ndata: - store: the data directory is removed after the tests\ndata: \ndata: ## Constitution rules\ndata: P1.1\ndata: \ndata: ## Done when\ndata: The clean-up runs. The tests still pass. The pull request is merged.\ndata: \ndata: ## Questions\ndata: none\ndata: \ndata: ## Rounds"
+}

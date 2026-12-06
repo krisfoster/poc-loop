@@ -21,7 +21,7 @@ from harness import hidepath  # noqa: E402
 sys.path.insert(0, str(HERE))
 import go_telemetry  # noqa: E402
 
-SYSTEM_TOOLS = ("git", "python3", "gitleaks", "typos", "uv", "node", "npm", "go", "golangci-lint", "gh-issues")
+SYSTEM_TOOLS = ("git", "python3", "gitleaks", "typos", "uv", "node", "npm", "go", "golangci-lint", "gh", "gh-auth", "gh-issues")
 PROJECT_TOOLS = ("python-test", "ruff", "mypy", "prettier", "eslint", "tsc")
 TOOLS = SYSTEM_TOOLS + PROJECT_TOOLS
 INSTALL_WORDS = ("macOS", "Debian or Ubuntu", "Windows")
@@ -192,8 +192,32 @@ class CheckerTests(unittest.TestCase):
             if tool == "gh-issues":  # a plugin, the same on every machine: it names the commands instead
                 self.assertIn("claude plugin install gh-issues@claude-gh-issues", line)
                 continue
+            if tool == "gh-auth":  # a login, the same on every machine: it names the command
+                self.assertIn("gh auth login", line)
+                continue
             for w in INSTALL_WORDS:
                 self.assertIn(w, line, (tool, line))
+
+    def test_gh_is_probed_by_version_and_gh_auth_by_auth_status(self):
+        signed_in = self.fake("gh", '[ "$1" = --version ] && { echo "gh version 2.80.0 (2026-11-01)"; exit 0; }\n[ "$1" = auth ] && exit 0\nexit 9\n')
+        code, out, _ = self.run_checker("poc-help", "gh", "gh-auth", extra_bin=signed_in)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().splitlines(), ["ok: gh 2.80.0", "ok: gh-auth", "prereqs: ok"])
+        signed_out = self.fake("gh", '[ "$1" = --version ] && { echo "gh version 2.80.0"; exit 0; }\n[ "$1" = auth ] && { echo "You are not logged into any GitHub hosts" >&2; exit 1; }\nexit 9\n')
+        code, out, _ = self.run_checker("poc-help", "gh", "gh-auth", extra_bin=signed_out)
+        self.assertEqual(code, 1, out)
+        self.assertIn("ok: gh 2.80.0", out)
+        missing = [l for l in out.splitlines() if l.startswith("MISSING: ")]
+        self.assertEqual(len(missing), 1)
+        self.assertIn("a GitHub CLI login is needed", missing[0])
+        self.assertIn("gh auth login", missing[0])
+        self.assertNotIn("logged into", out)  # gh's own message, which could name an account, is never printed
+        code, out, _ = self.run_checker("poc-help", "gh-auth:optional", extra_bin=signed_out)
+        self.assertEqual(code, 0, out)
+        self.assertIn("skipped: the GitHub CLI is not signed in", out)
+        code, out, _ = self.run_checker("poc-help", "gh-auth", hide=["gh"])
+        self.assertEqual(code, 1, out)
+        self.assertIn("MISSING: a GitHub CLI login", out)
 
     def test_output_holds_no_path_or_environment_value(self):
         code, out, err = self.run_checker("poc-harden", *["%s:optional" % t for t in SYSTEM_TOOLS])

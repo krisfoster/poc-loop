@@ -1,0 +1,63 @@
+#!/bin/sh
+# Creates or updates the Spike Loop labels in a GitHub repository (docs/issues.md, docs/async-workflow/spec.md
+# section 2). Usage: sh labels [--repo owner/name] [--dry-run]
+# Idempotent: `gh label create --force` updates the colour and description of a label that exists. Prints one line
+# per label and a last line `labels: ok <n>` or `labels: failed <names>`. Exit 0 when every label is in place,
+# 1 when one could not be created, 2 on a usage error. Needs the GitHub CLI signed in. POSIX sh only, no temp file.
+
+REPO=""
+DRY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) [ $# -ge 2 ] || { echo "labels: usage error: --repo needs owner/name"; exit 2; }; REPO=$2; shift 2 ;;
+    --dry-run) DRY=1; shift ;;
+    *) echo "labels: usage error: unknown argument $1"; exit 2 ;;
+  esac
+done
+
+# name|colour|description. One family per block; the state family and in-progress are the asynchronous workflow's.
+LABELS='bug|d73a4a|Wrong behaviour in shipped skills, agents, scripts or docs
+feature|0e8a16|New capability or a change in behaviour
+security|b60205|A security finding; with bug when the cause is a defect
+epic|5319e7|Parent issue grouping related work as sub-issues
+chore|c5def5|Maintenance with no change in behaviour
+dependencies|0366d6|Dependency updates
+spike|fbca04|An investigation that ends in a decision, not code
+priority:critical|b60205|Do now: exploitable security issue, data loss, broken release
+priority:high|d93f0b|Next in the queue
+priority:medium|fbca04|Planned, not urgent
+priority:low|c2e0c6|Nice to have
+needs-triage|ededed|No priority set yet
+state:refining|1d76db|The next step is a refine run
+state:needs-human|1d76db|Waiting for a person to answer the questions in the latest comment
+state:ready-to-implement|1d76db|The spec converged; the next step is an implement run
+state:pr-open|1d76db|A pull request that fixes this issue is open
+state:blocked|1d76db|A run stopped; the last comment says why and what to do
+in-progress|fef2c0|A workflow run holds this issue; set and removed only by the workflow'
+
+report=$(echo "$LABELS" | while IFS='|' read -r name colour desc; do
+  [ -n "$name" ] || continue
+  if [ "$DRY" -eq 1 ]; then
+    echo "would create: $name"
+    continue
+  fi
+  if [ -n "$REPO" ]; then
+    gh label create "$name" --color "$colour" --description "$desc" --force --repo "$REPO" >/dev/null 2>&1
+  else
+    gh label create "$name" --color "$colour" --description "$desc" --force >/dev/null 2>&1
+  fi
+  if [ $? -eq 0 ]; then
+    echo "ok: $name"
+  else
+    echo "FAILED: $name"
+  fi
+done)
+echo "$report"
+count=$(echo "$report" | grep -c '^ok: \|^would create: ')
+failed=$(echo "$report" | grep '^FAILED: ' | sed 's/^FAILED: //' | tr '\n' ' ')
+if [ -n "$failed" ]; then
+  echo "labels: failed $failed"
+  exit 1
+fi
+echo "labels: ok $count"
+exit 0

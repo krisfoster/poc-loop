@@ -9,10 +9,10 @@
 # Exit 0 when nothing required is missing, 1 when something required is missing, 2 on a usage error.
 # Reads nothing, writes nothing, prints no path and no environment value. POSIX sh only.
 
-SYSTEM_TOOLS="git python3 gitleaks typos uv node npm go golangci-lint gh-issues"
+SYSTEM_TOOLS="git python3 gitleaks typos uv node npm go golangci-lint gh gh-auth gh-issues"
 PROJECT_TOOLS="python-test ruff mypy prettier eslint tsc"
 KIND=""
-COMMANDS="debugger design-reviewer implementer packager poc-build poc-checkpoint poc-debug poc-design poc-harden poc-help poc-log poc-package poc-research poc-review poc-sources poc-start poc-verify researcher reviewer reviewer-lite verifier"
+COMMANDS="answer audit debugger deps design design-reviewer epic feature implement implementer implementer-branch packager poc-build poc-checkpoint poc-debug poc-design poc-harden poc-help poc-log poc-package poc-research poc-review poc-sources poc-start poc-verify project queue refine researcher reviewer reviewer-lite security-reviewer setup spec-reviewer verifier"
 
 usage() {
   echo "prereqs: usage error: $1"
@@ -29,7 +29,7 @@ known() {
 # Who needs the tool, as the user knows it.
 who() {
   case "$1" in
-    poc-*) echo "/spike-loop:$1" ;;
+    poc-*|project|design|epic|feature|refine|answer|implement|audit|deps|queue|setup) echo "/spike-loop:$1" ;;
     *) echo "the $1 agent" ;;
   esac
 }
@@ -53,6 +53,8 @@ feature() {
     eslint:*) echo "the lint" ;;
     gitleaks:*) echo "the secret scan" ;;
     typos:*) echo "the spell check" ;;
+    gh:*) echo "reading and writing the repository's GitHub issues" ;;
+    gh-auth:*) echo "GitHub calls under your login" ;;
     gh-issues:*) echo "the GitHub issues pane" ;;
   esac
 }
@@ -76,6 +78,8 @@ install() {
     prettier) echo '`npm install --save-dev prettier`' ;;
     eslint) echo '`npm install --save-dev eslint`' ;;
     tsc) echo '`npm install --save-dev typescript@~6.0` (typescript-eslint does not support TypeScript 7 yet)' ;;
+    gh) echo 'macOS: `brew install gh`; Debian or Ubuntu: see https://github.com/cli/cli/blob/trunk/docs/install_linux.md; Windows: `winget install GitHub.cli`' ;;
+    gh-auth) echo 'sign in to the GitHub CLI with `gh auth login`' ;;
     gh-issues) echo 'a third-party plugin, so read https://github.com/Jajaho/claude-code-github-issues first; then run `claude plugin marketplace add Jajaho/claude-code-github-issues` and `claude plugin install gh-issues@claude-gh-issues`, and sign in to the GitHub CLI with `gh auth login`' ;;
   esac
 }
@@ -103,8 +107,18 @@ probe() {
     plugin_probe
     return $?
   fi
+  if [ "$1" = gh-auth ]; then
+    # Signed in to GitHub? gh prints nothing we need; only its exit code counts, and no account name is printed.
+    command -v gh >/dev/null 2>&1 || return 1
+    gh auth status >/dev/null 2>&1 || return 1
+    return 0
+  fi
   command -v "$1" >/dev/null 2>&1 || return 1
   case "$1" in
+    gh)
+      out=$(gh --version 2>/dev/null) || return 1
+      VER=$(echo "$out" | sed -n '1s/^gh version \([0-9][0-9.]*\).*/\1/p')
+      ;;
     git)
       out=$(git --version 2>/dev/null) || return 1
       VER=$(echo "$out" | sed -n 's/^git version \([0-9][0-9]*\(\.[0-9][0-9]*\)*\).*/\1/p')
@@ -223,10 +237,12 @@ for spec in "$@"; do
   elif [ "$optional" -eq 1 ]; then
     what="$tool is not installed"
     [ "$tool" = gh-issues ] && what="the gh-issues plugin is not installed and enabled"
+    [ "$tool" = gh-auth ] && what="the GitHub CLI is not signed in"
     echo "skipped: $what, so $(who "$cmd") leaves out $(feature "$tool" "$cmd"). To include it, install $tool ($(install "$tool")) and run the command again."
   else
     name=$tool
     [ "$tool" = "python3" ] && name="python3 3.9 or later"
+    [ "$tool" = "gh-auth" ] && name="a GitHub CLI login"
     found=""
     [ -n "$FOUND" ] && found=" (found $FOUND)"
     if [ "$tool" = python-test ]; then

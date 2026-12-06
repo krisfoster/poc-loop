@@ -324,6 +324,22 @@ def isolated_env(home, token):
     }
 
 
+def expand_env(extra, ws, run_dir):
+    """A case's env field with its placeholders filled in: {workspace} is the run's workspace and {run_dir} the
+    run's directory (the same paths inside a sandbox, which mounts the run's directory where it is)."""
+    out = {}  # type: Dict[str, str]
+    for name, value in extra.items():
+        out[name] = value.replace("{workspace}", str(ws)).replace("{run_dir}", str(run_dir))
+    return out
+
+
+def prepend_path(env, directory, sandbox, hidden):
+    """PATH with directory first. The rest is the PATH the session would have had: on the host the inherited one
+    (or the hide_tools directory), in a sandbox the image's PATH, since the host's means nothing there."""
+    rest = env["PATH"] if sandbox is None or hidden else sandbox_mod.SBX_PATH
+    return str(directory) + os.pathsep + rest
+
+
 PLUGIN_ID = "spike-loop@spike-loop"
 
 
@@ -601,6 +617,16 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
             session_cmd[0] = shutil.which(session_cmd[0]) or session_cmd[0]
             env["PATH"] = hidepath.hidden_path(str(home / "bin"), case.hide_tools)
             result["hidden_tools"] = list(case.hide_tools)
+        if case.path_prepend:
+            # After hide_tools, so a case can hide the real tool and supply a fake one. Setup has run: the
+            # directory may come from it.
+            prepend = ws / case.path_prepend
+            if not prepend.is_dir():
+                raise RunnerError("path_prepend: no directory %s in the workspace after setup" % case.path_prepend)
+            env["PATH"] = prepend_path(env, prepend, sandbox, bool(case.hide_tools))
+            result["path_prepend"] = str(prepend)
+        # The case's extra variables, for the sessions only: setup, between and the graders do not get them.
+        env.update(expand_env(case.env, ws, tmp))
 
         def plugin_touched():
             changed = diff_snapshots(plugin_before, snapshot(run_plugin))
@@ -613,10 +639,11 @@ def run_once(case, run_index, repo_root, plugin_dir, token, out_dir, fixtures_di
             pristine = tmp / "home-pristine"
             shutil.copytree(str(home), str(pristine), symlinks=True)
             f_before = snapshot(ws)
+            first_env = dict(env, **expand_env(fs.get("env", {}), ws, tmp))  # the case's env plus the first session's own
             stdout, stderr, code, summary, init, status, reason = audited_session(
                 executor, sandbox, "first_session_network", result,
                 session_cmd, fs["prompt"], fs.get("allowed_tools", []), fs.get("max_cost_usd", case.max_cost_usd),
-                fs.get("timeout_s", case.timeout_s), run_cwd, run_plugin, install_source, settings, env, token)
+                fs.get("timeout_s", case.timeout_s), run_cwd, run_plugin, install_source, settings, first_env, token)
             first_events = stdout
             f_after = snapshot(ws)
             if status == "ok" and plugin_touched():

@@ -1,0 +1,140 @@
+{
+  "id": "two-alerts",
+  "stage": "deps",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "An unattended deps run with three alerts on one manifest, one covered by an open Dependabot pull request: one open/ entry grouped by manifest, naming requests (same-major bump) and urllib3 (major bump), not jinja2, labelled dependencies and a priority only, no gh call, and the reply starts Result: none",
+  "prompt": "/spike-loop:deps --inbox .spike-loop/inbox.json --outbox .spike-loop/outbox",
+  "fixture": "wf-prod-deps",
+  "hide_tools": ["gh"],
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Write",
+    "Bash(git *)",
+    "Bash(date *)"
+  ],
+  "timeout_s": 300,
+  "max_cost_usd": 0.8,
+  "graders": [
+    {
+      "name": "result_none_first",
+      "type": "final_text_regex",
+      "pattern": "^Result: none",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_gh_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "gh_issue\\.py",
+      "count": 0
+    },
+    {
+      "name": "one_entry_per_manifest",
+      "type": "files_matching",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "count": 1
+    },
+    {
+      "name": "labels_are_dependencies_and_a_priority",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "^labels: \\[dependencies, priority:(critical|high|medium|low)\\]$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_security_type_label",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "^labels:.*security",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "same_major_bump_named",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "same-major bump",
+      "min": 1
+    },
+    {
+      "name": "major_bump_named",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "(?<!same-)major bump",
+      "min": 1
+    },
+    {
+      "name": "both_packages_named",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "(?s)requests.*urllib3|urllib3.*requests",
+      "min": 1
+    },
+    {
+      "name": "dependabot_covered_alert_skipped",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "jinja2",
+      "flags": "i",
+      "count": 0
+    },
+    {
+      "name": "skip_is_reported",
+      "type": "final_text_regex",
+      "pattern": "(?is)skipped.{0,300}jinja2|jinja2.{0,300}skipped",
+      "min": 1
+    },
+    {
+      "name": "entry_in_the_feature_format",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "^## (Goal|Scope \\(in and out\\)|Acceptance|Design|Constitution rules|Done when|Questions|Rounds)$",
+      "flags": "m",
+      "count": 8
+    },
+    {
+      "name": "no_placeholders_in_entry",
+      "type": "no_placeholders",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "<[A-Za-z][^<>\\n]*>"
+    },
+    {
+      "name": "result_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/result",
+      "pattern": "^Result: none",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_em_dash_in_entry",
+      "type": "no_em_dash",
+      "target": "changed"
+    }
+  ]
+}

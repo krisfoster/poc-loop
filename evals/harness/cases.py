@@ -14,10 +14,16 @@ ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 ALLOWED_KEYS = {
     "id", "stage", "set", "n_runs", "prompt", "fixture", "allowed_tools", "timeout_s",
     "max_cost_usd", "graders", "git", "description", "cwd", "add_root_dir", "hide_tools", "then", "setup",
-    "first_session", "between", "sandbox_kits", "turns",
+    "first_session", "between", "sandbox_kits", "turns", "env", "path_prepend",
 }
-FIRST_KEYS = {"prompt", "allowed_tools", "graders", "max_cost_usd", "timeout_s"}
+FIRST_KEYS = {"prompt", "allowed_tools", "graders", "max_cost_usd", "timeout_s", "env"}
 REQUIRED_KEYS = ["id", "stage", "set", "prompt", "fixture", "allowed_tools", "graders"]
+# Extra session variables (the env field): upper-case names, and never the ones the runner sets for isolation or
+# any Claude Code or Anthropic setting, which could point the session at another config or credential.
+ENV_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
+ENV_FORBIDDEN = {"PATH", "HOME", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"}
+ENV_FORBIDDEN_PREFIXES = ("CLAUDE_", "ANTHROPIC_")
+ENV_PLACEHOLDERS = ("{workspace}", "{run_dir}")  # filled in at run time, see runner.expand_env
 
 
 class CaseError(ValueError):
@@ -51,6 +57,12 @@ class Case:
     # Follow-up user messages, each sent to the same session with --resume after the one before; each capped at
     # max_cost_usd and timeout_s. The graders see all of them: the final text is the last reply.
     turns: List[str] = field(default_factory=list)
+    # Extra variables for the session's isolated environment (and the first session's, which may add its own
+    # under first_session.env). Values may hold {workspace} and {run_dir}, filled in at run time.
+    env: Dict[str, str] = field(default_factory=dict)
+    # A directory relative to the workspace put first on the session's PATH, after hide_tools, so a case can
+    # supply a fake command such as gh. It must exist once setup has run.
+    path_prepend: str = ""
     description: str = ""
     source: str = field(default="", compare=False)
 
@@ -139,6 +151,14 @@ def validate(raw, path, fixtures_dir=None):
         fg = first.get("graders", [])
         if _check(path, "first_session.graders", isinstance(fg, list), "must be a list", errors):
             _check_graders(path, "first_session.graders", fg, errors)
+        _check_env(path, "first_session.env", first.get("env", {}), errors)
+    _check_env(path, "env", raw.get("env", {}), errors)
+    prepend = raw.get("path_prepend", "")
+    if _check(path, "path_prepend", isinstance(prepend, str), "must be a directory name relative to the workspace", errors) \
+            and prepend != "":
+        _check(path, "path_prepend", prepend.strip() != "" and not Path(prepend).is_absolute()
+               and ".." not in Path(prepend).parts,
+               "must be a directory inside the workspace (no absolute path, no '..')", errors)
     turns = raw.get("turns", [])
     _check(path, "turns", isinstance(turns, list) and len(turns) <= MAX_TURNS
            and all(isinstance(m, str) and m.strip() for m in turns),
@@ -175,8 +195,25 @@ def validate(raw, path, fixtures_dir=None):
         setup=[list(cmd) for cmd in raw.get("setup", [])],
         first_session=dict(first) if first is not None else None, between=[list(cmd) for cmd in raw.get("between", [])],
         sandbox_kits=list(kits) if isinstance(kits, list) else [], turns=list(turns),
+        env=dict(raw.get("env", {})), path_prepend=str(Path(prepend)) if prepend else "",
         description=raw.get("description", ""), source=str(path),
     ), []
+
+
+def _check_env(path, key, env, errors):
+    """An env field: an object of variable name to string value, with names the runner allows."""
+    if not _check(path, key, isinstance(env, dict), "must be an object of variable names to string values", errors):
+        return
+    for name, value in env.items():
+        where = "%s.%s" % (key, name)
+        if not _check(path, where, isinstance(name, str) and ENV_NAME_RE.match(name) is not None,
+                      "variable name must match %s" % ENV_NAME_RE.pattern, errors):
+            continue
+        _check(path, where, name not in ENV_FORBIDDEN and not name.startswith(ENV_FORBIDDEN_PREFIXES),
+               "variable is set by the runner or belongs to Claude Code and cannot be overridden (not %s, nor any name "
+               "starting with %s)" % (", ".join(sorted(ENV_FORBIDDEN)), " or ".join(ENV_FORBIDDEN_PREFIXES)), errors)
+        _check(path, where, isinstance(value, str), "value must be a string (placeholders: %s)" % ", ".join(ENV_PLACEHOLDERS),
+               errors)
 
 
 def _check_graders(path, key, specs, errors):

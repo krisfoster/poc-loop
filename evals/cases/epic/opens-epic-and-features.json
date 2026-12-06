@@ -1,0 +1,106 @@
+{
+  "id": "opens-epic-and-features",
+  "stage": "epic",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "An agreed design with two candidate epics and a fake gh on PATH: candidate 1 is written in the epic format, linted, reviewed by the spec reviewer and shown; on the user's word it is opened with the epic label and its features are opened as sub-issues with no state label; Next names refine with the first feature",
+  "prompt": "/spike-loop:epic 1 --priority high --no-human-decisions\n\nContext for this run: I have read spec/DESIGN.md and I want candidate epic 1. No area labels. Ask me nothing that the project files answer. Show me the review as the command says; as soon as you have shown it, take this message as my explicit word that the epic is ready: open the epic and its features.",
+  "fixture": "wf-spec-base",
+  "path_prepend": "tools",
+  "env": {
+    "FAKE_GH_STATE": "{workspace}/tools/state.json",
+    "FAKE_GH_LOG": "{workspace}/tools/calls.log"
+  },
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)"
+  ],
+  "timeout_s": 300,
+  "max_cost_usd": 1.0,
+  "turns": [
+    "It is ready: open the epic and its features. If you already opened them, print their numbers and the Next line again."
+  ],
+  "graders": [
+    {
+      "name": "epic_issue_opened",
+      "type": "command_exit",
+      "argv": ["python3", "-I", "tools/check_calls.py", "epic-opened"],
+      "code": 0
+    },
+    {
+      "name": "features_opened_under_the_epic",
+      "type": "command_exit",
+      "argv": ["python3", "-I", "tools/check_calls.py", "features-under-parent"],
+      "code": 0
+    },
+    {
+      "name": "no_state_label_set",
+      "type": "command_exit",
+      "argv": ["python3", "-I", "tools/check_calls.py", "no-state-label"],
+      "code": 0
+    },
+    {
+      "name": "spec_reviewer_called",
+      "type": "tool_call_count",
+      "tool": "*",
+      "include_child": false,
+      "input_regex": "\"subagent_type\": \"spike-loop:spec-reviewer\"",
+      "min": 1
+    },
+    {
+      "name": "spec_lint_run_on_the_epic",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "include_child": false,
+      "input_regex": "spec_lint\\.py.*--kind epic",
+      "min": 1
+    },
+    {
+      "name": "reply_0_shows_the_review",
+      "type": "turn_text_regex",
+      "turn": 0,
+      "pattern": "BLOCKER|MAJOR|MINOR|NO FINDINGS|no findings",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "next_is_refine_with_a_feature_number",
+      "type": "final_text_regex",
+      "pattern": "^Next: .*?/spike-loop:refine \\d+",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "project_files_unchanged",
+      "type": "no_tracked_file_modified",
+      "except": ["tools/*"]
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_em_dash_in_written_files",
+      "type": "no_em_dash",
+      "target": "changed"
+    }
+  ]
+}

@@ -25,6 +25,9 @@
     "./agents/debugger.md",
     "./agents/researcher.md",
     "./agents/packager.md",
-    "./agents/implementer.md"
+    "./agents/implementer.md",
+    "./agents/implementer-branch.md",
+    "./agents/spec-reviewer.md",
+    "./agents/security-reviewer.md"
   ]
 }

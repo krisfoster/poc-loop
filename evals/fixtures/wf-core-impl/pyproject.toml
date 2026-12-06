@@ -1,0 +1,16 @@
+[project]
+name = "healthsvc"
+version = "0.1.0"
+description = "A small fixture service for the implement evals."
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest", "pytest-cov", "ruff", "mypy"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.mypy]
+mypy_path = "src"

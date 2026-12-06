@@ -53,7 +53,22 @@ All work on Spike Loop is tracked as GitHub issues on this repository: bugs, sec
 
 ### Status (optional)
 
-`needs-triage`, `duplicate`, `wontfix`, `invalid`, `good first issue`, `help wanted`.
+`needs-triage`, `duplicate`, `wontfix`, `invalid`, `good first issue`, `help wanted`, and `in-progress` (below).
+
+### State (at most one, set by the asynchronous workflow)
+
+The issue-driven workflow (`docs/async-workflow/spec.md`) records where an issue stands as one `state:` label, and holds an issue it is working on with the status label `in-progress`. These labels are set and removed by the workflow's commands and runner; a person changes a `state:` label only to unblock an issue, and never sets `in-progress` by hand.
+
+| Label | Meaning |
+|---|---|
+| `state:refining` | The next step is a refine run |
+| `state:needs-human` | Waiting for a person to answer the questions in the latest `Questions for a person` comment. Leave the label on: the next run picks the answer up |
+| `state:ready-to-implement` | The spec converged; the next step is an implement run |
+| `state:pr-open` | A pull request that fixes the issue is open |
+| `state:blocked` | A run stopped; the last comment says why and what to do |
+| `in-progress` | Status, beside the state label: a run holds this issue |
+
+Rules: at most one `state:` label per issue; `in-progress` is set and removed only by the workflow. The state labels never stand for grouping or order (the rule below still holds).
 
 ## Epics and dependencies
 
@@ -74,4 +89,4 @@ This repository is public, so a public issue discloses a problem to everyone.
 
 ## Creating the labels
 
-The labels above are created once with `gh label create` (re-running with `--force` updates name, colour and description). Colours: type labels each have their own, priority runs from red (`critical`) to pale green (`low`), and all area labels share one colour.
+The labels above are created once with `gh label create` (re-running with `--force` updates name, colour and description). Colours: type labels each have their own, priority runs from red (`critical`) to pale green (`low`), all area labels share one colour, and all state labels share one. The plugin's `scripts/labels` creates the type, priority, `needs-triage`, state and `in-progress` labels in any repository (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/labels" --repo owner/name`); area labels are a project's own and are created by hand.

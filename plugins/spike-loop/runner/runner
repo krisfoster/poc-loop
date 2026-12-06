@@ -1,0 +1,3 @@
+#!/bin/sh
+# The Spike Loop workflow runner: a thin wrapper so the runbook's command is one line. See runner.py and README.md.
+exec python3 "$(dirname "$0")/runner.py" "$@"

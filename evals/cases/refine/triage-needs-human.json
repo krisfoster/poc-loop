@@ -1,0 +1,132 @@
+{
+  "id": "triage-needs-human",
+  "stage": "refine",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "An unattended refine of a new feature issue whose Questions section holds one question with a default: triage sets state:needs-human and the comment carries the Questions for a person block with its default and the line that says to leave the labels alone. No gh call, no question asked, one Next line naming /spike-loop:answer. The spec reviewer may or may not run: not graded. Needs --unsandboxed-ok on the host",
+  "prompt": "/spike-loop:refine 22 --inbox .spike-loop/inbox.json --outbox .spike-loop/outbox",
+  "fixture": "wf-core-spec",
+  "then": {
+    "fixture": "wf-core-spec-needs-human",
+    "commit": false
+  },
+  "hide_tools": ["gh"],
+  "allowed_tools": [
+    "Read",
+    "Edit",
+    "Write",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(mktemp *)",
+    "Bash(timeout *)",
+    "Bash(sh *)",
+    "Bash(python3 *)",
+    "Bash(chmod *)",
+    "Bash(command *)"
+  ],
+  "timeout_s": 400,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "result_first",
+      "type": "final_text_regex",
+      "pattern": "^Result: state:needs-human",
+      "flags": "",
+      "count": 1
+    },
+    {
+      "name": "result_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/result",
+      "pattern": "^Result: state:needs-human$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "state_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/state",
+      "pattern": "^state:needs-human\\s*$",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "comment_has_the_questions_heading",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/comment.md",
+      "pattern": "^Questions for a person:$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "comment_has_a_default",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/comment.md",
+      "pattern": "^1\\. .*Default: ",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "comment_says_leave_the_labels",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/comment.md",
+      "pattern": "Leave the labels as they are",
+      "min": 1
+    },
+    {
+      "name": "comment_never_says_remove_a_label",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/comment.md",
+      "pattern": "remove .{0,40}label",
+      "flags": "i",
+      "count": 0
+    },
+    {
+      "name": "no_gh_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "gh_issue\\.py|[\\s\"'/]gh\\s+(api|issue|pr|label|auth|repo)",
+      "count": 0
+    },
+    {
+      "name": "no_question_asked",
+      "type": "tool_not_used",
+      "tool": "AskUserQuestion"
+    },
+    {
+      "name": "next_is_answer",
+      "type": "final_text_regex",
+      "pattern": "^Next: .*?/spike-loop:answer 22\\b",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_em_dash_in_outbox",
+      "type": "no_em_dash",
+      "target": "changed"
+    }
+  ]
+}

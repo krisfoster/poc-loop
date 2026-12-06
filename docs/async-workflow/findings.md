@@ -81,7 +81,26 @@ Also learned on the way, for #89 (P4 and D27):
 - `GET /repos/<repo>/branches/main/protection` answers 403 `Resource not accessible by personal access token`: the token has no Administration permission, and the plan's token list has none. D27 cannot become a hard stop through that endpoint with these permissions. P4 still has to try the rules endpoint and the claim and label-event checks.
 - The `op item create` line in `skills/setup/SKILL.md` failed with `invalid JSON in piped input` and, in its corrected form run without a terminal, stored an empty token and still printed `stored` (issue #106).
 
-Not shown: the answer round (`answer`, then a second `refine` that converges), `implement` through the runner, and the budget caps under load.
+### The same feature, through to a pull request (2026-12-06, same session)
+
+Run. A person answered the two questions by posting the comment `go with the defaults` under their own login (`gh_issue.py comment --no-marker`, as `answer` step 7 does; the interactive `answer` command itself was not used). Then two more runner calls on the same issue: `--once refine 1`, and `--once implement 1`.
+
+Result. The whole loop ran unattended from the issue to a pull request, and every step wrote one `runs.log` line:
+
+| Run | Result | Cost (USD) |
+|---|---|---|
+| `refine`, round 1 | `state:needs-human`, two questions | 0.51 |
+| `refine`, rounds 2 and 3, after the answer | `state:ready-to-implement` | 0.68 |
+| `implement`, one round | `state:pr-open`, pull request opened | 1.15 |
+
+The feature cost 2.34 USD against the provisional caps of 4 per session and 10 per feature; the dearest session used 29% of its cap.
+
+- The second `refine` read the answer, applied it, wrote ADR 0001 and ADR 0002 (both `status: accepted`) and converged in round 3 with no BLOCKER or MAJOR finding. It split the work into six acceptance checks, under `max_checks` of 8.
+- `implement` converged in its first round: ruff format and check, mypy strict and 9 pytest tests passed, diff coverage was 87.3% of 63 new lines (floor 80%), all six acceptance checks passed. The pull request holds 13 files (+753, -5): the package, tests, `verify.sh`, `pyproject.toml`, `uv.lock`, `.env.example`, both ADRs and the `spec/DESIGN.md` amendment the ADRs imply. Both ADRs are in the pull request's file list, so the hand-off from the `refine` run (the runner's `pending/` folder, `runner/README.md`) reached the `implement` run.
+- The review left three MINOR findings open, and the session reported them in its comment: a write failure on an open store returns 503 with no `failed` row (wording differs from the design), the server binds loopback only, and one test asserts on a path that cannot exist, so it cannot fail. The last is a real weakness in what the review let through at MINOR.
+- Under `ruff format` the session wrote `except OSError, sqlite3.Error:` (PEP 758), valid on Python 3.14 only, which the generated project requires.
+
+Conclusion. One small feature through `refine`, `answer`, `refine` and `implement` costs about 2.3 USD on the account's default model and finishes well inside both provisional caps. One feature is not a measurement: #92 and #93 still have to run three features and measure one end to end before the caps in `templates/workflow.yml` are set. Not shown: the `queue` mode (this used `--once`), a `blocked` path, and the stale-claim release.
 
 ## Smoke: `/spike-loop:poc-help` in a project fixture (2026-12-05, two runs)
 

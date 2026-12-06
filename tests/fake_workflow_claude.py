@@ -43,6 +43,8 @@ def main():
         time.sleep(30)
 
     def write(name, text):
+        if not outbox:
+            return  # a plain call with no outbox (the runner's probe runs `poc-help verify`) writes nothing
         path = os.path.join(outbox, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:

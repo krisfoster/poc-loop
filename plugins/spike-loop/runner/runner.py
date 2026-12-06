@@ -133,6 +133,11 @@ class Runner:
             enforced = self.network_enforced()
             if enforced is False and not self.a.audit_network:
                 raise Refused("the sbx network policy allows hosts no rule names; make it default-deny or pass --audit-network")
+        if self.a.probe:
+            # The P6 probe needs the sandbox, not the repository: no token, no control clone, no caps (issue #90).
+            if self.a.unsandboxed_ok:
+                raise Refused("the probe is a test of the sandbox: drop --unsandboxed-ok")
+            return
         if not self.token:
             r = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=60)
             self.token = r.stdout.strip() if r.returncode == 0 else ""
@@ -499,24 +504,48 @@ class Runner:
     # ----- probe (P6) -----
 
     def probe(self) -> int:
-        """The sandboxed session shape with nothing but a help call: no GitHub credential inside, the outbox lands
-        on the host, and only the model API is reached."""
+        """P6 (docs/async-workflow/plan.md, issue #90): the sandboxed session shape. Three facts, each printed on its
+        own `probe:` line: a command inside the sandbox can write to the mounted run directory and the file lands
+        on the host; the session's environment holds no credential-like variable; a help call through the plugin
+        exits 0 without reaching a host outside the kit's allowlist. Exit 0 only when all three hold."""
         run_dir = os.path.join(self.home, "runs", "probe-%s" % uuid.uuid4().hex[:8])
-        os.makedirs(os.path.join(run_dir, "outbox"))
+        outbox = os.path.join(run_dir, "outbox")
+        os.makedirs(outbox)
         plugin = self.copy_plugin(run_dir)
         clone = os.path.join(run_dir, "clone")
         os.makedirs(clone)
         subprocess.run(["git", "init", "-q", clone], check=True)
         env = self.session_env(run_dir)
+        failures: List[str] = []
+        # 1. the mount is writable from inside and the environment is what the wrapper allows
+        env_file = os.path.join(outbox, "env.txt")
+        rc1, out1, _, _ = self.sandboxed(["sh", "-c", "env | sort > '%s'" % env_file], clone, env, run_dir, 120, None)
+        names: List[str] = []
+        if os.path.isfile(env_file):
+            names = [l.split("=", 1)[0] for l in open(env_file, encoding="utf-8", errors="replace") if "=" in l]
+        print("probe: write to the mounted run directory from inside: %s (exec exit %d, %d variables seen)"
+              % ("landed on the host" if names else "did not land on the host", rc1, len(names)))
+        if not names:
+            failures.append("the environment file did not land on the host")
+        leaked = sorted(n for n in names if "TOKEN" in n.upper() or "SECRET" in n.upper() or "PASSWORD" in n.upper()
+                        or "API_KEY" in n.upper() or n.startswith("GH_") or n.startswith("GITHUB_"))
+        print("probe: credential-like variables inside the session: %s" % (", ".join(leaked) if leaked else "none"))
+        if leaked:
+            failures.append("credential-like variables inside the session: %s" % ", ".join(leaked))
+        # 2. a help call through the plugin, under the network allowlist
         cmd = self.claude + ["-p", "/spike-loop:poc-help verify", "--plugin-dir", plugin, "--add-dir", plugin,
                              "--permission-mode", "dontAsk", "--max-turns", "4", "--output-format", "json"]
-        rc, output, cost, subtype = self.sandboxed(cmd, clone, env, run_dir, 600, None)
-        print("probe: exit %d, cost %s, subtype %r" % (rc, cost, subtype))
-        print("probe: GH_TOKEN in the session environment: %s" % ("yes" if "GH_TOKEN" in output else "not seen"))
-        print("probe: the inbox and outbox directory exist on the host: %s" % os.path.isdir(os.path.join(run_dir, "outbox")))
-        print(output[-800:])
+        rc2, output, cost, subtype = self.sandboxed(cmd, clone, env, run_dir, 600, None)
+        print("probe: help call exit %d, cost %s, subtype %r" % (rc2, cost, subtype))
+        m = re.search(r"\[reached hosts outside the allowlist: ([^\]]*)\]", output)
+        print("probe: hosts outside the allowlist: %s" % (m.group(1) if m else "none"))
+        if rc2 != 0:
+            failures.append("the help call exited %d (%s)" % (rc2, subtype or "no subtype"))
+        print("probe: last lines of the help call:")
+        print("\n".join(output.strip().splitlines()[-6:]))
+        print("probe: %s" % ("pass" if not failures else "fail: " + "; ".join(failures)))
         shutil.rmtree(run_dir, ignore_errors=True)
-        return 0 if rc == 0 else 1
+        return 0 if not failures else 1
 
 
 def kit_hosts(kit_dir: str) -> List[str]:

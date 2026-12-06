@@ -228,6 +228,51 @@ class RunnerRefusals(Base):
         self.assertFalse((self.tmp / "pwned").exists())
         self.assertEqual(self.runs_log(), [])
 
+    def test_probe_needs_no_repository_token_or_caps_and_checks_the_session_shape(self):
+        """Issue #90: `--probe` runs against the sandbox alone. The fake sbx hands the exec an environment with a
+        GH_TOKEN in it, as a careless host would; the runner's wrapper must drop it."""
+        fake_sbx = HERE / "fake_sbx.py"
+        env = self.env(token=None)
+        env["PATH"] += os.pathsep + "/usr/bin" + os.pathsep + "/bin"  # the fake sbx runs the session's `sh` and `env` here
+        env.update({"FAKE_SBX_LOG": str(self.tmp / "sbx.log"), "FAKE_SBX_DEFAULT_DENY": "1"})
+        cmd = [sys.executable, str(RUNNER), "--repo", "octo/demo", "--home", str(self.home), "--remote", str(self.tmp / "nowhere.git"),
+               "--probe", "--sbx", "%s %s" % (sys.executable, fake_sbx),
+               "--claude", "%s %s --mode converge" % (sys.executable, FAKE_CLAUDE), "--plugin-dir", str(PLUGIN)]
+        r = subprocess.run(cmd, cwd=str(self.tmp), env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("probe: write to the mounted run directory from inside: landed on the host", r.stdout)
+        self.assertIn("probe: credential-like variables inside the session: none", r.stdout)
+        self.assertIn("probe: help call exit 0", r.stdout)
+        self.assertIn("probe: hosts outside the allowlist: none", r.stdout)
+        self.assertIn("probe: pass", r.stdout)
+        self.assertFalse((self.home / "control.git").exists())  # no clone, no token needed
+        self.assertFalse((self.home / "runner.lock").exists())
+        self.assertFalse(list((self.home / "runs").glob("probe-*")))  # the run directory is removed
+        calls = [json.loads(l) for l in (self.tmp / "sbx.log").read_text().splitlines()]
+        self.assertEqual([c[0] for c in calls].count("create"), 2)
+        self.assertEqual([c[0] for c in calls].count("rm"), 2)
+        # with the unsandboxed switch the probe is meaningless and is refused
+        r = subprocess.run(cmd + ["--unsandboxed-ok"], cwd=str(self.tmp), env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("drop --unsandboxed-ok", r.stdout)
+
+    def test_probe_reports_a_leaked_credential(self):
+        """A wrapper that let GH_TOKEN through would fail the probe, so the probe is a real check."""
+        fake_sbx = HERE / "fake_sbx.py"
+        env = self.env(token=None)
+        env["PATH"] += os.pathsep + "/usr/bin" + os.pathsep + "/bin"
+        env.update({"FAKE_SBX_LOG": str(self.tmp / "sbx.log"), "FAKE_SBX_DEFAULT_DENY": "1"})
+        broken = self.tmp / "runner_leaky.py"
+        broken.write_text(RUNNER.read_text().replace("'exec env -i %s \"$@\"' % keep", "'exec env %s \"$@\"' % keep"))
+        env["PYTHONPATH"] = os.pathsep.join([str(PLUGIN / "runner"), str(PLUGIN / "scripts")])  # the copy lives outside the plugin
+        cmd = [sys.executable, str(broken), "--repo", "octo/demo", "--home", str(self.home), "--remote", str(self.tmp / "nowhere.git"),
+               "--probe", "--sbx", "%s %s" % (sys.executable, fake_sbx),
+               "--claude", "%s %s --mode converge" % (sys.executable, FAKE_CLAUDE), "--plugin-dir", str(PLUGIN)]
+        r = subprocess.run(cmd, cwd=str(self.tmp), env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("probe: credential-like variables inside the session: GH_TOKEN", r.stdout)
+        self.assertIn("probe: fail: credential-like variables inside the session: GH_TOKEN", r.stdout)
+
     def in_process_runner(self):
         a = argparse.Namespace(repo="octo/demo", home=str(self.home), remote=str(self.origin), once=None, unsandboxed_ok=True,
                                audit_network=False, probe=False, max_loops=1, default_branch="main", plugin_dir=str(PLUGIN),

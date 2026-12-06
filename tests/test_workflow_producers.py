@@ -165,6 +165,9 @@ def check_deps(files):
         assert "security," not in line and "bug," not in line and "chore," not in line, "deps: one type label (D19): %s" % line
     assert "`priority:critical` for critical, `priority:high` for high, `priority:medium` for medium, `priority:low` for low" in body
     assert "skipped" in body.lower() and "pull request" in body
+    # Decision on #113: a Project rule that limits a security fix to one package per pull request beats grouping by manifest.
+    assert "limits a security fix to one package per pull request" in body, "deps: the one-package rule beats grouping"
+    assert "every alert gets its own entry" in body and "The project's rule wins over the default of grouping" in body
 
 
 CHECKS = [check_security_reviewer, check_finding_grammar, check_design_reviewer_code_mode, check_audit, check_deps]
@@ -186,6 +189,9 @@ def mutate(files, name):
     elif name == "second type label on deps":
         out["deps"] = files["deps"].replace("labels: [dependencies, <priority>]", "labels: [dependencies, security, <priority>]")
         assert out["deps"] != files["deps"]
+    elif name == "grouping ignores a one-package rule":
+        out["deps"] = files["deps"].replace("every alert gets its own entry", "the alerts stay in one entry")
+        assert out["deps"] != files["deps"]
     elif name == "no data rule":
         out["audit"] = re.sub(r"\bdata\b", "text", files["audit"])
         out["deps"] = re.sub(r"\bdata\b", "text", files["deps"])
@@ -203,7 +209,8 @@ def mutate(files, name):
     return out
 
 
-MUTATIONS = ("no parallel", "no SECURITY.md rule", "second type label on deps", "no data rule", "no Result line", "audit claims")
+MUTATIONS = ("no parallel", "no SECURITY.md rule", "second type label on deps", "grouping ignores a one-package rule", "no data rule",
+             "no Result line", "audit claims")
 
 
 class ProducerContractTests(unittest.TestCase):
@@ -249,7 +256,7 @@ class ProducerContractTests(unittest.TestCase):
 class ProducerEvalCasesTests(unittest.TestCase):
     def test_cases_exist_with_the_fixed_inbox_paths(self):
         import json
-        for stage, cid in (("audit", "files-and-dedupes"), ("deps", "two-alerts")):
+        for stage, cid in (("audit", "files-and-dedupes"), ("deps", "two-alerts"), ("deps", "grouped-by-manifest")):
             case = json.loads((ROOT / "evals" / "cases" / stage / (cid + ".json")).read_text())
             self.assertIn("--inbox .spike-loop/inbox.json --outbox .spike-loop/outbox", case["prompt"])
             self.assertEqual(case["hide_tools"], ["gh"])

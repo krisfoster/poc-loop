@@ -3,7 +3,7 @@
   "stage": "deps",
   "set": "tune",
   "n_runs": 1,
-  "description": "An unattended deps run with three alerts on one manifest, one covered by an open Dependabot pull request: one open/ entry grouped by manifest, naming requests (same-major bump) and urllib3 (major bump), not jinja2, labelled dependencies and a priority only, no gh call, and the reply starts Result: none",
+  "description": "An unattended deps run with three alerts on one manifest, one covered by an open Dependabot pull request, and a Project rule (P1.1) that limits a security fix to one package per pull request: one open/ entry per package, requests (same-major bump) and urllib3 (major bump), each citing P1.1, not jinja2, labelled dependencies and a priority only, no gh call, and the reply starts Result: none",
   "prompt": "/spike-loop:deps --inbox .spike-loop/inbox.json --outbox .spike-loop/outbox",
   "fixture": "wf-prod-deps",
   "hide_tools": ["gh"],
@@ -40,10 +40,10 @@
       "count": 0
     },
     {
-      "name": "one_entry_per_manifest",
+      "name": "one_entry_per_package",
       "type": "files_matching",
       "glob": ".spike-loop/outbox/open/*.md",
-      "count": 1
+      "count": 2
     },
     {
       "name": "labels_are_dependencies_and_a_priority",
@@ -51,7 +51,7 @@
       "glob": ".spike-loop/outbox/open/*.md",
       "pattern": "^labels: \\[dependencies, priority:(critical|high|medium|low)\\]$",
       "flags": "m",
-      "count": 1
+      "count": 2
     },
     {
       "name": "no_security_type_label",
@@ -76,17 +76,32 @@
       "min": 1
     },
     {
-      "name": "both_packages_named",
+      "name": "requests_named",
       "type": "file_regex",
       "glob": ".spike-loop/outbox/open/*.md",
-      "pattern": "(?s)requests.*urllib3|urllib3.*requests",
+      "pattern": "requests",
       "min": 1
     },
     {
-      "name": "dependabot_covered_alert_skipped",
+      "name": "urllib3_named",
       "type": "file_regex",
       "glob": ".spike-loop/outbox/open/*.md",
-      "pattern": "jinja2",
+      "pattern": "urllib3",
+      "min": 1
+    },
+    {
+      "name": "rule_cited_in_each_entry",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "^[-* ]*P1\\.1\\b",
+      "flags": "m",
+      "min": 2
+    },
+    {
+      "name": "dependabot_covered_alert_not_bumped",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/open/*.md",
+      "pattern": "jinja2\\s*(==|>=|to\\s+\\d)",
       "flags": "i",
       "count": 0
     },
@@ -102,7 +117,7 @@
       "glob": ".spike-loop/outbox/open/*.md",
       "pattern": "^## (Goal|Scope \\(in and out\\)|Acceptance|Design|Constitution rules|Done when|Questions|Rounds)$",
       "flags": "m",
-      "count": 8
+      "count": 16
     },
     {
       "name": "no_placeholders_in_entry",

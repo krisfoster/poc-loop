@@ -127,7 +127,7 @@ Conclusion. The project branch of `poc-help` works; the `Queue:` line's reason v
 
 ## The eval cases for the new commands (defined, not run)
 
-Every new command has eval cases under `evals/cases/<command>/` with a self-check script under `docs/evals/tools/selfcheck/` (`workflow_spec_cases.py`, `workflow_project_cases.py`, `workflow_producer_cases.py`, `workflow_core_cases.py`), and `tests/test_eval_graders.py` runs every self-check and checks every case is covered. At their caps the cases total 23.3 USD (four refine cases at 1.00, three implement cases at 3.00, and 10.3 USD across the epic, feature, answer, project, design, audit and deps cases), above the 10 USD limit, so they were not run during the build (D16, D46). To run them, with the sandbox mode the README describes or `--unsandboxed-ok`:
+Every new command has eval cases under `evals/cases/<command>/` with a self-check script under `docs/evals/tools/selfcheck/` (`workflow_spec_cases.py`, `workflow_project_cases.py`, `workflow_producer_cases.py`, `workflow_core_cases.py`), and `tests/test_eval_graders.py` runs every self-check and checks every case is covered. At their caps the cases total 24.1 USD (four refine cases at 1.00, three implement cases at 3.00, and 11.1 USD across the epic, feature, answer, project, design, audit and deps cases, the deps group having two cases since #113), above the 10 USD limit, so they were not run during the build (D16, D46). To run them, with the sandbox mode the README describes or `--unsandboxed-ok`:
 
 ```
 python3 evals/run_eval.py run --case 'refine/*' --case 'implement/*' --case 'epic/*' --case 'feature/*' \

@@ -651,6 +651,12 @@ class RunnerUnitTests(unittest.TestCase):
         self.assertFalse(any("github" in h for h in hosts))
         self.assertTrue(runner_mod.host_allowed("api.anthropic.com:443", hosts))
         self.assertFalse(runner_mod.host_allowed("api.github.com:443", hosts))
+        # the agent kit's own hosts (P6, 2026-12-06) pass the audit; a GitHub host never does
+        r = runner_mod.Runner.__new__(runner_mod.Runner)
+        reached ={"api.anthropic.com:443": 3, "mcp-proxy.anthropic.com:443": 1, "mcp-gateway.docker.internal:80": 2,
+                   "api.github.com:443": 1, "pypi.org:443": 1}
+        self.assertEqual(r.outside_allowlist({}, reached), ["api.github.com:443"])
+        self.assertEqual(r.outside_allowlist({"api.github.com:443": 1}, reached), [])  # only new requests count
 
     def test_allowed_tools_add_the_first_word_of_each_command(self):
         a = type("A", (), {"repo": "o/r", "home": None, "remote": None, "claude": None, "sbx": None, "plugin_dir": None,

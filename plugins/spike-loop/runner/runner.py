@@ -40,6 +40,10 @@ PROXY_VARS = ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy", "NO_PROX
               "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE")
 CANARY_HOST = "spike-loop-canary.invalid"
 KIT = os.path.join(HERE, "spike-loop-session")
+# Hosts the claude agent kit reaches on its own account (the model provider, and the sandbox-local MCP gateway), which
+# a default-deny policy allows through the agent kit's own rules. The network audit accepts them beside the kit's
+# allowlist; P6 on 2026-12-06 saw mcp-proxy.anthropic.com and mcp-gateway.docker.internal (findings.md).
+AGENT_HOSTS = ("*.anthropic.com", "*.docker.internal")
 BASE_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Agent", "Bash(cd *)", "Bash(git *)", "Bash(date *)", "Bash(mktemp *)",
               "Bash(timeout *)", "Bash(sh *)", "Bash(python3 *)", "Bash(chmod *)", "Bash(command *)"]
 UNATTENDED = ("refine", "implement", "audit", "deps")
@@ -436,7 +440,7 @@ class Runner:
         return counts
 
     def outside_allowlist(self, before: Dict[str, int], after: Dict[str, int]) -> List[str]:
-        allowed = kit_hosts(KIT)
+        allowed = kit_hosts(KIT) + list(AGENT_HOSTS)
         return sorted(h for h in after if after[h] != before.get(h, 0) and not host_allowed(h, allowed))
 
     @staticmethod
@@ -622,7 +626,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     signal.signal(signal.SIGTERM, on_signal)
     try:
         if a.probe:
-            return runner.probe()
+            try:
+                return runner.probe()
+            except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
+                print("probe: fail: %s" % str(exc)[-400:])
+                return 1
         if a.once:
             skill = a.once[0]
             number = int(a.once[1]) if len(a.once) > 1 else None

@@ -2,14 +2,14 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Spike Loop unattended session
-description: The hosts an unattended Spike Loop session may reach: the model API and the package registries the constitutions name. No GitHub host, by design (docs/async-workflow/spec.md, section 10).
+description: "The hosts an unattended Spike Loop session may reach: the model API and the package registries the constitutions name. No GitHub host, by design (docs/async-workflow/spec.md, section 10)."
 sourceUrl: https://github.com/krisfoster/poc-loop
 licenses: [MIT]
 version: "1.0.0"
 
 capabilities:
   # Under an sbx policy that denies by default these are the only hosts a session reaches, beside what the claude
-  # agent kit itself allows. The runner refuses to start under a policy that allows everything unless it is told to
+  # agent kit itself allows (the model provider's hosts and the sandbox-local MCP gateway: runner.py AGENT_HOSTS). The runner refuses to start under a policy that allows everything unless it is told to
   # audit `sbx policy log` instead (runner.py, --audit-network), and then blocks an issue whose session reached a host
   # outside this list. Keep each host on its own `- host` line: runner.py reads them from here.
   - type: com.docker.sandbox/network-policy@1

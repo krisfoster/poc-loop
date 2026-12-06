@@ -71,7 +71,7 @@ def main():
         if rest[:1] == ["-w"]:
             cwd, rest = rest[1], rest[2:]
         name, cmd = rest[0], rest[1:]
-        if not name.startswith("spike-eval-") or os.environ.get("FAKE_SBX_EXEC_125") in cmd:
+        if not name.startswith(("spike-eval-", "spike-loop-")) or os.environ.get("FAKE_SBX_EXEC_125") in cmd:
             sys.exit(125)
         if any("update-ca-certificates" in a for a in cmd):
             sys.exit(0)  # the trust-store update needs root in a real sandbox; here it is only logged

@@ -50,9 +50,21 @@ Result. Fetch, push and clone all succeeded and no marker was written at any ste
 
 Conclusion. The runner's control-clone design holds on git 2.55.0: a run clone's own config and hooks do not run during the fetch, and `control.git`'s hooks are disabled by `core.hooksPath`. The docs' statement that `uploadpack.packObjectsHook` is honoured only from protected config matches.
 
-## P6: the sandboxed session shape (not run)
+## P6: the sandboxed session shape (2026-12-06, issue #90)
 
-`sbx` is installed (v0.55.1) but the daemon is not signed in to Docker on this machine (`sbx policy check` and `sbx ls` answer "not signed in"), and signing in is the maintainer's step. The probe is written up in the plan; the runner's sandbox code follows `evals/harness/sandbox.py` (create with `--skills off --static-mcp none`, one mount, `exec` with `env -i` and the proxy variables kept), which that harness has run (`docs/evals/spike-findings.md`). Run P6 before the first unattended session: `sbx login`, then `plugins/spike-loop/runner/runner --probe` (see the runbook).
+Run. After `sbx login` (sbx v0.55.1, a Docker account under an organisation with managed governance), `plugins/spike-loop/runner/runner --probe --audit-network` on this repository, three times while fixing what each run found. The probe creates a sandbox from the `claude` agent kit plus the plugin's `spike-loop-session` kit over an empty `git init` clone in a fresh run directory, runs `env | sort` into the mounted run directory through the runner's `env -i` wrapper, then runs `claude -p "/spike-loop:poc-help verify"` with the plugin, and reads `sbx policy log` around each call.
+
+Result, final run: `probe: pass`.
+
+- A file written inside the sandbox landed on the host: 20 environment variables seen, none credential-like (no `GH_TOKEN`, nothing with `TOKEN`, `SECRET`, `PASSWORD` or `API_KEY` in its name). The wrapper's `env -i` holds: a test with the `-i` removed reports `GH_TOKEN` and fails (`tests/test_workflow_runner.py`).
+- The help call exited 0, `subtype: success`, 2 turns, 0.0099 USD on Haiku, and answered as the skill says.
+- Hosts reached: `api.anthropic.com`, `mcp-proxy.anthropic.com` and `mcp-gateway.docker.internal`. The last two are the claude agent kit's own (the MCP proxy and the sandbox-local MCP gateway), not the session's; the first probe run flagged them as outside the kit's allowlist (exit 125, `subtype: network`), so the runner now accepts `*.anthropic.com` and `*.docker.internal` beside the kit's list (`AGENT_HOSTS` in `runner.py`). No GitHub host was reached.
+
+What the runs fixed on the way (all in the #90 branch): `--probe` no longer needs a token, a control clone or a wired `spec/workflow.yml`, which it could never have on this repository; a kit directory must hold `spec.yaml` (the file was `spike-loop-session.yaml`), and its description had to be quoted because of its colon; a failed probe prints `probe: fail: <reason>` rather than a traceback.
+
+A finding about this machine, not the runner. The sandbox network policy here is governed by an organisation policy with a rule named "Allow All Hosts and IPs" that wins over the local `default-deny-all`: `sbx policy check network api.github.com` answers allowed. So on this machine the kit's allowlist is not enforced, and the runner's `--audit-network` mode (block the issue when the policy log shows a host outside the list) is the protection that applies. The runner refuses to start without that flag under such a policy, which is the designed behaviour. A machine whose policy is default-deny gets enforcement as well as the audit. The filesystem policies of the organisation did not stop the write into the mounted run directory.
+
+Not shown: a real `refine` through the runner (the third part of #90), which waits for the throwaway repository from #89.
 
 ## Smoke: `/spike-loop:poc-help` in a project fixture (2026-12-05, two runs)
 

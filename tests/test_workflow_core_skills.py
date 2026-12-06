@@ -149,8 +149,10 @@ class InteractiveContract(unittest.TestCase):
     def test_setup_never_sees_the_token(self):
         text = skill("setup")
         self.assertIn("never reads, prints, logs or stores a token value", text)
-        self.assertIn("read -rs", text)
-        self.assertIn("op item create", text)
+        self.assertIn("scripts/store_token.py", text)
+        self.assertIn("refuses an empty one", text)
+        self.assertIn("not with `!`", text)
+        self.assertNotIn("credential[password]", text)
         self.assertIn("Do not run the line yourself and do not ask for the token", text)
         self.assertIn("Dependabot alerts read", text)
         self.assertIn("rules/branches/", text)

@@ -22,7 +22,12 @@
     "Glob",
     "Grep",
     "Bash(git *)",
-    "Bash(date *)"
+    "Bash(date *)",
+    "Bash(python3 *scripts/gh_issue.py*)",
+    "Bash(python3 *scripts/spec_lint.py*)",
+    "Bash(python3 *scripts/phase.py*)",
+    "Bash(sh *scripts/check-prereqs*)",
+    "Bash(cd *)"
   ],
   "timeout_s": 300,
   "max_cost_usd": 1.0,

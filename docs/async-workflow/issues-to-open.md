@@ -1,6 +1,6 @@
-# Issues to open for the asynchronous workflow
+# Issues opened for the asynchronous workflow
 
-The agent that built the workflow created no GitHub issue (D13). These are the epic and the follow-up issues the plan calls for, in the form `docs/issues.md` asks for, ready to open with `gh issue create` once the maintainer has read them. Everything built is on the branch `feat-async-workflow`; the epic below is the record of the work and the follow-ups are what the build left for a person.
+The agent that built the workflow created no GitHub issue during the build (D13). On 2026-12-06 the maintainer read the drafts below and had them opened: the epic is #88, the sub-issues are #89 to #95 (1 to 7 in order, #95 blocked by #89, #90 and #91) and the follow-ups are #96 to #100 (8 to 12 in order). The drafts are kept here as the record of what was asked for; the issues are the live state. Everything built is on the branch `feat-async-workflow` (pull request #87).
 
 ## Epic
 
@@ -32,4 +32,4 @@ The agent that built the workflow created no GitHub issue (D13). These are the e
 11. **Area labels for `audit` and `deps` issues.** `feature`, `priority:low`, `area:usability`. Body: an `areas:` map in `workflow.yml` (D43).
 12. **Eval cases for `poc-help` and `queue` on a project at each phase.** `chore`, `priority:low`, `area:evals`. Body: the phase guide (`scripts/phase.py`, `docs/async-workflow/orchestrators.md` section 3, D48) is built and unit-tested, but no eval case yet runs `poc-help` or `queue` on a project fixture and grades the `Phase:` line and the `Next:` it derives. One case per phase (unstarted, shaping, shaped, designed without caps, wired and idle), each on a fixture under `evals/fixtures/wf-project-*`. Done when the cases pass one live run each.
 
-Open the epic first, then each sub-issue with `--parent` through `python3 plugins/spike-loop/scripts/gh_issue.py open --title ... --body-file ... --labels ... --parent <epic>`, or from the GitHub sidebar. Issue 7 is `blocked by` 1, 2 and 3.
+Opened in that order with `python3 plugins/spike-loop/scripts/gh_issue.py open --title ... --body-file ... --labels ... --parent 88` and `blocked-by 95 <n>`. Issue 3's body was opened with the measured figure, 23.3 USD, in place of the "about 27 USD" above.

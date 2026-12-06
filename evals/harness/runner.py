@@ -28,7 +28,8 @@ from .cases import Case
 
 TOKEN_VAR = "SPIKE_EVALS_OAUTH_TOKEN"
 PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "plugins" / "spike-loop"  # the marketplace entry's source (#39)
-PLUGIN_DIRS = (".claude-plugin", "agents", "skills", "commands", "hooks", "assets", "scripts", "constitutions", "architecture")
+PLUGIN_DIRS = (".claude-plugin", "agents", "skills", "commands", "hooks", "assets", "scripts", "constitutions", "architecture",
+               "templates", "runner")
 SNAPSHOT_SKIP = (".git", ".claude", ".venv", "node_modules")  # .claude: runs create it; .venv, node_modules: setup
 BROAD_TOOLS = ("Bash", "WebFetch", "WebSearch")
 # A Bash pattern that starts with one of these runs arbitrary code, whatever follows it.
@@ -320,6 +321,9 @@ def isolated_env(home, token):
         "CLAUDE_CONFIG_DIR": os.path.join(home, "cc"),
         "XDG_CONFIG_HOME": os.path.join(home, "xdg"),
         "TMPDIR": os.path.join(home, "tmp"),
+        # A python3 the session runs from the plugin copy (spec_lint, phase) must not write __pycache__ into it:
+        # the post-run check counts any change to the plugin copy as an invalid run (seen in the #91 live runs).
+        "PYTHONDONTWRITEBYTECODE": "1",
         "CLAUDE_CODE_OAUTH_TOKEN": token,
     }
 

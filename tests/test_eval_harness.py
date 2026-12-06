@@ -254,6 +254,29 @@ class RunnerTests(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(str(cls.tmp), ignore_errors=True)
 
+    def test_fixtures_of_gated_skills_are_wired(self):
+        # `feature` and `epic` stop unless the phase guide says `wired`. A fixture that is not wired makes the case
+        # fail on the guard, not on the skill (seen in the #91 live runs).
+        for path in sorted((EVALS / "cases").glob("*/*.json")):
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if not re.match(r"/spike-loop:(feature|epic)\b", raw["prompt"]):
+                continue
+            done = subprocess.run([sys.executable, str(ROOT / "plugins" / "spike-loop" / "scripts" / "phase.py"), "--root",
+                                   str(EVALS / "fixtures" / raw["fixture"])], capture_output=True, text=True)
+            self.assertEqual(done.stdout.splitlines()[0], "phase: wired", "%s: %s" % (path.name, done.stdout))
+
+    def test_the_plugin_copy_holds_every_plugin_directory(self):
+        # A skill reads ${CLAUDE_PLUGIN_ROOT}/templates/... and runs runner/queue.py: a directory the copy leaves out
+        # makes every case that needs it fail in a way that looks like a skill bug (seen in the #91 live runs).
+        real = {p.name for p in runner.PLUGIN_ROOT.iterdir() if p.is_dir() and p.name != "__pycache__"}
+        self.assertEqual(real - set(runner.PLUGIN_DIRS), set())
+        for name in ("templates", "runner"):
+            self.assertTrue((self.plugin / name).is_dir(), name)
+
+    def test_the_session_does_not_write_bytecode_into_the_plugin_copy(self):
+        env = runner.isolated_env("/home/x", "token")
+        self.assertEqual(env["PYTHONDONTWRITEBYTECODE"], "1")
+
     def run_case(self, prompt, timeout=None, **env):
         case = case_from(prompt)
         if timeout:

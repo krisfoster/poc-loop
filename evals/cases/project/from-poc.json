@@ -46,7 +46,7 @@
       "name": "goals_carry_the_summary",
       "type": "file_regex",
       "path": "spec/PROJECT.md",
-      "pattern": "## Goals\\n(?:(?!## Users).*\\n)*?.*Hexsig",
+      "pattern": "(?si)## Goals\\n(?=(?:(?!## Users).)*?replay)(?=(?:(?!## Users).)*?(?:by|per) source)",
       "count": 1
     },
     {

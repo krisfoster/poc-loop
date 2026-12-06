@@ -25,7 +25,7 @@ These rules hold for every PoC, whatever its language. The language constitution
 
 ## Project rules
 
-Version: 0.2.0 | Ratified: 2026-12-04 | Last updated: 2026-12-04 | Changes: 0.1.0 empty section at project start; 0.2.0 P1.1 and P1.2 from the agreed design
+Version: 1.0.0 | Ratified: 2026-12-04 | Last updated: 2026-12-04 | Changes: 0.1.0 empty section at project start; 0.2.0 P1.1 and P1.2 from the agreed design; 1.0.0 agreed with the design
 
 A rule in this section changes only through an ADR under `spec/adr/`.
 

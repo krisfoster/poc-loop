@@ -14,10 +14,11 @@ Shape: Shape agreed: 2026-12-04 11:00 | Review: 1 findings, highest MINOR
 - tags: not settled; either a `tags` table with a join table or a text array column on `bookmarks`, decided in the tags epic
 
 ## Interfaces
-- `POST /api/bookmarks` with `{url, title}`: 201 with the bookmark, 409 when the url exists
-- `GET /api/bookmarks`: 200 with the list, newest first; `?tag={name}` filters by tag once tags exist
+- `POST /api/bookmarks` with `{url, title, created_by}`: `created_by` is optional; 201 with the bookmark, 409 when the url exists
+- `GET /api/bookmarks?limit={n}&offset={m}`: 200 with the list, newest first; `limit` defaults to 20 and is at most 100, `offset` defaults to 0; `?tag={name}` filters by tag once tags exist
 - `DELETE /api/bookmarks/{id}`: 204, 404 when unknown
-- `GET /`: the list page; `GET /new`: the save form
+- `GET /`: the list page, with the same `limit` and `offset`; `GET /new`: the save form
+- `POST /new`: the form's post, with the fields `url`, `title` and an optional `created_by`; it saves through the same code as `POST /api/bookmarks`, answers 303 to `GET /` on success, and shows the form again with a message on a 409
 
 ## Run setup
 - Compose: `app` on port 8000 and `postgres` with a healthcheck, `app` starting after it is healthy
@@ -28,6 +29,7 @@ Shape: Shape agreed: 2026-12-04 11:00 | Review: 1 findings, highest MINOR
 1. One repository module for SQL: the routes stay thin and the store is tested on its own. Alternatives considered: an ORM, more than the project needs.
 2. Server-rendered pages over a single-page app: a list and a form need no client state. Alternatives considered: React, ruled out by the Shape.
 3. The url is unique: a second save of the same link is a 409, not a duplicate. Alternatives considered: allow duplicates per member, confusing in a shared list.
+4. `created_by` is a free-text name the member types in the form, stored as given and empty when left blank: the project has no login yet. Alternatives considered: sessions and accounts, a later epic.
 
 ## Risks and how to test them
 1. Two members save the same url at once: `verify.sh` posts the same url twice and expects one 201 and one 409.

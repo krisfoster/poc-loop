@@ -31,9 +31,9 @@ This command never reads, prints, logs or stores a token value. The person creat
 
 2. **The token, created by the person.** Print these permissions for a fine-grained personal access token scoped to this one repository: Issues read and write, Pull requests read and write, Contents read and write, Metadata read, Dependabot alerts read. Print the creation page `https://github.com/settings/personal-access-tokens/new` and ask the person to create the token there and copy it. Then print one shell line for the person to run in their own terminal, exactly this, with `<vault>` replaced by the vault they name (ask once, default `Private`) and `<item>` by `spike-loop-<owner>-<name>`:
 
-   `printf 'Paste the token: ' && read -rs SPIKE_TOKEN && echo && printf '%s' "$SPIKE_TOKEN" | op item create --category "API Credential" --title "<item>" --vault "<vault>" 'credential[password]=-' >/dev/null && unset SPIKE_TOKEN && echo stored`
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/store_token.py" "<vault>" "<item>"`
 
-   Say that the token is read without echo, piped into 1Password and never written to disk or shown, and wait for the person to say it is stored. Do not run the line yourself and do not ask for the token.
+   Say that the script asks for the token without echo, refuses an empty one, and gives it to 1Password as an item template on stdin, so it is never in an argument, a file or the output; that it prints `stored: op://<vault>/<item>/credential` on success; and that it must be run in the person's own terminal, not with `!` in this session (there is no terminal to read the token from). Wait for the person to say it is stored. If it printed `not stored`, say why from its line and print the command again. Do not run the line yourself and do not ask for the token.
 
 3. **The reference.** Write `SPIKE_GH_TOKEN=op://<vault>/<item>/credential` into `<root>/.env` with Edit (create the file from `.env.example` when there is one, else with that single line), replacing an existing `SPIKE_GH_TOKEN=` line. Add `SPIKE_GH_TOKEN=` to `.env.example` if that file exists and lacks it. Never print the file.
 

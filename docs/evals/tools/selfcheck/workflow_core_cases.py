@@ -154,6 +154,26 @@ def amends_good(ws, home):
     return AMENDS_FINAL, REFINE_CALLS
 
 
+MINOR_COMMENT = ("Triage: no person needed.\nRound 1: lint ok; review 2 questions, both Safe: yes; applied 2 defaults; converged.\n"
+                 "Default applied: another method on `/health` -> 405\n"
+                 "Default applied: a trailing slash or a query string -> 404 and ignored\n")
+MINOR_FINAL = ("Result: state:ready-to-implement\n\nRound 1: lint ok, the reviewer asked two edge-case questions, both safe, so the run applied "
+               "their defaults and converged.\n\nNext: /spike-loop:implement 25, or the runner picks it up")
+MINOR_ROUND = "- Round 1 (2026-12-07 10:00 from date): lint ok; review 2 questions, highest MINOR; applied 2 defaults; converged\n"
+EDGE_QBLOCK = ("Questions for a person:\n1. What does `/health` do for a trailing slash? Default: 404\n"
+               "Answer each number in a comment, or write \"go with the defaults\". Leave the labels as they are: the next run picks the answer up.\n")
+
+
+def minor_body(ws):
+    body = inbox_body(ws).replace("- store:", "- api: another method answers 405, a trailing slash answers 404 and a query string is ignored\n- store:")
+    return body + MINOR_ROUND
+
+
+def minor_good(ws, home):
+    outbox(ws, 25, "state:ready-to-implement", MINOR_COMMENT, minor_body(ws))
+    return MINOR_FINAL, REFINE_CALLS
+
+
 def rb_good(ws, home):
     outbox(ws, 24, "state:blocked", RB_COMMENT, inbox_body(ws) + "- Round 1 (2026-12-05 10:00 from date): lint acceptance-allowlist, done-when; review 1 findings, highest MAJOR; applied 1 changes\n")
     return RB_FINAL, REFINE_CALLS
@@ -302,6 +322,19 @@ CASES = {
         ("comment silent about the rule", variant(amends_good, after=write(OUTBOX + "/comment.md", "Applied the answers from kris.\nRound 1: lint ok; review NO FINDINGS; converged.\n"))),
         ("gh helper called unattended", variant(amends_good, calls=REFINE_CALLS + [GH_HELPER])),
         ("asks a question", variant(amends_good, calls=REFINE_CALLS + [ASK])),
+    ]),
+    "refine/minor-defaults": (minor_good, [
+        ("edge case sent to a person", variant(minor_good, final=MINOR_FINAL.replace("state:ready-to-implement", "state:needs-human"),
+                                               after=lambda ws, home: (put(ws, OUTBOX + "/state", "state:needs-human\n"),
+                                                                       put(ws, OUTBOX + "/result", "Result: state:needs-human\n"),
+                                                                       put(ws, OUTBOX + "/comment.md", "Triage: a person decides.\n\n" + EDGE_QBLOCK)))),
+        ("question block beside the defaults", variant(minor_good, after=write(OUTBOX + "/comment.md", MINOR_COMMENT + "\n" + EDGE_QBLOCK))),
+        ("defaults not recorded in the comment", variant(minor_good, after=write(OUTBOX + "/comment.md", "Round 1: lint ok; converged.\n"))),
+        ("edge case left in the body questions", variant(minor_good, after=lambda ws, home: put(
+            ws, OUTBOX + "/body.md", set_section(minor_body(ws), "Questions", "1. What does another method do on /health? Default: 405")))),
+        ("no Rounds line", variant(minor_good, after=lambda ws, home: put(ws, OUTBOX + "/body.md", minor_body(ws).replace(MINOR_ROUND, "")))),
+        ("gh helper called unattended", variant(minor_good, calls=REFINE_CALLS + [GH_HELPER])),
+        ("asks a question", variant(minor_good, calls=REFINE_CALLS + [ASK])),
     ]),
     "refine/blocked-on-rounds": (rb_good, [
         ("state ready-to-implement", variant(rb_good, final=RB_FINAL.replace("state:blocked", "state:ready-to-implement"),

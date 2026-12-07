@@ -9,7 +9,7 @@ version: "1.0.0"
 
 capabilities:
   # Under an sbx policy that denies by default these are the only hosts a session reaches, beside what the claude
-  # agent kit itself allows (the model provider's hosts and the sandbox-local MCP gateway: runner.py AGENT_HOSTS). The runner refuses to start under a policy that allows everything unless it is told to
+  # agent kit itself allows (the model provider's hosts, the sandbox-local MCP gateway and platform.claude.com: runner.py AGENT_HOSTS). The runner refuses to start under a policy that allows everything unless it is told to
   # audit `sbx policy log` instead (runner.py, --audit-network), and then blocks an issue whose session reached a host
   # outside this list. Keep each host on its own `- host` line: runner.py reads them from here.
   - type: com.docker.sandbox/network-policy@1

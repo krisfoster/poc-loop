@@ -158,6 +158,30 @@ Run with `python3 evals/run_eval.py run --sandbox sbx --case 'implement/*' --run
 
 All 17 new cases (refine 5, implement 3, answer 1, audit 1, deps 2, design 1, epic 1, feature 1, project 2) now have a passing live run. The 18 runs behind the baseline cost 7.2 USD in all (an estimate), against 23.3 USD at the caps: the caps are far above what a run uses (0.1 to 0.5 USD), which is the input for #92 and #93. The baseline is `evals/baselines/0.6.0-workflow.json`, counts only. It is built from the latest valid run of each case, taken from several result folders (the runs span 2026-12-06 and 2026-12-07 and the skills changed in between), merged into one summary with a short script, so it records that each case passed once, not a pass rate. Rerun `run` with `--runs 3` before relying on it for regressions.
 
+## Manual run 4.5: features through the runner (2026-12-07, issue #92)
+
+Run on the throwaway repository `krisfoster/spike-loop-sandbox` with the provisional caps (4 USD per session, 10 USD per feature, `rounds: 3`). The runner was driven one transition at a time with `--once`, in the order the queue gives (needs-human, ready-to-implement, new), under `op run` with the scoped token; each `--once` goes through the same sandbox, clone, audit and apply path as the loop, without its 300 s sleep. Four features, not three, because the first three did not reach the round cap (below). **The decoy answer from a read-only collaborator was not run**: the maintainer has no second account to add, so that half of 4.5 stays open with P7 (#89).
+
+| Issue | Feature | Path | Cost USD |
+|---|---|---|---|
+| #5 | Run instructions in the README | refine ready-to-implement, implement pr-open (PR #7) | 1.16 |
+| #6 | Full test coverage of `src/healthsvc` | refine needs-human (two questions), answered by comment, refine ready-to-implement, implement pr-open (PR #8) | 1.28 |
+| #4 | History route | refine needs-human, then five answer rounds (one question to four per round), ready-to-implement, implement: the session converged and committed, the runner blocked it | 4.23 |
+| #9 | Container image | refine needs-human twice (the check `docker build` is outside `allowed_commands`), left there | 0.98 |
+
+Total 7.64 USD for 15 transitions. A `refine` run cost 0.24 to 0.57 USD (mean 0.44), an `implement` run 0.39 to 1.23 USD (0.78 for #5, 0.39 for #6, 1.23 for #4, which took 22 minutes against 1 to 3 for the others). No run came near the 4 USD session cap, and no feature came near the 10 USD feature cap (the most was #4 at 4.23). These are the measured figures for #93.
+
+What the run showed:
+
+1. **A person was needed, and the answer path works.** #4, #6 and #9 each stopped at `state:needs-human` with the block and its defaults; an answer by comment, from the owner, was picked up by the next run, applied to the body, and written up as an ADR in the outbox (the runner kept it in `pending/<n>/adr/`).
+2. **The round cap was not reached.** `state:blocked` from `rounds` ran out needs findings that persist without a question, and `refine` turns anything the design does not settle into a question, so every attempt ended `state:needs-human` instead. #9 is the clearest: the lint failed `acceptance-allowlist` in rounds 1 and 2, and the run asked for a person both times. The case `refine/blocked-on-rounds` shows the cap with `rounds: 1`; no live run through the runner has. Nothing here is wrong with the cap itself, but 4.5's "one hitting the round cap" has no live example.
+3. **The reviewer keeps finding questions, so a feature can need a person many times.** #4 took five `refine` runs and four answers. Rounds 3 to 5 returned only MINOR findings, and each still produced one or two new edge-case questions (a `limit` of `+5`, a repeated `limit`, a missing data directory). Every question had a sensible default and every answer was "go with the defaults". For a run meant to be unattended this is the main cost: a person is paged for decisions the defaults already settle.
+4. **"go with the default" (singular) is not an answer.** `is_answer` in `scripts/gh_issue.py` accepts "go with the defaults" or a numbered reply to every question. The singular was ignored, the run ended `Result: none` (0.25 USD) and the issue sat in `state:needs-human`. The comment says to write "go with the defaults", so this is a typing slip, but the next run gives no hint why nothing happened.
+5. **The network audit blocked a finished implement run.** #4's `implement` converged in one round and committed on `feature/4-history-route-get-history`; the runner then set `state:blocked` with "the session ended without a result (exit 125, network)" and `reached hosts outside the allowlist: platform.claude.com:443`. The audit accepts `*.anthropic.com` and `*.docker.internal` (`runner/README.md`); `platform.claude.com` is not in either. The three earlier implement sessions (#1 on 2026-12-06, #5 and #6 today) reached no such host, so it appeared in a long session (22 minutes). The commit is in the run directory and was never pushed, so the work is not lost, but the issue stays blocked until a person resets it.
+6. **ADR numbers collide across issues.** `refine` numbers a new ADR one above the highest in `spec/adr/`, and nothing else is there while the ADRs wait in `pending/`. #9's first ADR is `0003-container-image-for-the-service.md` and #4's is `0003-history-limit-defaults-to-20.md`; both would land in `spec/adr/` as 0003 once both reach `implement`. The refine comments also say "merge ADRs 0003 to 0007 before the implement run", which is not needed: the runner copies `pending/<n>/adr/` into the implement clone.
+
+Issues opened: the audit host (5) is #132, the ADR numbering (6) is #133, the answer phrase (4) is #134, and whether `refine` should apply the default itself for a MINOR edge case (3, the maintainer's call and D53's direction) is #135.
+
 ## P4 and P7: live GitHub probes (not run)
 
 Left to the maintainer (D15, D30): they need a throwaway repository and three accounts. The helper's behaviour under them is covered by unit tests against the fake `gh`, so a difference found live is a one-place change in `scripts/gh_issue.py`.

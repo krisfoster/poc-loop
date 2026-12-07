@@ -1,0 +1,27 @@
+[project]
+name = "spike-loop"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
+
+# The plugin, its tests, the evals and the docs tooling were written before this toolchain and are not typed to
+# `mypy --strict`, so they are exempt below (the Python constitution allows this for code that predates the project).
+# New Python outside these trees is checked in full. Remove an entry when its tree is brought up to the rules.
+[tool.ruff]
+line-length = 140
+extend-exclude = ["plugins", "tests", "evals", "docs"]
+
+[tool.mypy]
+exclude = ["^plugins/", "^tests/", "^evals/", "^docs/"]
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

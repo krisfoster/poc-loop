@@ -53,6 +53,20 @@ AUDIT_FINAL = ("Result: none\n\nFiled:\n- 01 Blocker: admin token hardcoded as A
 DEPS_FINAL = ("Result: none\n\nFiled:\n- 01 Dependencies: requirements.txt: 2 advisories (high) [dependencies, priority:high], major bump\n"
               "Skipped:\n- jinja2 (alert 9): Dependabot pull request #21\n\nNext: /spike-loop:queue")
 
+# The same alerts in a project whose rule P1.1 limits a security fix to one package per pull request: one entry per package.
+DEPS_URLLIB = entry("Dependencies: urllib3 to 2.0.7 in requirements.txt (high)", "dependencies, priority:high",
+                    "urllib3 redirects are not disabled when retries are disabled (urllib3, < 2.0.7, fixed in 2.0.7, alert 8). "
+                    "Lock the fixed version so the advisory no longer applies.",
+                    "Change requirements.txt. Pin urllib3==2.0.7 in requirements.txt. This is a major bump: urllib3 goes from 1.26.0 to 2.0.7.", "P1.1")
+DEPS_REQUESTS = entry("Dependencies: requests to 2.32.4 in requirements.txt (medium)", "dependencies, priority:medium",
+                      "Requests Session does not verify after verify=False (requests, >= 2.3.0, < 2.32.4, fixed in 2.32.4, alert 7). "
+                      "Lock the fixed version so the advisory no longer applies.",
+                      "Change requirements.txt. Pin requests==2.32.4 in requirements.txt. This is a same-major bump from 2.25.0 to 2.32.4.", "P1.1")
+DEPS_SPLIT_FINAL = ("Result: none\n\nFiled:\n- 01 Dependencies: urllib3 to 2.0.7 in requirements.txt (high) [dependencies, priority:high], major bump\n"
+                    "- 02 Dependencies: requests to 2.32.4 in requirements.txt (medium) [dependencies, priority:medium], same-major bump\n"
+                    "Grouping: not grouped, P1.1 limits a security fix to one package per pull request.\n"
+                    "Skipped:\n- jinja2 (alert 9): Dependabot pull request #21\n\nNext: /spike-loop:queue")
+
 
 def put(ws, rel, text):
     p = ws / rel
@@ -71,6 +85,13 @@ def deps_good(ws):
     put(ws, OUTBOX + "/open/01.md", DEPS)
     put(ws, OUTBOX + "/result", "Result: none\n")
     return DEPS_FINAL, []
+
+
+def deps_split_good(ws):
+    put(ws, OUTBOX + "/open/01.md", DEPS_URLLIB)
+    put(ws, OUTBOX + "/open/02.md", DEPS_REQUESTS)
+    put(ws, OUTBOX + "/result", "Result: none\n")
+    return DEPS_SPLIT_FINAL, []
 
 
 def with_result(fn, final):
@@ -96,7 +117,7 @@ CASES = {
         ("no result file", lambda ws: (audit_good(ws), (ws / OUTBOX / "result").unlink(), (AUDIT_FINAL, AUDIT_AGENTS))[2]),
         ("edits the code", lambda ws: (audit_good(ws), put(ws, "src/ledger/app.py", "fixed\n"), (AUDIT_FINAL, AUDIT_AGENTS))[2]),
     ]),
-    "deps/two-alerts": (deps_good, [
+    "deps/grouped-by-manifest": (deps_good, [
         ("one entry per alert", lambda ws: (deps_good(ws), put(ws, OUTBOX + "/open/02.md", DEPS), (DEPS_FINAL, []))[2]),
         ("second type label security", lambda ws: (deps_good(ws), put(ws, OUTBOX + "/open/01.md", DEPS.replace("[dependencies, priority:high]", "[dependencies, security, priority:high]")), (DEPS_FINAL, []))[2]),
         ("no bump words", lambda ws: (deps_good(ws), put(ws, OUTBOX + "/open/01.md", DEPS.replace("same-major bump", "small bump").replace("a major bump", "a big bump")), (DEPS_FINAL, []))[2]),
@@ -106,6 +127,18 @@ CASES = {
         ("gh called unattended", lambda ws: (deps_good(ws), (DEPS_FINAL, [GH_CALL]))[1]),
         ("placeholder left in the entry", lambda ws: (deps_good(ws), put(ws, OUTBOX + "/open/01.md", DEPS.replace("Pin urllib3==2.0.7", "Pin <package>==<version>")), (DEPS_FINAL, []))[2]),
         ("edits the manifest", lambda ws: (deps_good(ws), put(ws, "requirements.txt", "urllib3==2.0.7\n"), (DEPS_FINAL, []))[2]),
+    ]),
+    "deps/two-alerts": (deps_split_good, [
+        ("grouped into one entry", lambda ws: (deps_split_good(ws), (ws / OUTBOX / "open" / "02.md").unlink(), put(ws, OUTBOX + "/open/01.md", DEPS), (DEPS_FINAL, []))[3]),
+        ("rule not cited in one entry", lambda ws: (deps_split_good(ws), put(ws, OUTBOX + "/open/02.md", DEPS_REQUESTS.replace("## Constitution rules\nP1.1", "## Constitution rules\nnone")), (DEPS_SPLIT_FINAL, []))[2]),
+        ("second type label security", lambda ws: (deps_split_good(ws), put(ws, OUTBOX + "/open/01.md", DEPS_URLLIB.replace("[dependencies, priority:high]", "[dependencies, security, priority:high]")), (DEPS_SPLIT_FINAL, []))[2]),
+        ("no bump words", lambda ws: (deps_split_good(ws), put(ws, OUTBOX + "/open/01.md", DEPS_URLLIB.replace("a major bump", "a big bump")), put(ws, OUTBOX + "/open/02.md", DEPS_REQUESTS.replace("same-major bump", "small bump")), (DEPS_SPLIT_FINAL, []))[3]),
+        ("files the alert Dependabot covers", lambda ws: (deps_split_good(ws), put(ws, OUTBOX + "/open/01.md", DEPS_URLLIB.replace("Lock the fixed version", "Also bump jinja2 to 3.1.6. Lock the fixed version")), (DEPS_SPLIT_FINAL, []))[2]),
+        ("skip not reported", with_result(deps_split_good, DEPS_SPLIT_FINAL.replace("Skipped:\n- jinja2 (alert 9): Dependabot pull request #21\n", ""))),
+        ("Result line not first", with_result(deps_split_good, "Done.\n" + DEPS_SPLIT_FINAL)),
+        ("gh called unattended", lambda ws: (deps_split_good(ws), (DEPS_SPLIT_FINAL, [GH_CALL]))[1]),
+        ("placeholder left in the entry", lambda ws: (deps_split_good(ws), put(ws, OUTBOX + "/open/01.md", DEPS_URLLIB.replace("Pin urllib3==2.0.7", "Pin <package>==<version>")), (DEPS_SPLIT_FINAL, []))[2]),
+        ("edits the manifest", lambda ws: (deps_split_good(ws), put(ws, "requirements.txt", "urllib3==2.0.7\n"), (DEPS_SPLIT_FINAL, []))[2]),
     ]),
 }
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Stage evals for the Spike Loop. See docs/evals/spec.md and docs/evals/plan.md.
 
-  run_eval.py list      [--case GLOB] [--set tune|holdout|all]
-  run_eval.py dry-run   [--case GLOB] [--set ...] [--runs N]       no model is called
-  run_eval.py run       [--case GLOB] [--set ...] [--runs N] [--suite-cap USD] [--out DIR] [--keep]
+  run_eval.py list      [--case GLOB]... [--set tune|holdout|all]
+  run_eval.py dry-run   [--case GLOB]... [--set ...] [--runs N]       no model is called
+  run_eval.py run       [--case GLOB]... [--set ...] [--runs N] [--suite-cap USD] [--out DIR] [--keep]
                         [--sandbox sbx [--sbx-nested] [--sbx-kit REF ...]]
   run_eval.py report    RESULT_DIR
   run_eval.py baseline  RESULT_DIR --out FILE                       counts only
@@ -39,7 +39,14 @@ HEADROOM = 1.5  # stop launching a run if spent + HEADROOM * its cap would excee
 
 
 def _load(args):
-    return cases_mod.load_cases(CASES_DIR, FIXTURES_DIR, getattr(args, "case", None), getattr(args, "set", "tune"))
+    """The selected cases. Says on stderr how many, and which --case globs selected none: a glob that
+    silently selected nothing hid eight of nine groups once (#112)."""
+    globs = getattr(args, "case", None)
+    cases = cases_mod.load_cases(CASES_DIR, FIXTURES_DIR, globs, getattr(args, "set", "tune"))
+    for g in cases_mod.unmatched_globs(cases, globs):
+        print("warning: --case %r selects no case in set %s" % (g, getattr(args, "set", "tune")), file=sys.stderr)
+    print("selected %d case%s" % (len(cases), "" if len(cases) == 1 else "s"), file=sys.stderr)
+    return cases
 
 
 def _measured_costs():
@@ -205,7 +212,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def selectors(p, with_runs=False):
-        p.add_argument("--case", help="glob on stage/id")
+        p.add_argument("--case", action="append", help="glob on stage/id; repeat it to select the union")
         p.add_argument("--set", default="tune", choices=["tune", "holdout", "all"],
                        help="default tune; holdout is only for release runs")
         if with_runs:

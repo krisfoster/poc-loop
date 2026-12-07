@@ -852,6 +852,49 @@ class RunnerTests(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_GIT, "git is needed")
 class CliTests(unittest.TestCase):
+    def listed(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = run_eval.main(["list"] + list(argv))
+        return code, [ln.split()[0] for ln in out.getvalue().splitlines() if ln.strip()], err.getvalue()
+
+    def test_repeated_case_globs_select_the_union(self):
+        # One --case kept only the last glob and a run of nine groups ran one case, with exit 0 (#112).
+        _, first, _ = self.listed("--case", "refine/*")
+        _, second, _ = self.listed("--case", "deps/*")
+        code, both, err = self.listed("--case", "refine/*", "--case", "deps/*")
+        self.assertEqual(code, 0)
+        self.assertTrue(first and second)
+        self.assertEqual(sorted(both), sorted(set(first) | set(second)))
+        self.assertIn("selected %d cases" % len(both), err)
+        self.assertNotIn("warning", err)
+
+    def test_a_glob_that_selects_nothing_is_named(self):
+        code, names, err = self.listed("--case", "deps/*", "--case", "nonesuch/*")
+        self.assertEqual(code, 0)
+        self.assertTrue(all(n.startswith("deps/") for n in names))
+        self.assertIn("warning: --case 'nonesuch/*' selects no case", err)
+        self.assertNotIn("'deps/*'", err)
+
+    def test_one_case_glob_and_no_glob_still_work(self):
+        _, one, err = self.listed("--case", "poc-log/basic")
+        self.assertEqual(one, ["poc-log/basic"])
+        self.assertIn("selected 1 case\n", err)
+        _, everything, _ = self.listed()
+        self.assertGreater(len(everything), len(one))
+
+    def test_dry_run_and_run_report_the_selection_too(self):
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            run_eval.main(["dry-run", "--case", "poc-log/basic", "--case", "nonesuch/*"])
+        self.assertIn("selected 1 case", err.getvalue())
+        self.assertIn("'nonesuch/*' selects no case", err.getvalue())
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = run_eval.main(["run", "--case", "nonesuch/*"])
+        self.assertEqual(code, 2)
+        self.assertIn("no cases selected", err.getvalue())
+
     def test_dry_run_calls_nothing(self):
         boom = mock.Mock(side_effect=AssertionError("dry-run must not touch the network or start processes"))
         buf = io.StringIO()

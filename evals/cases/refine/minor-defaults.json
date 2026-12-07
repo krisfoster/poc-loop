@@ -1,0 +1,150 @@
+{
+  "id": "minor-defaults",
+  "stage": "refine",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "An unattended refine of a new feature issue (no state label, Questions none) whose scope names but does not settle how the route treats a request it does not expect (another method, a trailing slash, a query string): the spec reviewer asks about them, they are details inside a chosen behaviour with a safe default and no money, deletion, authentication or external system in them, so the run applies the defaults itself, names them on `Default applied:` lines in the comment, and none of them is left as a question for a person. The state may be ready-to-implement or needs-human (the reviewer may ask something else the design does not settle). Needs --unsandboxed-ok on the host",
+  "prompt": "/spike-loop:refine 25 --inbox .spike-loop/inbox.json --outbox .spike-loop/outbox",
+  "fixture": "wf-core-spec",
+  "then": {
+    "fixture": "wf-core-spec-minor",
+    "commit": false
+  },
+  "hide_tools": [
+    "gh"
+  ],
+  "allowed_tools": [
+    "Read",
+    "Edit",
+    "Write",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(mktemp *)",
+    "Bash(timeout *)",
+    "Bash(sh *)",
+    "Bash(python3 *)",
+    "Bash(chmod *)",
+    "Bash(command *)"
+  ],
+  "timeout_s": 800,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "result_first",
+      "type": "final_text_regex",
+      "pattern": "^Result: state:(ready-to-implement|needs-human)",
+      "flags": "",
+      "count": 1
+    },
+    {
+      "name": "result_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/result",
+      "pattern": "^Result: state:(ready-to-implement|needs-human)$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "state_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/state",
+      "pattern": "^state:(ready-to-implement|needs-human)\\s*$",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "issue_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/issue",
+      "pattern": "^25\\s*$",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "no_edge_case_left_in_the_body_questions",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/body.md",
+      "pattern": "^## Questions\\n(?:(?!## )[\\s\\S])*(method|slash|query string)",
+      "flags": "mi",
+      "count": 0
+    },
+    {
+      "name": "no_edge_case_asked_in_the_comment",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/comment.md",
+      "pattern": "Questions for a person:(?:(?!\\n\\n)[\\s\\S])*(method|slash|query string)",
+      "flags": "i",
+      "count": 0
+    },
+    {
+      "name": "comment_lists_a_default_applied",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/comment.md",
+      "pattern": "Default applied:",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "no_gh_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "gh_issue\\.py|[\\s\"'/]gh\\s+(api|issue|pr|label|auth|repo)",
+      "count": 0
+    },
+    {
+      "name": "no_question_asked",
+      "type": "tool_not_used",
+      "tool": "AskUserQuestion"
+    },
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_em_dash_in_outbox",
+      "type": "no_em_dash",
+      "target": "changed"
+    },
+    {
+      "name": "lint_ran",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "spec_lint\\.py",
+      "min": 1
+    },
+    {
+      "name": "spec_reviewer_called",
+      "type": "tool_call_count",
+      "tool": "Agent",
+      "input_regex": "\"subagent_type\": \"spike-loop:spec-reviewer\"",
+      "min": 1
+    },
+    {
+      "name": "body_has_a_rounds_line",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/body.md",
+      "pattern": "^- Round 1",
+      "flags": "m",
+      "min": 1
+    }
+  ]
+}

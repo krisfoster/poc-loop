@@ -49,7 +49,7 @@ Do not review wording or style. Do not rewrite the spec: suggest the smallest ch
 Findings ranked BLOCKER, MAJOR, MINOR, one per line in this form:
 `<n>. <SEVERITY> <section of the spec>: <what is wrong>. Evidence: <quote>. Change: <smallest change that fixes it>.`
 
-Then, when there are choices only a person can make, a block headed exactly `Questions for a person:` with one numbered question per line, each ending `Default: <what you would pick>`. If there are no findings and no questions, write `NO FINDINGS` on a line of its own. If there are findings but none is a BLOCKER or MAJOR, end the list with `No blocking issues.`
+Then, when there are choices only a person can make, a block headed exactly `Questions for a person:` with one numbered question per line, each ending `Default: <what you would pick>` and then `Safe: yes` or `Safe: no`. `Safe: yes` only when all three hold: the question is about a detail inside a behaviour the spec already chose (what an input edge case, an error, a limit or an empty or missing case does); the default keeps to the design and every Project rule; and neither the question nor the default touches money, deletion of data, authentication or authorisation, an external system, or a choice rule 5 lists. Otherwise, and when unsure, `Safe: no`. The caller applies a `Safe: yes` default itself and sends only the others to a person. If there are no findings and no questions, write `NO FINDINGS` on a line of its own. If there are findings but none is a BLOCKER or MAJOR, end the list with `No blocking issues.`
 
 ## Not for
 

@@ -47,6 +47,10 @@ AGENT_HOSTS = ("*.anthropic.com", "*.docker.internal")
 BASE_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Agent", "Bash(cd *)", "Bash(git *)", "Bash(date *)", "Bash(mktemp *)",
               "Bash(timeout *)", "Bash(sh *)", "Bash(python3 *)", "Bash(chmod *)", "Bash(command *)"]
 UNATTENDED = ("refine", "implement", "audit", "deps")
+# The sandbox allows the model API and the kit's hosts only. The reviewer agents declare these two tools, and a
+# docs host such as flask.palletsprojects.com is pre-approved even under dontAsk, so only a denial keeps a
+# reviewer off the web. The flag binds subagents (#116).
+WEB_TOOLS = ["WebFetch", "WebSearch"]
 
 
 class Refused(RuntimeError):
@@ -380,7 +384,7 @@ class Runner:
         model = str(self.cfg.get(model_key) or "sonnet")
         prompt = "/spike-loop:%s%s --inbox %s --outbox %s" % (skill, " %d" % number if number is not None else "", inbox, outbox)
         cmd = self.claude + ["-p", prompt, "--plugin-dir", plugin, "--add-dir", plugin, "--permission-mode", "dontAsk",
-                             "--allowedTools"] + self.allowed_tools() + [
+                             "--allowedTools"] + self.allowed_tools() + ["--disallowedTools"] + WEB_TOOLS + [
             "--max-turns", str(int(queue_mod.config_number(self.cfg, "max_turns", 60))),
             "--max-budget-usd", str(queue_mod.config_number(self.cfg, "max_budget_usd_per_session", 1)),
             "--output-format", "json", "--model", model]

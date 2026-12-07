@@ -31,6 +31,10 @@ From cron or a Pane loop, start it every few minutes with the same command: a se
 
 One JSON object per line: `{"kind": "run", "at": ..., "issue": 12, "skill": "implement", "cost": 1.23, "result": "Result: state:pr-open", "ok": true, "run_dir": null}`. A `cost` of `null` means the session left no cost figure (a timeout or a crash); the budget check counts it as the session cap. A `{"kind": "reset", "issue": 12}` line is written when a person has moved an issue out of `state:blocked`: the feature's spend is summed from the last reset.
 
+## The web
+
+A session has no web. The runner starts every session with `--disallowedTools WebFetch WebSearch`, so the reviewer agents (`reviewer`, `security-reviewer`, `design-reviewer`), which declare those tools for use at a desk, cannot fetch a page in the sandbox. The flag binds subagents, not only the session itself, and it is needed even under `--permission-mode dontAsk`: a documentation host such as `flask.palletsprojects.com` is pre-approved for `WebFetch`, so without the denial a reviewer's fetch succeeded and the network audit counted it as a breach (#116, probed on 2026-12-07). A reviewer that wanted a docs page checks the claim against the code instead, or says it could not check it. The sandbox's allowlist is still the model API and the kit's hosts, so a host the allowlist does not name is blocked or flagged even if a tool somehow reached it.
+
 ## When an issue is blocked
 
 The last comment on the issue says why: the rounds ran out, no progress, a cap, a timeout, a refused call, an untrusted edit, a stale claim, a rejected pull request, or a runner failure. Fix the cause (edit the spec, fix the code on the `feature/<n>-<slug>` branch, raise a cap through a merge), then remove `state:blocked` and set the state to resume from (`state:refining` or `state:ready-to-implement`). The runner writes a `reset` line and picks it up on its next pass. Never set `in-progress` by hand; if a run died, the runner releases the claim after `stale_claim_hours`.

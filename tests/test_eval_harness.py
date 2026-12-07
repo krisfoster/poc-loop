@@ -621,6 +621,31 @@ class RunnerTests(unittest.TestCase):
         self.assertNotIn("--allowedTools", argv)
         self.assertEqual(argv[argv.index("--output-format") + 1], "stream-json")
 
+    def session_argv(self, allowed_tools):
+        case = case_from("MODE:ok")
+        case.allowed_tools = allowed_tools
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(out), True)
+        r = runner.run_once(case, 1, ROOT, self.plugin, "dummy-token", out, EVALS / "fixtures",
+                            claude_cmd=(sys.executable, str(FAKE)), keep=True)
+        argv = json.loads((Path(r["workspace_kept"]) / "ws" / "seen.json").read_text())["argv"]
+        shutil.rmtree(r["workspace_kept"], ignore_errors=True)
+        return argv
+
+    def test_a_case_without_a_web_grant_has_no_web(self):
+        # Like the runner (#116): a reviewer subagent fetched a docs page, which needs no grant on a
+        # pre-approved host, and the network audit counted it as a breach.
+        argv = self.session_argv(["Read", "Bash(git *)"])
+        i = argv.index("--disallowedTools")
+        self.assertEqual(argv[i + 1:i + 3], ["WebFetch", "WebSearch"])
+
+    def test_a_web_grant_lifts_only_that_tool(self):
+        argv = self.session_argv(["Read", "WebFetch(domain:example.com)"])
+        i = argv.index("--disallowedTools")
+        self.assertEqual(argv[i + 1], "WebSearch")
+        self.assertNotIn("WebFetch", argv[i + 1:i + 2])
+        self.assertNotIn("--disallowedTools", self.session_argv(["WebFetch", "WebSearch"]))
+
     def cold_case(self, first_prompt="MODE:remember first", first_graders=None, between=None, **first):
         raw = dict(GOOD, prompt="MODE:ok second", first_session=dict(
             {"prompt": first_prompt, "allowed_tools": ["Bash(date *)"],

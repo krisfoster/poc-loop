@@ -231,6 +231,18 @@ def _check_graders(path, key, specs, errors):
                 errors.append("%s: field '%s': %s" % (path, where, msg))
 
 
+def case_globs(name_glob):
+    """The globs on stage/id that --case gave: none, one string, or a list of them."""
+    if not name_glob:
+        return []
+    return [name_glob] if isinstance(name_glob, str) else list(name_glob)
+
+
+def unmatched_globs(selected, name_glob):
+    """The globs that select none of these cases, so a typo or a retired case is not silently dropped."""
+    return [g for g in case_globs(name_glob) if not any(fnmatch.fnmatch(c.name, g) for c in selected)]
+
+
 def load_cases(cases_dir, fixtures_dir=None, name_glob=None, set_filter=None):
     cases = []  # type: List[Case]
     errors = []  # type: List[str]
@@ -251,8 +263,9 @@ def load_cases(cases_dir, fixtures_dir=None, name_glob=None, set_filter=None):
         seen[c.name] = c.source
     if errors:
         raise CaseError("\n".join(errors))
-    if name_glob:
-        cases = [c for c in cases if fnmatch.fnmatch(c.name, name_glob)]
+    globs = case_globs(name_glob)
+    if globs:
+        cases = [c for c in cases if any(fnmatch.fnmatch(c.name, g) for g in globs)]
     if set_filter and set_filter != "all":
         cases = [c for c in cases if c.set == set_filter]
     return cases

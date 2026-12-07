@@ -40,10 +40,12 @@ PROXY_VARS = ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy", "NO_PROX
               "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE")
 CANARY_HOST = "spike-loop-canary.invalid"
 KIT = os.path.join(HERE, "spike-loop-session")
-# Hosts the claude agent kit reaches on its own account (the model provider, and the sandbox-local MCP gateway), which
-# a default-deny policy allows through the agent kit's own rules. The network audit accepts them beside the kit's
-# allowlist; P6 on 2026-12-06 saw mcp-proxy.anthropic.com and mcp-gateway.docker.internal (findings.md).
-AGENT_HOSTS = ("*.anthropic.com", "*.docker.internal")
+# Hosts the claude agent kit reaches on its own account (the model provider, the sandbox-local MCP gateway and the
+# provider's platform host), which a default-deny policy allows through the agent kit's own rules. The network audit
+# accepts them beside the kit's allowlist; P6 on 2026-12-06 saw mcp-proxy.anthropic.com and mcp-gateway.docker.internal,
+# and a 22-minute implement session on 2026-12-07 reached platform.claude.com:443 (findings.md, #132). That one is
+# named exactly: a wider "*.claude.com" would pass hosts nobody has looked at.
+AGENT_HOSTS = ("*.anthropic.com", "*.docker.internal", "platform.claude.com")
 BASE_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Agent", "Bash(cd *)", "Bash(git *)", "Bash(date *)", "Bash(mktemp *)",
               "Bash(timeout *)", "Bash(sh *)", "Bash(python3 *)", "Bash(chmod *)", "Bash(command *)"]
 UNATTENDED = ("refine", "implement", "audit", "deps")

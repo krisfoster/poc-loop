@@ -8,9 +8,11 @@ rounds: 3
 no_progress_rounds: 2
 # Turns per session, passed to claude -p as --max-turns.
 max_turns: 60
-# Dollar caps. The runner refuses to start while either is unset: set both after the first measured runs.
-max_budget_usd_per_session: unset
-max_budget_usd_per_feature: unset
+# Dollar caps, from the runner's measured costs (docs/measurements.md): the largest session was 1.23 USD and a feature took
+# 1.2 to 2.3 USD, 5.4 for one that needed nine runs. They stop a runaway session or feature; they are not a budget. The
+# runner refuses to start while either is unset or not a number. Change them in a pull request if your features differ.
+max_budget_usd_per_session: 3
+max_budget_usd_per_feature: 8
 # A session that runs longer than this is killed and its issue set to state:blocked.
 session_timeout_minutes: 60
 # An in-progress claim older than this is released and its issue set to state:blocked.

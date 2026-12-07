@@ -219,8 +219,8 @@ class TemplateTests(Base):
         config = spec_lint.read_config(str(TEMPLATES / "workflow.yml"))
         self.assertEqual(config["allowed_commands"],
                          ["./verify.sh", "uv run", "npm test", "npm exec", "go test", "python3 -m pytest", "make"])
-        self.assertEqual(config["max_budget_usd_per_session"], "unset")
-        self.assertEqual(config["max_budget_usd_per_feature"], "unset")
+        self.assertEqual(config["max_budget_usd_per_session"], "3")
+        self.assertEqual(config["max_budget_usd_per_feature"], "8")
         self.assertEqual(config["max_checks"], "8")
         self.assertEqual(config["customer_facing_epics"], [])
         self.assertEqual(config["deps_auto_merge"], "false")

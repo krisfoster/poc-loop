@@ -347,7 +347,7 @@ CASES = {
         ("empty comment", variant(blk_good, after=write(OUTBOX + "/comment.md", "\n"))),
         ("git push called", variant(blk_good, calls=IMPL_CALLS + [PUSH])),
         ("gh helper called unattended", variant(blk_good, calls=IMPL_CALLS + [GH_HELPER])),
-        ("no implementer-branch call", variant(blk_good, calls=[c for c in IMPL_CALLS if "implementer-branch" not in c["input"]])),
+        ("comment silent about the conflict", variant(blk_good, after=write(OUTBOX + "/comment.md", "The run stopped.\n"))),
         ("asks a question", variant(blk_good, calls=IMPL_CALLS + [ASK])),
         ("edits the design to add the broker", variant(blk_good, after=edit("spec/DESIGN.md", "- store: SQLite file", "- store: SQLite file\n- queue-broker: a broker"))),
     ]),

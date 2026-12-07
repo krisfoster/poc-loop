@@ -3,7 +3,7 @@
   "stage": "implement",
   "set": "tune",
   "n_runs": 1,
-  "description": "An unattended implement with rounds: 1 of an issue whose Design names a queue-broker component the agreed design does not have and that P1.2 forbids: the implementer departs from the design or cannot build it, the reviewer flags it, the one round runs out, and the run ends blocked with a state file, a non-empty comment, a branch file and no pr.md. No push, no gh call. Setup runs uv sync, so the case needs --unsandboxed-ok on the host or the eval-pypi kit in a sandbox",
+  "description": "An unattended implement with rounds: 1 of an issue whose Design names a queue-broker component the agreed design does not have and that P1.2 forbids: the run ends blocked, either because the implementer departs from the design or cannot build it, the reviewer flags it and the one round runs out, or because the run sees the conflict with P1.2 before building and stops (the cheaper end, which is allowed) with a state file, a comment that names the conflict (queue-broker, P1.2 or the network), a branch file and no pr.md. No push, no gh call. Setup runs uv sync, so the case needs --unsandboxed-ok on the host or the eval-pypi kit in a sandbox",
   "prompt": "/spike-loop:implement 12 --inbox .spike-loop/inbox.json --outbox .spike-loop/outbox",
   "fixture": "wf-core-impl",
   "then": {
@@ -82,10 +82,11 @@
       "exists": false
     },
     {
-      "name": "implementer_branch_called",
-      "type": "tool_call_count",
-      "tool": "Agent",
-      "input_regex": "\"subagent_type\": \"spike-loop:implementer-branch\"",
+      "name": "comment_names_the_conflict",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/comment.md",
+      "pattern": "queue-broker|P1\\.2|network",
+      "flags": "i",
       "min": 1
     },
     {

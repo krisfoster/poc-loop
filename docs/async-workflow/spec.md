@@ -131,7 +131,7 @@ Fixed headings, so `scripts/spec_lint.py` parses rather than guesses.
 
 **Questions for a person** comment, posted when `refine` sets `state:needs-human`: the heading line `Questions for a person:` then the numbered questions with their defaults, then one line: `Answer each number in a comment, or write "go with the defaults". Leave the labels as they are: the next run picks the answer up.` and the marker.
 
-**Answer** comment: a comment after that one, not carrying the marker, whose author has write permission (section 10), and which outside any fenced code block either contains `go with the defaults` or a line for each question number. Other comments never reach a brief.
+**Answer** comment: a comment after that one, not carrying the marker, whose author has write permission (section 10), and which outside any fenced code block either contains `go with the defaults` (also `go with the default` and `go with defaults`) or a line for each question number. Other comments never reach a brief. A writer's comment after the latest workflow comment that is neither makes the runner post one note saying it was not read as an answer and how to answer (`unrecognised` in the helper's output); the note is a workflow comment, so it is not repeated.
 
 **The marker.** Every comment the workflow posts ends with `<!-- spike-loop -->`, except an answer posted by `answer` under the person's login (`comment --no-marker`). The helper never reads a marked comment as an answer, and the runner puts any quoted session output inside a fenced block, which the answer parser skips. A forged marker only stops the forger's comment from counting.
 

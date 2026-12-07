@@ -172,6 +172,11 @@ def housekeeping(gh: gh_issue.Gh, issues: List[Dict[str, object]], cfg: Dict[str
     return lines
 
 
+UNRECOGNISED = ("I did not read your latest comment as an answer, so nothing has run. Answer every numbered question "
+                "(`1. <answer>`), or write `go with the defaults`. To answer one question at a time, run "
+                "`/spike-loop:answer %d`.")
+
+
 def candidates(gh: gh_issue.Gh, issues: List[Dict[str, object]], dry: bool) -> Tuple[List[Dict[str, object]], List[str]]:
     """Issues the runner may work, with the answered check for needs-human ones. Untrusted bodies are blocked."""
     out: List[Dict[str, object]] = []
@@ -195,6 +200,10 @@ def candidates(gh: gh_issue.Gh, issues: List[Dict[str, object]], dry: bool) -> T
                                    "A maintainer checks the body, then sets the state label to resume." % exc, dry)
                 continue
             if not data.get("answered"):
+                if data.get("unrecognised"):
+                    notes.append("unrecognised reply: #%d" % n)
+                    if not dry:
+                        gh_issue.post_comment(gh, n, UNRECOGNISED % n)
                 continue
         out.append(iss)
     out.sort(key=lambda i: (PRIORITY.get(str(i.get("priority")), 4), STATE_ORDER.get(i.get("state_label"), 3),  # type: ignore[arg-type]

@@ -9,7 +9,7 @@ stale_claim_hours: 24
 poll_seconds: 300
 deps_interval_hours: 24
 # Most issues one audit run may open.
-audit_max_issues: 5
+audit_max_issues: 12
 max_checks: 8
 default_branch: main
 refine_model: sonnet

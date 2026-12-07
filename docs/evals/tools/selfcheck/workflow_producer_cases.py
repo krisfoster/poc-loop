@@ -104,6 +104,7 @@ def with_result(fn, final):
 # case: (good builder, [(label, bad builder)]); a builder writes the workspace and returns (final text, tool calls).
 CASES = {
     "audit/files-and-dedupes": (audit_good, [
+        ("more entries than the cap", lambda ws: (audit_good(ws), [put(ws, OUTBOX + "/open/%02d.md" % i, CHORE) for i in range(3, 14)], (AUDIT_FINAL, AUDIT_AGENTS))[2]),
         ("no security entry", lambda ws: (audit_good(ws), (ws / OUTBOX / "open" / "01.md").unlink(), (AUDIT_FINAL, AUDIT_AGENTS))[2]),
         ("security finding filed as a bug", lambda ws: (audit_good(ws), put(ws, OUTBOX + "/open/01.md", SECURITY.replace("[security,", "[bug,")), (AUDIT_FINAL, AUDIT_AGENTS))[2]),
         ("dropped finding not reported", with_result(audit_good, AUDIT_FINAL.replace("Dropped:\n- store.py:2 uses sqlite3 where the design says PostgreSQL, matched the open title "

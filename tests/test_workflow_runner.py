@@ -379,6 +379,11 @@ class RunnerTransitions(Base):
         argv = seen["argv"]
         self.assertIn("--permission-mode", argv)
         self.assertEqual(argv[argv.index("--permission-mode") + 1], "dontAsk")
+        # The reviewer agents declare the web tools and a docs host is pre-approved under dontAsk: only a
+        # denial keeps a session, subagents included, off hosts the sandbox does not allow (#116).
+        self.assertEqual(argv[argv.index("--disallowedTools") + 1:argv.index("--disallowedTools") + 3],
+                         ["WebFetch", "WebSearch"])
+        self.assertNotIn("WebFetch", argv[argv.index("--allowedTools"):argv.index("--disallowedTools")])
         self.assertEqual(argv[argv.index("--max-budget-usd") + 1], "4.0")
         self.assertEqual(argv[argv.index("--max-turns") + 1], "60")
         self.assertEqual(argv[argv.index("--model") + 1], "sonnet")

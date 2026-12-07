@@ -32,6 +32,7 @@ PLUGIN_DIRS = (".claude-plugin", "agents", "skills", "commands", "hooks", "asset
                "templates", "runner")
 SNAPSHOT_SKIP = (".git", ".claude", ".venv", "node_modules")  # .claude: runs create it; .venv, node_modules: setup
 BROAD_TOOLS = ("Bash", "WebFetch", "WebSearch")
+WEB_TOOLS = ("WebFetch", "WebSearch")
 # A Bash pattern that starts with one of these runs arbitrary code, whatever follows it.
 INTERPRETERS = {"sh", "bash", "zsh", "dash", "fish", "env", "xargs", "eval", "exec", "sudo", "python", "python3",
                 "node", "perl", "ruby", "php", "curl", "wget", "ssh", "scp", "nc", "npx", "uvx", "pipx", "osascript",
@@ -465,11 +466,15 @@ def _session(claude_cmd, prompt, allowed_tools, max_cost_usd, timeout_s, run_cwd
     """One headless session, or with resume (a session id) one more user message to that session.
     Returns (stdout, stderr, code, summary, init, status, reason)."""
     executor = executor or sandbox_mod.Host()
+    # Like the runner, a case that does not grant the web has no web: a reviewer subagent would otherwise fetch a
+    # docs page (pre-approved hosts need no grant) and the network audit would count it as a breach (#116).
+    no_web = [t for t in WEB_TOOLS if not any(g == t or g.startswith(t + "(") for g in allowed_tools)]
     cmd = list(claude_cmd) + ["-p", prompt] + (["--resume", resume] if resume else []) + (
         ["--plugin-dir", str(run_plugin)] if install_source is None else []) + [
         "--settings", json.dumps(settings)] + (
         # An empty --allowedTools would take the next flag as its value, so it is left out.
-        ["--allowedTools"] + list(allowed_tools) if allowed_tools else []) + [
+        ["--allowedTools"] + list(allowed_tools) if allowed_tools else []) + (
+        ["--disallowedTools"] + no_web if no_web else []) + [
         "--output-format", "stream-json", "--verbose", "--max-budget-usd", str(max_cost_usd)]
     stdout, stderr, code, timed_out = "", "", None, False
     try:

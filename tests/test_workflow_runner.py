@@ -637,6 +637,84 @@ class QueueTests(Base):
         self.assertEqual(set(queue_mod.SKILL_FOR) - {None}, set(gh_issue.STATES) - {"state:pr-open", "state:blocked"})
 
 
+class AdrNumbering(unittest.TestCase):
+    """#133: two issues refined before either is implemented must not both take the next ADR number."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(self.tmp), True)
+        work = self.tmp / "work"
+        work.mkdir()
+
+        def g(*a, cwd=work):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"] + list(a),
+                           cwd=str(cwd), check=True, capture_output=True)
+        g("init", "-q", "-b", "main")
+        (work / "spec" / "adr").mkdir(parents=True)
+        for n in ("0001-a.md", "0002-b.md"):
+            (work / "spec" / "adr" / n).write_text("x\n")
+        g("add", "-A")
+        g("commit", "-qm", "base")
+        g("checkout", "-qb", "feature/9-open-pr")
+        (work / "spec" / "adr" / "0003-on-a-branch.md").write_text("x\n")
+        g("add", "-A")
+        g("commit", "-qm", "branch")
+        g("checkout", "-q", "main")
+        g("clone", "--bare", "-q", str(work), str(self.tmp / "control.git"))
+        self.home = self.tmp / "home"
+        (self.home / "pending").mkdir(parents=True)
+        r = runner_mod.Runner.__new__(runner_mod.Runner)
+        r.home, r.control, r.cfg = str(self.home), str(self.tmp / "control.git"), {"default_branch": "main"}
+        r.git = lambda *a, cwd=None, check=True: subprocess.run(["git"] + list(a), cwd=cwd, capture_output=True, text=True)
+        self.r = r
+
+    def outbox(self, files, body="", comment=""):
+        box = self.tmp / ("outbox%d" % len(list(self.tmp.glob("outbox*"))))
+        (box / "adr").mkdir(parents=True)
+        for name, text in files.items():
+            (box / "adr" / name).write_text(text)
+        (box / "body.md").write_text(body)
+        (box / "comment.md").write_text(comment)
+        return box
+
+    def pend(self, number, *names):
+        folder = self.home / "pending" / str(number) / "adr"
+        folder.mkdir(parents=True)
+        for n in names:
+            (folder / n).write_text("x\n")
+
+    def test_a_number_held_on_a_feature_branch_or_pending_for_another_issue_is_not_reused(self):
+        self.pend(9, "0004-image.md")
+        box = self.outbox({"0003-limit.md": "# Limit\n- Issue: #4\n"}, body="See ADR 0003 and 0003-limit.\n", comment="ADR 0003 written\n")
+        lines = self.r.renumber_adrs(4, str(box))
+        self.assertEqual(lines, ["renumbered ADR 0003 to 0005"])
+        self.assertEqual(sorted(p.name for p in (box / "adr").iterdir()), ["0005-limit.md"])
+        self.assertEqual((box / "body.md").read_text(), "See ADR 0005 and 0005-limit.\n")
+        self.assertEqual((box / "comment.md").read_text(), "ADR 0005 written\n")
+
+    def test_a_free_number_is_kept_and_nothing_is_rewritten(self):
+        box = self.outbox({"0004-limit.md": "x\n"}, body="ADR 0004\n")
+        self.assertEqual(self.r.renumber_adrs(4, str(box)), [])
+        self.assertEqual([p.name for p in (box / "adr").iterdir()], ["0004-limit.md"])
+        self.assertEqual((box / "body.md").read_text(), "ADR 0004\n")
+
+    def test_two_adrs_from_one_run_stay_distinct_and_keep_their_order(self):
+        box = self.outbox({"0003-first.md": "x\n", "0004-second.md": "see 0003-first\n"}, body="ADR 0003 and ADR 0004\n")
+        self.pend(9, "0004-image.md", "0005-other.md")
+        self.r.renumber_adrs(4, str(box))
+        names = sorted(p.name for p in (box / "adr").iterdir())
+        self.assertEqual(names, ["0006-first.md", "0007-second.md"])
+        self.assertEqual((box / "adr" / "0007-second.md").read_text(), "see 0006-first\n")
+        self.assertEqual((box / "body.md").read_text(), "ADR 0006 and ADR 0007\n")
+
+    def test_a_later_round_rewriting_the_same_decision_keeps_its_number(self):
+        self.pend(4, "0004-limit.md", "0005-store.md")
+        box = self.outbox({"0003-limit.md": "revised\n", "0004-new.md": "x\n"})
+        self.r.renumber_adrs(4, str(box))
+        # the same slug takes the number it already has; a new decision skips the one pending for this issue
+        self.assertEqual(sorted(p.name for p in (box / "adr").iterdir()), ["0004-limit.md", "0006-new.md"])
+
+
 class RunnerUnitTests(unittest.TestCase):
     def test_branch_names(self):
         self.assertEqual(runner_mod.branch_for(12, "Add a Health endpoint!"), "feature/12-add-a-health-endpoint")

@@ -17,7 +17,7 @@ The runner turns the issue-driven workflow (`docs/async-workflow/spec.md` in the
 op run --env-file .env -- sh "<plugin>/runner/runner" --repo owner/name
 ```
 
-`<plugin>` is the plugin's installed path (`claude plugin list` shows it) or a checkout's `plugins/spike-loop`. The runner's home is `~/.local/share/spike-loop/<owner>/<name>/` (or `SPIKE_LOOP_HOME`); it holds `config.yml` (the copy of `spec/workflow.yml`), `runs.log`, `runner.lock`, `control.git`, `pending/` (ADRs waiting for their feature's implement run) and `runs/` (one directory per session, deleted on success, kept on failure for reading).
+`<plugin>` is the plugin's installed path (`claude plugin list` shows it) or a checkout's `plugins/spike-loop`. The runner's home is `~/.local/share/spike-loop/<owner>/<name>/` (or `SPIKE_LOOP_HOME`); it holds `config.yml` (the copy of `spec/workflow.yml`), `runs.log`, `runner.lock`, `control.git`, `pending/` (ADRs waiting for their feature's implement run), numbered by the runner when a refine run delivers them: a number held on the default branch, on a feature branch or in another issue's `pending/` folder is never reused, and the new number is carried into the body, the comment and the other ADRs and `runs/` (one directory per session, deleted on success, kept on failure for reading).
 
 Other modes:
 

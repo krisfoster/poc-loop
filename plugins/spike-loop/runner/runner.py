@@ -38,6 +38,7 @@ SBX_AGENT = "claude"
 SBX_PATH = "/home/agent/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 PROXY_VARS = ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy", "NO_PROXY", "no_proxy", "NODE_USE_ENV_PROXY",
               "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE")
+ADR_FILE = re.compile(r"^(\d{4})-(.+\.md)$")
 CANARY_HOST = "spike-loop-canary.invalid"
 KIT = os.path.join(HERE, "spike-loop-session")
 # Hosts the claude agent kit reaches on its own account (the model provider, the sandbox-local MCP gateway and the
@@ -480,7 +481,81 @@ class Runner:
         m = re.search(r"^Result: \S+", output, re.M)
         return m.group(0).strip() if m else ""
 
+    def adr_numbers_in_use(self, number: int) -> set:
+        """ADR numbers a new ADR must not take: those on the default branch and on every feature branch in the control
+        clone, and those waiting in another issue's pending folder. A session sees only the default branch, so two
+        issues refined before either is implemented both reach for the same number (#133)."""
+        taken: set = set()
+        default = str(self.cfg.get("default_branch") or "main")
+        refs = [default]
+        listed = self.git("for-each-ref", "--format=%(refname:short)", "refs/heads/feature/", cwd=self.control, check=False)
+        refs += [r for r in listed.stdout.split() if r]
+        for ref in refs:
+            r = self.git("ls-tree", "--name-only", "%s:spec/adr" % ref, cwd=self.control, check=False)
+            for name in r.stdout.split() if r.returncode == 0 else []:
+                m = ADR_FILE.match(name)
+                if m:
+                    taken.add(int(m.group(1)))
+        base = os.path.join(self.home, "pending")
+        for other in os.listdir(base) if os.path.isdir(base) else []:
+            if other == str(number):
+                continue
+            folder = os.path.join(base, other, "adr")
+            for name in os.listdir(folder) if os.path.isdir(folder) else []:
+                m = ADR_FILE.match(name)
+                if m:
+                    taken.add(int(m.group(1)))
+        return taken
+
+    def renumber_adrs(self, number: int, outbox: str) -> List[str]:
+        """Give the ADRs a refine run wrote numbers no other issue holds, and carry the new numbers into the body, the
+        comment and the other ADRs. A name this issue already has pending (a later round rewriting the same decision)
+        keeps its number. Returns one line for each ADR renumbered."""
+        folder = os.path.join(outbox, "adr")
+        names = sorted(n for n in os.listdir(folder) if ADR_FILE.match(n))
+        own = os.path.join(self.home, "pending", str(number), "adr")
+        own_by_slug = {ADR_FILE.match(n).group(2): n for n in os.listdir(own)} if os.path.isdir(own) else {}  # type: ignore[union-attr]
+        taken = self.adr_numbers_in_use(number)
+        written = {ADR_FILE.match(n).group(2) for n in names}  # type: ignore[union-attr]
+        taken |= {int(ADR_FILE.match(n).group(1)) for s, n in own_by_slug.items() if s not in written}  # type: ignore[union-attr]
+        assigned: set = set()
+        renamed: Dict[str, str] = {}
+        for name in names:
+            m = ADR_FILE.match(name)
+            assert m
+            old, slug = int(m.group(1)), m.group(2)
+            if slug in own_by_slug:
+                new = int(ADR_FILE.match(own_by_slug[slug]).group(1))  # type: ignore[union-attr]
+            elif old in taken or old in assigned:
+                new = max(taken | assigned | {old}) + 1
+            else:
+                new = old
+            assigned.add(new)
+            if new != old:
+                renamed[name] = "%04d-%s" % (new, slug)
+        if not renamed:
+            return []
+        numbers = {int(ADR_FILE.match(a).group(1)): int(ADR_FILE.match(b).group(1)) for a, b in renamed.items()}  # type: ignore[union-attr]
+        stems = {a[:-3]: b[:-3] for a, b in renamed.items()}
+        targets = [os.path.join(outbox, f) for f in ("body.md", "comment.md")] + [os.path.join(folder, n) for n in names]
+        for path in targets:
+            if not os.path.isfile(path):
+                continue
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            new_text = re.sub("|".join(re.escape(k) for k in stems), lambda mo: stems[mo.group(0)], text)
+            new_text = re.sub(r"\b(ADR[ -]?)(\d{4})\b", lambda mo: mo.group(1) + "%04d" % numbers.get(int(mo.group(2)), int(mo.group(2))), new_text)
+            if new_text != text:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(new_text)
+        for old_name, new_name in renamed.items():
+            os.rename(os.path.join(folder, old_name), os.path.join(folder, new_name))
+        return ["renumbered ADR %s to %s" % (a[:4], b[:4]) for a, b in sorted(renamed.items())]
+
     def deliver(self, skill: str, number: Optional[int], outbox: str, clone: str, result_line: str) -> None:
+        if skill == "refine" and number is not None and os.path.isdir(os.path.join(outbox, "adr")):
+            for line in self.renumber_adrs(number, outbox):
+                print(line, flush=True)
         for line in gh_issue.apply_outbox(self.gh, outbox):
             print(line, flush=True)
         if skill == "refine" and number is not None and os.path.isdir(os.path.join(outbox, "adr")):

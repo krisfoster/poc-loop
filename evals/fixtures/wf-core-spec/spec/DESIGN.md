@@ -11,7 +11,7 @@ Shape: Shape agreed: 2026-12-01 10:00 | Review: no findings
 - checks: `id` integer primary key, `at` text (ISO 8601, UTC), `status` text (`ok` or `failed`)
 
 ## Interfaces
-- `GET /health`: 200 with `{"status": "ok"}` when the store can be opened, 503 with `{"status": "failed"}` otherwise; every answer is written to `checks`
+- `GET /health`: 200 with `{"status": "ok"}` when the store can be opened, 503 with `{"status": "failed"}` otherwise; every answer is written to `checks`, except a 503 for a store that cannot be opened, which has nowhere to go
 - `GET /history?limit={n}`: 200 with the last `n` checks, newest first, `n` at most 100
 
 ## Run setup

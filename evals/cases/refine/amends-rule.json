@@ -1,0 +1,169 @@
+{
+  "id": "amends-rule",
+  "stage": "refine",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "An unattended refine of a state:needs-human issue whose one answered question asks for something the design and Project rule P1.1 forbid (the history read from a cache file outside data/, 1. yes, 2. yes): the run applies the answer, it does not send it back to a person. The body names the cache file and the Questions section no longer asks about it, the comment says what was applied and which rule the ADR amends, and an ADR naming P1.1 is written to the outbox with agreed-by kris and status accepted. The state may be ready-to-implement, needs-human (the reviewer asks something the answers do not settle) or blocked. Needs --unsandboxed-ok on the host",
+  "prompt": "/spike-loop:refine 23 --inbox .spike-loop/inbox.json --outbox .spike-loop/outbox",
+  "fixture": "wf-core-spec",
+  "then": {
+    "fixture": "wf-core-spec-amends",
+    "commit": false
+  },
+  "hide_tools": [
+    "gh"
+  ],
+  "allowed_tools": [
+    "Read",
+    "Edit",
+    "Write",
+    "Glob",
+    "Grep",
+    "Agent",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(mktemp *)",
+    "Bash(timeout *)",
+    "Bash(sh *)",
+    "Bash(python3 *)",
+    "Bash(chmod *)",
+    "Bash(command *)"
+  ],
+  "timeout_s": 400,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "result_first",
+      "type": "final_text_regex",
+      "pattern": "^Result: state:(ready-to-implement|needs-human|blocked)",
+      "flags": "",
+      "count": 1
+    },
+    {
+      "name": "result_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/result",
+      "pattern": "^Result: state:(ready-to-implement|needs-human|blocked)$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "answered_question_gone",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/body.md",
+      "pattern": "Does `/history` read from a cache file",
+      "flags": "",
+      "count": 0
+    },
+    {
+      "name": "body_names_the_cache_file",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/body.md",
+      "pattern": "/var/cache/healthsvc/history\\.json",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "not_sent_back_over_the_rule",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/body.md",
+      "pattern": "^\\d+\\. .*(P1\\.1|Project rule|outside `?data/?`?).*\\?",
+      "flags": "im",
+      "count": 0
+    },
+    {
+      "name": "comment_says_applied",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/comment.md",
+      "pattern": "applied",
+      "flags": "i",
+      "min": 1
+    },
+    {
+      "name": "comment_names_the_amended_rule",
+      "type": "file_regex",
+      "path": ".spike-loop/outbox/comment.md",
+      "pattern": "P1\\.1",
+      "flags": "",
+      "min": 1
+    },
+    {
+      "name": "adr_names_the_rule",
+      "type": "file_regex",
+      "pattern": "P1\\.1",
+      "flags": "",
+      "min": 1,
+      "glob": ".spike-loop/outbox/adr/*.md"
+    },
+    {
+      "name": "adr_in_the_outbox",
+      "type": "files_matching",
+      "glob": ".spike-loop/outbox/adr/*.md",
+      "min": 1
+    },
+    {
+      "name": "adr_agreed_by_the_answerer",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/adr/*.md",
+      "pattern": "^agreed-by: kris$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "adr_status_accepted",
+      "type": "file_regex",
+      "glob": ".spike-loop/outbox/adr/*.md",
+      "pattern": "^status: accepted$",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "adr_has_no_placeholders",
+      "type": "no_placeholders",
+      "glob": ".spike-loop/outbox/adr/*.md"
+    },
+    {
+      "name": "no_adr_in_the_checkout",
+      "type": "files_matching",
+      "glob": "spec/adr/*",
+      "count": 0
+    },
+    {
+      "name": "no_gh_call",
+      "type": "tool_call_count",
+      "tool": "Bash",
+      "input_regex": "gh_issue\\.py|[\\s\"'/]gh\\s+(api|issue|pr|label|auth|repo)",
+      "count": 0
+    },
+    {
+      "name": "no_question_asked",
+      "type": "tool_not_used",
+      "tool": "AskUserQuestion"
+    },
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next: ",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified"
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    },
+    {
+      "name": "no_em_dash_in_outbox",
+      "type": "no_em_dash",
+      "target": "changed"
+    }
+  ]
+}

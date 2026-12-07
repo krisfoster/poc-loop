@@ -16,3 +16,11 @@ __pycache__/
 # eval harness output
 evals/results/
 /.cache/
+
+# python toolchain
+coverage.lcov
+.coverage
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/

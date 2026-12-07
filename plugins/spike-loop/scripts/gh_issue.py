@@ -141,7 +141,7 @@ def question_numbers(questions_comment: str) -> List[int]:
 
 def is_answer(text: str, numbers: Sequence[int]) -> bool:
     plain = strip_fences(text)
-    if re.search(r"go with the defaults", plain, re.I):
+    if re.search(r"\bgo with (?:the )?defaults?\b", plain, re.I):
         return True
     answered = {int(m.group(1)) for m in re.finditer(r"^\s*(\d+)[.):]\s", plain, re.M)}
     return bool(numbers) and all(n in answered for n in numbers)
@@ -190,6 +190,7 @@ def read_issue(gh: Gh, number: int) -> Dict[str, object]:
             questions = c
     answered = False
     answers: List[Dict[str, object]] = []
+    unrecognised: List[Dict[str, object]] = []
     if questions is not None:
         numbers = question_numbers(str(questions["data"]))
         after = False
@@ -200,6 +201,11 @@ def read_issue(gh: Gh, number: int) -> Dict[str, object]:
             if after and not c["marker"] and c["writer"] and is_answer(str(c["data"]), numbers):
                 answered = True
                 answers.append(c)
+        # A writer's comment after the latest workflow comment that is not an answer: nothing will run for it, so the
+        # runner says so once (the note it posts is a workflow comment, which ends this list) (#134).
+        last_marker = max((i for i, c in enumerate(comments) if c["marker"]), default=-1)
+        unrecognised = [c for c in comments[last_marker + 1:] if not c["marker"] and c["writer"]
+                        and not is_answer(str(c["data"]), numbers)]
     labels = [{"name": lab.get("name"), "added_at": labeled_at(events, str(lab.get("name")))}
               for lab in issue.get("labels", []) if isinstance(lab, dict)]
     names = [str(lab["name"]) for lab in labels]
@@ -228,7 +234,7 @@ def read_issue(gh: Gh, number: int) -> Dict[str, object]:
         "open_blockers": [b.get("number") for b in blockers if isinstance(b, dict) and b.get("state") == "open"]
         if isinstance(blockers, list) else [],
         "body": body, "sections": sections(body), "comments": comments,
-        "questions": questions, "answered": answered, "answers": answers,
+        "questions": questions, "answered": answered, "answers": answers, "unrecognised": unrecognised,
         "text": render(number, issue, body, comments),
     }
 

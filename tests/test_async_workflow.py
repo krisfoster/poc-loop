@@ -206,6 +206,23 @@ class AnswerTests(FakeGhCase):
         data = self.with_comments(comment(2, "kris", "Go with the defaults, thanks.", "2026-12-02T11:00:00Z"))
         self.assertTrue(data["answered"])
 
+    def test_the_phrase_counts_in_the_singular_and_without_the(self):
+        """#134: "go with the default" was ignored with no reason."""
+        for text in ("go with the default", "Go with defaults.", "ok, go with the default please"):
+            self.assertTrue(self.with_comments(comment(2, "kris", text, "2026-12-02T11:00:00Z"))["answered"], text)
+        for text in ("I would not go with the defaulting logic", "default", "go without the defaults"):
+            self.assertFalse(self.with_comments(comment(2, "kris", text, "2026-12-02T11:00:00Z"))["answered"], text)
+
+    def test_a_writer_comment_that_is_not_an_answer_is_listed_until_the_workflow_replies(self):
+        data = self.with_comments(comment(2, "kris", "let me think", "2026-12-02T11:00:00Z"))
+        self.assertFalse(data["answered"])
+        self.assertEqual([c["id"] for c in data["unrecognised"]], [2])
+        data = self.with_comments(comment(2, "kris", "let me think", "2026-12-02T11:00:00Z"),
+                                  comment(3, "kris", "I did not read it.\n\n" + MARKER, "2026-12-02T11:01:00Z"))
+        self.assertEqual(data["unrecognised"], [])
+        data = self.with_comments(comment(2, "rita", "let me think", "2026-12-02T11:00:00Z"))  # a reader's comment is not seen
+        self.assertEqual(data["unrecognised"], [])
+
     def test_partial_answer_does_not_count(self):
         data = self.with_comments(comment(2, "kris", "1. SQLite", "2026-12-02T11:00:00Z"))
         self.assertFalse(data["answered"])

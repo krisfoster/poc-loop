@@ -569,6 +569,24 @@ class QueueTests(Base):
         rc, out = self.run_queue("status")
         self.assertIn("next: refine 12", out)
 
+    def test_a_reply_that_is_not_an_answer_gets_one_visible_reason(self):
+        """#134: status only reports it, next posts the note once, and a second pass posts nothing more."""
+        q = "Questions for a person:\n1. Which? Default: a\n" + MARKER
+        self.state([issue(12, labels=("feature", "priority:high", "state:needs-human"), comments=[
+            {"id": 1, "user": {"login": "kris"}, "body": q, "created_at": "2026-12-02T10:00:00Z"},
+            {"id": 2, "user": {"login": "kris"}, "body": "hmm, which is faster?", "created_at": "2026-12-02T11:00:00Z"}])])
+        rc, out = self.run_queue("status")
+        self.assertIn("unrecognised reply: #12", out)
+        self.assertEqual(len(self.current()["issues"]["12"]["comments"]), 2)  # status is read-only
+        rc, out = self.run_queue("next")
+        comments = self.current()["issues"]["12"]["comments"]
+        self.assertEqual(len(comments), 3)
+        self.assertIn("did not read your latest comment as an answer", comments[-1]["body"])
+        self.assertIn("go with the defaults", comments[-1]["body"])
+        self.assertTrue(comments[-1]["body"].rstrip().endswith(MARKER))
+        rc, out = self.run_queue("next")
+        self.assertEqual(len(self.current()["issues"]["12"]["comments"]), 3)
+
     def test_stale_claim_is_released_and_blocked_by_next_but_only_marked_by_status(self):
         self.state([issue(12, labels=("feature", "priority:high", "state:refining", "in-progress"),
                           events=[{"event": "labeled", "label": {"name": "in-progress"}, "created_at": "2026-01-01T00:00:00Z"}])])

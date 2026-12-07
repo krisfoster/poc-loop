@@ -146,6 +146,12 @@ A fifth finding: the issue files `evals/fixtures/wf-core-spec/.spike-loop/inbox.
 
 After the fixes each of the four cases has one passing live run (costs 0.11, 0.25, 0.36 and 0.27 USD). One run is not a measurement, and `applies-answers` and `triage-to-refining` accept two end states, so a pass says the machinery ran, not that the reviewer converges.
 
+### An answer that departs from a rule, and a stalled reviewer (2026-12-07, issue #91)
+
+Maintainer's decision (D53): `refine` applies an answer that departs from the design or a Project rule and writes the ADR; it does not ask again. New case `refine/amends-rule` (an answer that puts the history in a cache file outside `data/`, against P1.1) passes live in one run (0.27 USD): the body names the file, no question about P1.1 is left, the ADR names P1.1, the comment says which rule it amends. The state is `needs-human` because the reviewer raised four real gaps (who writes the file, an invalid `limit`, a missing file, a path override), which is the spec being incomplete, not the rule check. `applies-answers` passes again (0.27 USD) with the same change in force.
+
+The first live run of the two cases did not pass, for a reason that had nothing to do with the change: the session started the `spec-reviewer` as a background agent and then called `ScheduleWakeup` to wait for it. One run timed out at 400 s; the other was woken by its own prompt and ended `Result: none`. Nothing wakes an unattended session, so step 6 now says to run the reviewer in the foreground and never call `ScheduleWakeup`. Both cases passed on the rerun. The skill line is a mitigation: if it recurs, add `ScheduleWakeup` to `--disallowedTools` in the runner and the harness next to the web tools (D52).
+
 ## P4 and P7: live GitHub probes (not run)
 
 Left to the maintainer (D15, D30): they need a throwaway repository and three accounts. The helper's behaviour under them is covered by unit tests against the fake `gh`, so a difference found live is a one-place change in `scripts/gh_issue.py`.

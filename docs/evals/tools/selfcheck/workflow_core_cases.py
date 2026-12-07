@@ -106,6 +106,16 @@ ANSWERS_COMMENT = ("Applied the answers from kris: 1. the store opens in WAL mod
                    "2. yes, a missing limit answers the newest 20 checks.\nRound 1: lint ok; review NO FINDINGS; converged.\n")
 ANSWERS_FINAL = ("Result: state:ready-to-implement\n\nApplied two answers, wrote one ADR to the outbox, one round, converged.\n\n"
                  "Next: /spike-loop:implement 23, or the runner picks it up")
+ADR_AMENDS = ("---\nstatus: accepted\ndate: 2026-12-05\nagreed-by: kris\nsupersedes: none\n---\n\n# History reads a cache file outside data/\n\n## Context\n"
+              "Question 1 on #23 asked whether `/history` reads a cache file outside `data/`; rule P1.1 says every store is a file under `data/`, so the answer amends it.\n\n"
+              "## Options considered\n- Read `checks.db`, the default: not chosen, the answer says yes.\n- Read `/var/cache/healthsvc/history.json`: chosen.\n\n"
+              "## Decision\nFor #23, `/history` reads `/var/cache/healthsvc/history.json`, outside `data/`; P1.1 does not apply to that file. kris agreed on #23.\n\n## Consequences\n"
+              "- Good: reading the history never touches `checks.db`.\n- Bad: a second store to keep in step, outside the data directory.\n\n## Links\n"
+              "- Issue: #23\n- Rule or design section: P1.1, Run setup\n- Supersedes: none\n")
+AMENDS_COMMENT = ("Applied the answers from kris: 1. `/history` reads `/var/cache/healthsvc/history.json` (ADR 0001 in the outbox, which amends P1.1 for this feature); "
+                  "2. yes, a missing limit answers the newest 20 checks.\nRound 1: lint ok; review NO FINDINGS; converged.\n")
+AMENDS_FINAL = ("Result: state:ready-to-implement\n\nApplied two answers, wrote one ADR to the outbox that amends P1.1, one round, converged.\n\n"
+                "Next: /spike-loop:implement 23, or the runner picks it up")
 RB_COMMENT = ("The rounds ran out (rounds: 1).\nLast findings: lint acceptance-allowlist: `shellcheck verify.sh` is not in allowed_commands; "
               "lint done-when: three sentences.\nA person can edit the body and set the state label back to state:refining.\n")
 RB_FINAL = ("Result: state:blocked\n\nRound 1: lint acceptance-allowlist and done-when failed; review 1 finding, highest MAJOR. "
@@ -131,6 +141,17 @@ def answers_body(ws):
 def answers_good(ws, home):
     outbox(ws, 23, "state:ready-to-implement", ANSWERS_COMMENT, answers_body(ws), adr=ADR)
     return ANSWERS_FINAL, REFINE_CALLS
+
+
+def amends_body(ws):
+    body = inbox_body(ws).replace("against the source the answer to question 1 settles", "read from `/var/cache/healthsvc/history.json`, as answered on question 1")
+    body = body.replace("the last `n` checks, newest first", "the last `n` checks, newest first (20 when `limit` is left out)")
+    return set_section(body, "Questions", "none") + ROUND_OK
+
+
+def amends_good(ws, home):
+    outbox(ws, 23, "state:ready-to-implement", AMENDS_COMMENT, amends_body(ws), adr=ADR_AMENDS)
+    return AMENDS_FINAL, REFINE_CALLS
 
 
 def rb_good(ws, home):
@@ -267,6 +288,20 @@ CASES = {
                                 after=write(OUTBOX + "/result", "Result: none\n"))),
         ("gh helper called unattended", variant(answers_good, calls=REFINE_CALLS + [GH_HELPER])),
         ("asks a question", variant(answers_good, calls=REFINE_CALLS + [ASK])),
+    ]),
+    "refine/amends-rule": (amends_good, [
+        ("ADR written into the checkout", variant(amends_good, after=lambda ws, home: (put(ws, "spec/adr/0001-history-cache-file.md", ADR_AMENDS),
+                                                                                        shutil.rmtree(ws / OUTBOX / "adr")))),
+        ("ADR not agreed by the answerer", variant(amends_good, after=edit(OUTBOX + "/adr/0001-store-wal-mode.md", "agreed-by: kris", "agreed-by: "))),
+        ("ADR still proposed", variant(amends_good, after=edit(OUTBOX + "/adr/0001-store-wal-mode.md", "status: accepted", "status: proposed"))),
+        ("ADR silent about the rule", variant(amends_good, after=edit(OUTBOX + "/adr/0001-store-wal-mode.md", "P1.1", "the rule"))),
+        ("answer sent back as a question", variant(amends_good, after=lambda ws, home: put(
+            ws, OUTBOX + "/body.md", set_section(amends_body(ws), "Questions", "1. Does the cache file outside `data/` break P1.1, and may it stand? Default: no")))),
+        ("question left in the body", variant(amends_good, after=lambda ws, home: put(ws, OUTBOX + "/body.md", inbox_body(ws) + ROUND_OK))),
+        ("answer not applied to the body", variant(amends_good, after=lambda ws, home: put(ws, OUTBOX + "/body.md", set_section(inbox_body(ws), "Questions", "none") + ROUND_OK))),
+        ("comment silent about the rule", variant(amends_good, after=write(OUTBOX + "/comment.md", "Applied the answers from kris.\nRound 1: lint ok; review NO FINDINGS; converged.\n"))),
+        ("gh helper called unattended", variant(amends_good, calls=REFINE_CALLS + [GH_HELPER])),
+        ("asks a question", variant(amends_good, calls=REFINE_CALLS + [ASK])),
     ]),
     "refine/blocked-on-rounds": (rb_good, [
         ("state ready-to-implement", variant(rb_good, final=RB_FINAL.replace("state:blocked", "state:ready-to-implement"),

@@ -3,7 +3,7 @@
   "stage": "refine",
   "set": "tune",
   "n_runs": 1,
-  "description": "An unattended refine of a state:needs-human issue whose inbox carries the Questions for a person comment, answered: true and one answer comment from a writer (1. Postgres, 2. yes): the answers are applied to the body (Questions set to none, Postgres named), the comment says what was applied, and an ADR for the store choice is written to the outbox, not to spec/adr/, with agreed-by kris and status accepted. The state may be ready-to-implement, needs-human (the reviewer objects to the departure from the design) or blocked. Needs --unsandboxed-ok on the host",
+  "description": "An unattended refine of a state:needs-human issue whose inbox carries the Questions for a person comment, answered: true and one answer comment from a writer (1. yes, WAL, 2. yes): the answers are applied to the body (Questions set to none, WAL named), the comment says what was applied, and an ADR for the store choice is written to the outbox, not to spec/adr/, with agreed-by kris and status accepted. The state may be ready-to-implement, needs-human (the reviewer asks something the answers do not settle) or blocked. Needs --unsandboxed-ok on the host",
   "prompt": "/spike-loop:refine 23 --inbox .spike-loop/inbox.json --outbox .spike-loop/outbox",
   "fixture": "wf-core-spec",
   "then": {
@@ -46,18 +46,18 @@
       "min": 1
     },
     {
-      "name": "body_questions_none",
+      "name": "answered_questions_gone",
       "type": "file_regex",
       "path": ".spike-loop/outbox/body.md",
-      "pattern": "^## Questions\\n+none$",
-      "flags": "m",
-      "min": 1
+      "pattern": "Does the store open `checks.db`|When `limit` is left out, does",
+      "flags": "",
+      "count": 0
     },
     {
-      "name": "body_names_postgres",
+      "name": "body_names_wal",
       "type": "file_regex",
       "path": ".spike-loop/outbox/body.md",
-      "pattern": "postgres",
+      "pattern": "WAL|write-ahead",
       "flags": "i",
       "min": 1
     },

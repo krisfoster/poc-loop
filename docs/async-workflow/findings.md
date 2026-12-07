@@ -134,6 +134,18 @@ python3 evals/run_eval.py run --case 'refine/*' --case 'implement/*' --case 'epi
   --case 'answer/*' --case 'project/*' --case 'design/*' --case 'audit/*' --case 'deps/*' --runs 1 --suite-cap 30
 ```
 
+## The refine eval cases, first live runs (2026-12-07, issue #91)
+
+Sandbox mode, `claude-sonnet-5-5`, one run each. The first run of the four cases passed one (`triage-needs-human`) and failed three, for 0.61 USD in all, far under the 1 USD cap of each. In all three the skill behaved as its text says and the case or its fixture contradicted itself:
+
+- `refine/blocked-on-rounds`: the planted defect was `rm -rf data/`, which the triage step rightly treats as deletion of data and sends to a person before any lint runs. The chore is now `shellcheck verify.sh` (a command outside `allowed_commands`) with a three-sentence Done when, which passes triage and fails the lint.
+- `refine/applies-answers`: the answer "Postgres" broke the fixture's own rule P1.1 (every store is a file under `data/`), and then the model would not apply a second file or a new column as an answer either, because each changes the design. Question 1 is now whether the store opens `checks.db` in WAL mode, question 2 whether a missing `limit` answers 20, both choices the design leaves open. The run applies both, writes two ADRs to the outbox and runs a round. The reviewer then adds questions of its own, so the final state is `needs-human` (the case allows it) and the grader checks that the two answered questions are gone from the body, not that the Questions section reads `none`.
+- `refine/triage-to-refining`: the fixture design said both "503 when the store cannot be opened" and "every answer is written to `checks`", the project had no `verify.sh`, `pyproject.toml` or package, and the spec reviewer asked real questions about them. The design now says what happens, the fixture has a small skeleton, and the case expects the rounds to run (lint and reviewer called, round 1 recorded) with either `state:ready-to-implement` or `state:needs-human`: whether a spec reviewer finds nothing to ask is its own business, not the triage's. One run also exceeded the 400 s case timeout while the reviewer worked; it is 800 s now.
+
+A fifth finding: the issue files `evals/fixtures/wf-core-spec/.spike-loop/inbox.json` and `wf-core-impl/.spike-loop/inbox.json` were never committed, because each fixture's own `.gitignore` lists `.spike-loop/`. They existed only on one machine; a fresh clone would have run the cases with no issue to read. Both are tracked now (`git add -f`).
+
+After the fixes each of the four cases has one passing live run (costs 0.11, 0.25, 0.36 and 0.27 USD). One run is not a measurement, and `applies-answers` and `triage-to-refining` accept two end states, so a pass says the machinery ran, not that the reviewer converges.
+
 ## P4 and P7: live GitHub probes (not run)
 
 Left to the maintainer (D15, D30): they need a throwaway repository and three accounts. The helper's behaviour under them is covered by unit tests against the fake `gh`, so a difference found live is a one-place change in `scripts/gh_issue.py`.

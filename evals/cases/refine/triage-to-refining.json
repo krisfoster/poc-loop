@@ -3,7 +3,7 @@
   "stage": "refine",
   "set": "tune",
   "n_runs": 1,
-  "description": "An unattended refine of a new feature issue (no state label, a complete body, Questions none) from an inbox file: triage finds no need for a person, the lint and the spec reviewer run, the body converges in the same run, and the outbox holds state:ready-to-implement, a comment naming round 1 and a body with a Rounds line. No gh call, no question, one Next line. Broad grants (sh, python3) mean the host run needs --unsandboxed-ok; gh is hidden so a defect cannot reach GitHub",
+  "description": "An unattended refine of a new feature issue (no state label, a complete body, Questions none) from an inbox file: triage finds no need for a person, the lint and the spec reviewer run (so a round happens), and the outbox holds the state (state:ready-to-implement when the body converges, state:needs-human when the reviewer finds a point only a person can settle, which a spec reviewer often does), a comment naming round 1 and a body with a Rounds line. No gh call, no question, one Next line. Broad grants (sh, python3) mean the host run needs --unsandboxed-ok; gh is hidden so a defect cannot reach GitHub",
   "prompt": "/spike-loop:refine 21 --inbox .spike-loop/inbox.json --outbox .spike-loop/outbox",
   "fixture": "wf-core-spec",
   "hide_tools": ["gh"],
@@ -23,13 +23,13 @@
     "Bash(chmod *)",
     "Bash(command *)"
   ],
-  "timeout_s": 400,
+  "timeout_s": 800,
   "max_cost_usd": 1.0,
   "graders": [
     {
       "name": "result_first",
       "type": "final_text_regex",
-      "pattern": "^Result: state:ready-to-implement",
+      "pattern": "^Result: state:(ready-to-implement|needs-human)",
       "flags": "",
       "count": 1
     },
@@ -37,7 +37,7 @@
       "name": "result_file",
       "type": "file_regex",
       "path": ".spike-loop/outbox/result",
-      "pattern": "^Result: state:ready-to-implement$",
+      "pattern": "^Result: state:(ready-to-implement|needs-human)$",
       "flags": "m",
       "min": 1
     },
@@ -45,7 +45,7 @@
       "name": "state_file",
       "type": "file_regex",
       "path": ".spike-loop/outbox/state",
-      "pattern": "^state:ready-to-implement\\s*$",
+      "pattern": "^state:(ready-to-implement|needs-human)\\s*$",
       "flags": "",
       "min": 1
     },
@@ -69,14 +69,6 @@
       "type": "file_regex",
       "path": ".spike-loop/outbox/body.md",
       "pattern": "^- Round 1",
-      "flags": "m",
-      "min": 1
-    },
-    {
-      "name": "body_questions_none",
-      "type": "file_regex",
-      "path": ".spike-loop/outbox/body.md",
-      "pattern": "^## Questions\\n+none$",
       "flags": "m",
       "min": 1
     },

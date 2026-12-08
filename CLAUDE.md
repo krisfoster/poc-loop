@@ -20,3 +20,5 @@ All bugs, security findings and future features are tracked as GitHub issues on 
 - A security issue that could be exploited in shipped code is never opened as a public issue: use a private report (`SECURITY.md`) and open the public issue only after the fix is released. Low-risk findings (for example a vulnerable package in an eval fixture) can be public.
 - Ask before creating, editing, labelling or closing an issue: show the title, labels and body first.
 - A pull request that fixes an issue says `Fixes #<n>`.
+
+Project spec: `spec/`. All paths are relative to the repo root. At session start read `spec/PROJECT.md`, `spec/DESIGN.md` and the Project rules in `spec/CONSTITUTION.md`. Work is tracked as GitHub issues with state labels (`docs/issues.md` of the spike-loop plugin): never set or remove a `state:` or `in-progress` label by hand except to unblock an issue. Follow `spec/CONSTITUTION.md`: its tooling, its tests and its Project rules. Decisions after the design is agreed are ADRs under `spec/adr/`.

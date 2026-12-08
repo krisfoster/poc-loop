@@ -1,0 +1,48 @@
+# spec/workflow.yml: caps and allowlists for the Spike Loop runner and its unattended skills.
+# The runner reads this file from the default branch only, so a change takes effect through a merge.
+# Flat keys, strings and lists only: scripts/spec_lint.py's read_config() parses it without a YAML library.
+
+# Refinement and implementation rounds per feature before it is set to state:blocked.
+rounds: 3
+# Consecutive rounds with the same findings (or the coverage gate failing on the same files) that stop a feature.
+no_progress_rounds: 2
+# Turns per session, passed to claude -p as --max-turns.
+max_turns: 60
+# Dollar caps, from the runner's measured costs (docs/measurements.md): the largest session was 1.23 USD and a feature took
+# 1.2 to 2.3 USD, 5.4 for one that needed nine runs. They stop a runaway session or feature; they are not a budget. The
+# runner refuses to start while either is unset or not a number. Change them in a pull request if your features differ.
+max_budget_usd_per_session: 3
+max_budget_usd_per_feature: 8
+# A session that runs longer than this is killed and its issue set to state:blocked.
+session_timeout_minutes: 60
+# An in-progress claim older than this is released and its issue set to state:blocked.
+stale_claim_hours: 24
+# Seconds the runner sleeps between transitions.
+poll_seconds: 300
+# How often the runner yields a deps run when the queue is idle.
+deps_interval_hours: 24
+# Most issues one audit run may open.
+audit_max_issues: 10
+# Most acceptance checks and most components one feature may have: one feature is one PR built in one session.
+max_checks: 8
+# The branch the runner reads this file from and makes feature branches from.
+default_branch: main
+# Models for the unattended skills. Features under a customer-facing epic are reviewed with opus.
+refine_model: sonnet
+implement_model: sonnet
+# Whether deps pull requests that pass their checks may be merged without a person.
+deps_auto_merge: false
+# The name the runner records in its claim comments.
+runner_id: spike-loop
+# Epics whose features get the stricter review, one issue number per line as "  - 12".
+customer_facing_epics:
+# Commands an acceptance check may run, and the only ones the session may run. A check's command must start
+# with one of these entries, matched word by word.
+allowed_commands:
+  - ./verify.sh
+  - uv run
+  - npm test
+  - npm exec
+  - go test
+  - python3 -m pytest
+  - make

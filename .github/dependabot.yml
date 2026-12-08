@@ -1,0 +1,38 @@
+version: 2
+updates:
+  # The repo's real dependencies. Majors are left to the deps skill.
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "priority:low"
+    groups:
+      python-dependencies:
+        patterns:
+          - "*"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Eval fixtures hold deliberately vulnerable pins and must never get PRs.
+  # GitHub's Dependabot options reference
+  # (https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference)
+  # marks `exclude-paths` as version updates only, so it does not stop
+  # security updates. An `ignore` rule for every dependency is the documented
+  # way to stop them. This passage was not re-checked when the file was written.
+  - package-ecosystem: "pip"
+    directory: "/evals/fixtures/wf-prod-deps"
+    schedule:
+      interval: "weekly"
+    ignore:
+      - dependency-name: "*"
+
+  - package-ecosystem: "pip"
+    directory: "/evals/fixtures/wf-prod-deps-grouped"
+    schedule:
+      interval: "weekly"
+    ignore:
+      - dependency-name: "*"

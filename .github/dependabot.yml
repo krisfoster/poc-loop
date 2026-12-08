@@ -18,11 +18,10 @@ updates:
         update-types: ["version-update:semver-major"]
 
   # Eval fixtures hold deliberately vulnerable pins and must never get PRs.
-  # GitHub's Dependabot options reference
-  # (https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference)
-  # marks `exclude-paths` as version updates only, so it does not stop
-  # security updates. An `ignore` rule for every dependency is the documented
-  # way to stop them. This passage was not re-checked when the file was written.
+  # Per the issue author's reading of GitHub's Dependabot options reference
+  # (dependabot-options-reference page, `exclude-paths` row), `exclude-paths`
+  # applies to version updates only, so `ignore` is used instead. Not yet
+  # re-checked against the page: verify before relying on it.
   - package-ecosystem: "pip"
     directory: "/evals/fixtures/wf-prod-deps"
     schedule:

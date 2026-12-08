@@ -74,7 +74,13 @@ Rules: at most one `state:` label per issue; `in-progress` is set and removed on
 
 `.github/dependabot.yml` sets the policy. Dependabot opens weekly patch and minor updates of the repo's real dependencies (the root `uv` entry) and its security PRs for them; security PRs need the repository's Dependabot security updates setting on. Major bumps are left to the `deps` skill. The deliberately vulnerable pins in `evals/fixtures/` are excluded with an `ignore` rule per fixture directory. The `deps` skill skips an alert that already has an open Dependabot PR (its step 4) and handles the rest, including major bumps.
 
-If Dependabot security updates on the fixtures turn out to bypass `ignore`, the maintainer dismisses those alerts with a reason.
+If Dependabot security updates on the fixtures bypass `ignore`, the maintainer dismisses those alerts with a reason.
+
+Alerts on the fixture pins exist whether or not Dependabot opens PRs for them. They stay open until the maintainer dismisses them, and `deps` will see them until then, so the maintainer dismisses them with reason `tolerable_risk` or `not_used` right after the merge:
+
+```
+gh api -X PATCH repos/<owner>/<repo>/dependabot/alerts/<number> -f state=dismissed -f dismissed_reason=tolerable_risk -f dismissed_comment="eval fixture, pinned on purpose"
+```
 
 ## Epics and dependencies
 

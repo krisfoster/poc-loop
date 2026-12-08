@@ -4,6 +4,15 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = []
 
+# Resolve from the public index with a 3-day cooldown, whatever a developer's own uv config says, so `uv.lock` holds
+# no private mirror address and `uv run --locked` agrees on a laptop with a mirror and in a session without one.
+[tool.uv]
+exclude-newer = "3 days"
+
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true
+
 [dependency-groups]
 dev = [
     "mypy>=2.4.1",

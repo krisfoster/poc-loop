@@ -2,6 +2,10 @@
 
 <!-- tests/test_changelog_version.py checks that the newest versioned heading below matches `version` in plugins/spike-loop/.claude-plugin/plugin.json. -->
 
+## Unreleased
+
+- **`setup` prints a runner command that runs, and keeps the token outside the repository** (#143). Step 8 printed `--root "<root>"`, a flag the runner does not have, and asked for the two budget caps that already default to 3 and 8 USD. It now prints `op run --env-file ~/.config/spike-loop/<owner>-<name>.env -- sh ".../runner/runner" --repo <owner/name> --audit-network` and no longer asks for caps. Step 3 writes `SPIKE_GH_TOKEN` and `GH_TOKEN` to that file (directory created, `chmod 600`, other lines kept) instead of the repository's `.env`, and step 7 runs its two checks with `--env-file` on it; the skill's `allowed-tools` gained narrow rules for `printenv HOME`, `mkdir`, `chmod` and the two `gh_issue.py` checks under `op run`. `tests/test_setup_skill.py` checks the printed flags against the runner's and step 3's wording; new eval case `setup/prints-runner-command` (not run live yet).
+
 ## 1.0.0
 
 - **Two checks for a release** (#147, #148). `tools/test-py39.sh` runs the whole `tests/` suite on Python 3.9, the floor for the scripts and the runner (P4.1), which `./verify.sh` on 3.11 cannot see; run it by hand before a tag and after a change to a script, and never from an unattended session (uv may download 3.9 from GitHub when none is installed). `tests/test_changelog_version.py` fails when the newest versioned heading here differs from `version` in `plugin.json`. Both passed on the first run: 659 tests, 1 skipped, on Python 3.9.6. Probe P7's writer and reader checks were not run (#89, ADR 0002); the owner and outside-account checks were.

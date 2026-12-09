@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Sets a repository up for the issue-driven workflow's runner: guides the creation of a fine-grained GitHub token (the token never passes through this session), stores its 1Password reference in .env, creates the labels, writes spec/workflow.yml and the issue templates, and checks the token and the branch protection. Use when the user types /setup in a project that has spec/PROJECT.md.
+description: Sets a repository up for the issue-driven workflow's runner: guides the creation of a fine-grained GitHub token (the token never passes through this session), stores its 1Password reference in ~/.config/spike-loop/OWNER-REPO.env (outside the repository), creates the labels, writes spec/workflow.yml and the issue templates, and checks the token and the branch protection. Use when the user types /setup in a project that has spec/PROJECT.md.
 disable-model-invocation: true
 model: sonnet
 effort: medium
@@ -12,6 +12,11 @@ allowed-tools:
   - Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/labels" *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/gh_issue.py *)
   - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gh_issue.py" *)
+  - Bash(printenv HOME)
+  - Bash(mkdir -p "*/.config/spike-loop")
+  - Bash(chmod 600 "*/.config/spike-loop/*.env")
+  - Bash(op run --env-file "*/.config/spike-loop/*.env" -- python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gh_issue.py" --repo * search)
+  - Bash(op run --env-file "*/.config/spike-loop/*.env" -- python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gh_issue.py" --repo * alerts)
 ---
 # setup
 
@@ -35,7 +40,7 @@ This command never reads, prints, logs or stores a token value. The person creat
 
    Say that the script asks for the token without echo, refuses an empty one, and gives it to 1Password as an item template on stdin, so it is never in an argument, a file or the output; that it prints `stored: op://<vault>/<item>/credential` on success; and that it must be run in the person's own terminal, not with `!` in this session (there is no terminal to read the token from). Wait for the person to say it is stored. If it printed `not stored`, say why from its line and print the command again. Do not run the line yourself and do not ask for the token.
 
-3. **The reference.** Write `SPIKE_GH_TOKEN=op://<vault>/<item>/credential` into `<root>/.env` with Edit (create the file from `.env.example` when there is one, else with that single line), replacing an existing `SPIKE_GH_TOKEN=` line. Add `SPIKE_GH_TOKEN=` to `.env.example` if that file exists and lacks it. Never print the file.
+3. **The reference.** The token file is `<home>/.config/spike-loop/<owner>-<name>.env`, outside the repository, where `<home>` is the output of `printenv HOME` (run as a command on its own; file tools need an absolute path). The path is fixed: do not honour `XDG_CONFIG_HOME`. Create the directory with `mkdir -p "<home>/.config/spike-loop"` when it is missing. Write the two lines `SPIKE_GH_TOKEN=op://<vault>/<item>/credential` and `GH_TOKEN=op://<vault>/<item>/credential` to that file with Write or Edit. When the file already exists, Read it and replace only its `SPIKE_GH_TOKEN=` and `GH_TOKEN=` lines, keeping every other line. Then run `chmod 600 "<home>/.config/spike-loop/<owner>-<name>.env"` as a command on its own, so the mode does not depend on the editor's default. Do not write `<root>/.env`. Add `SPIKE_GH_TOKEN=` to `<root>/.env.example` if that file exists and lacks it. Never print the token file.
 
 4. **Ignore rules.** Make sure `<root>/.gitignore` has a line `.env` and a line `.spike-loop/`; add the missing ones with Edit and say which were added.
 
@@ -43,6 +48,6 @@ This command never reads, prints, logs or stores a token value. The person creat
 
 6. **Config and templates.** If `<root>/spec/workflow.yml` is missing, copy `${CLAUDE_PLUGIN_ROOT}/templates/workflow.yml` to it with Read and Write, and say that `max_budget_usd_per_session` and `max_budget_usd_per_feature` start at 3 and 8 USD, measured on a small project (`docs/measurements.md`), and that the person changes them in a pull request if their features cost more or less. The runner refuses to start if either is removed or not a number. Never overwrite an existing one. Copy `${CLAUDE_PLUGIN_ROOT}/templates/feature.md` and `epic.md` to `<root>/.github/ISSUE_TEMPLATE/` the same way, never overwriting.
 
-7. **Checks under the token.** Run `op run --env-file "<root>/.env" -- python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gh_issue.py" --repo <owner/name> search` as a command on its own and `op run --env-file "<root>/.env" -- python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gh_issue.py" --repo <owner/name> alerts` as another; say for each whether it worked (the runner uses `GH_TOKEN`, so `.env` must map it: if the first call fails for want of a credential, add the line `GH_TOKEN=op://<vault>/<item>/credential` to `.env` as well and say so). Then check the default branch's rules with `gh api repos/<owner>/<name>/rules/branches/<default branch>` and say whether a rule requires a pull request; if none does, warn in one line that a pushed `feature/*` branch could be merged without review and name the Settings page, and carry on.
+7. **Checks under the token.** Run `op run --env-file "<token file>" -- python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gh_issue.py" --repo <owner/name> search` as a command on its own and `op run --env-file "<token file>" -- python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gh_issue.py" --repo <owner/name> alerts` as another, with `<token file>` the file step 3 wrote; say for each whether it worked. Then check the default branch's rules with `gh api repos/<owner>/<name>/rules/branches/<default branch>` and say whether a rule requires a pull request; if none does, warn in one line that a pushed `feature/*` branch could be merged without review and name the Settings page, and carry on.
 
-8. **Finish.** Print the runner command: `op run --env-file "<root>/.env" -- sh "${CLAUDE_PLUGIN_ROOT}/runner/runner" --root "<root>"`, and that the runbook is `${CLAUDE_PLUGIN_ROOT}/runner/README.md`. End with `Next: set the two budget caps in spec/workflow.yml, commit spec/ and .github/, then run /spike-loop:epic <title> to add work, or start the runner`.
+8. **Finish.** Print the runner command: `op run --env-file ~/.config/spike-loop/<owner>-<name>.env -- sh "${CLAUDE_PLUGIN_ROOT}/runner/runner" --repo <owner/name> --audit-network`, with `<owner>-<name>` and `<owner/name>` replaced by the real repository (the file is the one step 3 wrote; the person's shell expands the `~`), and that the runbook is `${CLAUDE_PLUGIN_ROOT}/runner/README.md`. End with `Next: commit spec/ and .github/, then run /spike-loop:epic <title> to add work, or start the runner`. The budget caps have defaults in the template, so do not ask for them.

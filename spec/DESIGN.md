@@ -1,6 +1,6 @@
 # Design: Spike Loop
 
-Design agreed: 2026-12-08 12:11 | Review: 3 rounds, 31 findings, highest MAJOR (fixed, one filed as #143) | Amended: 2026-12-09 by ADR 0001 (Run setup, Decision 7, Risks 4 and 5, epic 3)
+Design agreed: 2026-12-08 12:11 | Review: 3 rounds, 31 findings, highest MAJOR (fixed, one filed as #143) | Amended: 2026-12-09 by ADR 0001 (Run setup, Decision 7, Risks 4 and 5, epic 3) and ADR 0002 (Run setup, Release line)
 Shape: Shape agreed: 2026-12-07 22:15 | Review: 4 findings, highest MINOR
 
 ## Components
@@ -32,7 +32,7 @@ Shape: Shape agreed: 2026-12-07 22:15 | Review: 4 findings, highest MINOR
 - Runner: `op run --env-file` with a file outside the repo, then `sh plugins/spike-loop/runner/runner --repo owner/name --audit-network`, with Docker Sandboxes signed in and `gitleaks` installed.
 - Configuration: `spec/workflow.yml` on the default branch, read from there only. Secrets by name only: `SPIKE_GH_TOKEN` and `GH_TOKEN` as `op://` references in a file outside the repository.
 - Checks: `./verify.sh` (about five minutes); `tools/test-py39.sh` by hand for the Python 3.9 floor (about six minutes, needs 3.9 installed or network access, never run by a session); the evals by hand.
-- Release: rename the changelog's Unreleased section, set `version` in `plugins/spike-loop/.claude-plugin/plugin.json`, and tag `v` plus the version by hand. 1.0.0 is issue #95; the Python 3.9 run and the changelog check are built (#147, #148), so it waits only for probe P7 (#89).
+- Release: rename the changelog's Unreleased section, set `version` in `plugins/spike-loop/.claude-plugin/plugin.json`, and tag `v` plus the version by hand. 1.0.0 is issue #95; the Python 3.9 run and the changelog check are built (#147, #148), and probe P7 (#89) is closed with its writer and reader checks not run (ADR 0002).
 - Test data: none stored; tests use fakes (`fake_gh.py`, `fake_claude.py`, `fake_sbx.py`) and temporary directories, and eval fixtures are small repositories under `evals/fixtures/`.
 
 ## Decisions

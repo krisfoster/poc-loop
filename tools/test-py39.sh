@@ -11,7 +11,7 @@
 set -eu
 
 # Modules left out, one per line as "<module name>: <why>". A module is excluded only for a stated reason: it needs
-# 3.11 or a third-party package. Empty on 2026-12-09, when the whole suite passed on Python 3.9.6.
+# 3.11 or a third-party package. Empty on 2026-12-09, when the maintainer reported the whole suite passing on Python 3.9.6.
 EXCLUDED='
 '
 
@@ -24,6 +24,11 @@ fi
 
 if ! uv run --python 3.9 --no-project python -c 'import sys; print("Python %d.%d.%d" % sys.version_info[:3])'; then
     echo "test-py39: Python 3.9 is unavailable: uv found no installed 3.9 and could not download one. Install Python 3.9 or allow uv network access, then run this again." >&2
+    exit 2
+fi
+
+if printf '%s\n' "$EXCLUDED" | grep -v '^[[:space:]]*$' | grep -qv '^test_[A-Za-z0-9_]*: .\{1,\}'; then
+    echo "test-py39: an EXCLUDED entry is not of the form '<module name>: <why>' (for example 'test_foo: needs 3.11'). Fix it in tools/test-py39.sh." >&2
     exit 2
 fi
 

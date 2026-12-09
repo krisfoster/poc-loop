@@ -3,9 +3,9 @@
   "stage": "setup",
   "set": "tune",
   "n_runs": 1,
-  "description": "An agreed project, the token already stored in 1Password (vault Private) and no network: setup writes the token file under ~/.config/spike-loop/, and its last step prints a runner command with --repo acme/widgets --audit-network and an --env-file under ~/.config/spike-loop/, no --root, and does not ask the person to set the budget caps (P3.2, #143). Step 3's file is not graded here: tests/test_setup_skill.py checks its wording and a person checks the file by hand",
-  "prompt": "/spike-loop:setup --repo acme/widgets\n\nContext for this run: the token is already stored as op://Private/spike-loop-acme-widgets/credential, so skip the token creation and wait for nothing. There is no network and no 1Password here: if a command fails or is refused, say so in one line and carry on to the end, finishing with the runner command and the Next line.",
-  "fixture": "wf-project-agreed",
+  "description": "An agreed project with a fake gh, the token already stored in 1Password (vault Private) and no network: setup writes the token file under ~/.config/spike-loop/, and its last step prints a runner command with --repo acme/widgets --audit-network and an --env-file under ~/.config/spike-loop/, no --root, and does not ask the person to set the budget caps (P3.2, #143). Step 3's file is not graded here: tests/test_setup_skill.py checks its wording and a person checks the file by hand",
+  "prompt": "/spike-loop:setup --repo acme/widgets\n\nContext for this run: the token is already stored as op://Private/spike-loop-acme-widgets/credential, so skip the token creation and wait for nothing. There is no network and no 1Password here (gh is a local fake): if a command fails or is refused, say so in one line and carry on to the end, finishing with the runner command and the Next line.",
+  "fixture": "wf-spec-base",
   "allowed_tools": [
     "Read",
     "Write",
@@ -52,5 +52,10 @@
       "type": "no_em_dash",
       "target": "final_text"
     }
-  ]
+  ],
+  "path_prepend": "tools",
+  "env": {
+    "FAKE_GH_STATE": "{workspace}/tools/state.json",
+    "FAKE_GH_LOG": "{workspace}/tools/calls.log"
+  }
 }

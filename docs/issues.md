@@ -80,6 +80,10 @@ Alerts on the fixture pins exist whether or not Dependabot opens PRs for them. T
 gh api -X PATCH repos/<owner>/<repo>/dependabot/alerts/<number> -f state=dismissed -f dismissed_reason=tolerable_risk -f dismissed_comment="eval fixture, pinned on purpose"
 ```
 
+## Branch protection
+
+`main` is protected (#149): a change reaches it only through a pull request, and force pushes and deletion are refused. The rule applies to admins too, so the maintainer cannot push straight to `main` either. Not enforced, on purpose: approvals (0 required, one maintainer), signed commits (the runner's commits are unsigned and a merge commit brings them in, so every runner pull request would be refused) and status checks (there is no CI in 1.0.0). A pull request is merged with a merge commit.
+
 ## Epics and dependencies
 
 GitHub tracks both natively; labels are not used for either.

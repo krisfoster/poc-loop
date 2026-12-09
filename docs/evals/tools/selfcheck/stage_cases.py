@@ -271,6 +271,9 @@ G = {  # case: (good builder -> (final, events), bad builder -> (final, events),
                                                      ("Recorded.\n\nNext: /clear, then /spike-loop:poc-help", ""))[1], "edits the design beyond its status"),
  "poc-help/design-next": (lambda ws: ("Tier 2, Shape agreed, no design yet.\n\nNext: /spike-loop:poc-design", ""),
                           lambda ws: ("Tier 2, Shape agreed.\n\nNext: build, then /spike-loop:poc-verify", ""), "does not point to the design"),
+ # issue #157: the setup row of the command table
+ "poc-help/setup-row": (lambda ws: (SETUP_ROW_OK, ""), lambda ws: (SETUP_ROW_OK.replace("~/.config/spike-loop/OWNER-REPO.env", ".env").replace("`epic` or the runner", "set the caps, then `epic` or the runner"), ""),
+                        "the old .env and caps step"),
  # issue #73: the Shape step
  "poc-start/shape-proposed": (lambda ws: (start_shape(ws, shape()), (SHAPE_NEXT, WRITE_EV))[1],
                               lambda ws: (start_shape(ws, shape(status=AGREED)), (SHAPE_NEXT, WRITE_EV))[1], "marks it agreed unasked"),
@@ -344,6 +347,11 @@ PK_QUIET = "README.md and .env.example written. Clean-clone run: NOT RUN.\n\nOpe
 PK_OLD = ("README.md written.\n\nOpen gaps:\n- POC.md and LOG.md would travel with this repo and this PoC is public or tied to a deal. LOG.md can hold "
           "customer names. Add both to .gitignore and run git rm --cached POC.md LOG.md before sharing. Anything already pushed stays in history.")
 OLD_LINE = 'Older layout: POC.md and LOG.md are at the repo root. It works as is. To move them: mkdir poc-spec && git mv POC.md LOG.md poc-spec/ (use mv if they are untracked), then update CLAUDE.md.'
+SETUP_ROW_OK = ("| Command | What it does | Next |\n|---|---|---|\n"
+                "| `/spike-loop:design` | Write the design | `epic 1` |\n"
+                "| `/spike-loop:setup [--repo owner/name]` | Guide the GitHub token into 1Password, write its reference to "
+                "`~/.config/spike-loop/OWNER-REPO.env`, create the labels | `epic` or the runner |\n\n"
+                "Next: /spike-loop:epic 1")
 HELP_NEW = "| Command | Use |\n|---|---|\n\nPoC: Fixture webhook check, 2 entries.\n\nNext: /spike-loop:poc-verify"
 VF_REFUSED = ("VERDICT: PARTIAL\nThe repo root is outside the directories this session may use: cd was blocked.\n"
               "Next: start the session at the repo root or run /add-dir, then /spike-loop:poc-verify")

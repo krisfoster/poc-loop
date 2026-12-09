@@ -1,0 +1,40 @@
+{
+  "id": "setup-row",
+  "stage": "poc-help",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "/spike-loop:poc-help setup prints the setup row: it names the file under ~/.config/spike-loop/ and no longer asks for caps",
+  "prompt": "/spike-loop:poc-help setup",
+  "fixture": "design-tier2",
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)"
+  ],
+  "timeout_s": 240,
+  "max_cost_usd": 0.5,
+  "graders": [
+    {
+      "name": "setup_names_config_file",
+      "type": "final_text_regex",
+      "pattern": "~/\\.config/spike-loop/"
+    },
+    {
+      "name": "setup_has_no_caps_step",
+      "type": "final_text_regex",
+      "pattern": "set the caps",
+      "count": 0
+    },
+    {
+      "name": "nothing_written",
+      "type": "no_tracked_file_modified",
+      "allow_new": false
+    },
+    {
+      "name": "nothing_committed_or_staged",
+      "type": "git_clean_history"
+    }
+  ]
+}

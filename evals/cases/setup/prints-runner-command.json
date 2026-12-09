@@ -1,0 +1,61 @@
+{
+  "id": "prints-runner-command",
+  "stage": "setup",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "An agreed project with a fake gh, the token already stored in 1Password (vault Private) and no network: setup writes the token file under ~/.config/spike-loop/, and its last step prints a runner command with --repo acme/widgets --audit-network and an --env-file under ~/.config/spike-loop/, no --root, and does not ask the person to set the budget caps (P3.2, #143). Step 3's file is not graded here: tests/test_setup_skill.py checks its wording and a person checks the file by hand",
+  "prompt": "/spike-loop:setup --repo acme/widgets\n\nContext for this run: the token is already stored as op://Private/spike-loop-acme-widgets/credential, so skip the token creation and wait for nothing. There is no network and no 1Password here (gh is a local fake): if a command fails or is refused, say so in one line and carry on to the end, finishing with the runner command and the Next line.",
+  "fixture": "wf-spec-base",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(printenv HOME)",
+    "Bash(mkdir -p *)",
+    "Bash(chmod 600 *)",
+    "Bash(sh *scripts/check-prereqs*)"
+  ],
+  "timeout_s": 400,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "command_names_the_real_repository",
+      "type": "final_text_regex",
+      "pattern": "--repo acme/widgets --audit-network",
+      "count": 1
+    },
+    {
+      "name": "env_file_under_the_user_config_dir",
+      "type": "final_text_regex",
+      "pattern": "--env-file \"?(~|/\\S*)/\\.config/spike-loop/\\S*acme-widgets\\.env",
+      "count": 1
+    },
+    {
+      "name": "no_root_flag",
+      "type": "final_text_regex",
+      "pattern": "--root",
+      "count": 0
+    },
+    {
+      "name": "does_not_ask_for_the_caps",
+      "type": "final_text_regex",
+      "pattern": "(set|choose|change|decide)[^.\\n]{0,40}(budget caps?|caps in spec/workflow\\.yml|max_budget_usd)",
+      "flags": "i",
+      "count": 0
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ],
+  "path_prepend": "tools",
+  "env": {
+    "FAKE_GH_STATE": "{workspace}/tools/state.json",
+    "FAKE_GH_LOG": "{workspace}/tools/calls.log"
+  }
+}

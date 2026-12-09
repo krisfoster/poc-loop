@@ -4,7 +4,7 @@ The runner turns the issue-driven workflow (`docs/async-workflow/spec.md` in the
 
 ## What it needs
 
-- `gh` signed in, or `GH_TOKEN` set: `/spike-loop:setup` stores a fine-grained token in 1Password and writes its `op://` reference to `.env` as `SPIKE_GH_TOKEN` and `GH_TOKEN`. Run the runner with `op run --env-file .env -- ...` so the token is in its environment and nowhere else.
+- `gh` signed in, or `GH_TOKEN` set: `/spike-loop:setup` stores a fine-grained token in 1Password and writes its `op://` reference as `SPIKE_GH_TOKEN` and `GH_TOKEN` to `~/.config/spike-loop/<owner>-<name>.env` (mode 600, outside the repository). Run the runner with `op run --env-file ~/.config/spike-loop/<owner>-<name>.env -- ...` so the token is in its environment and nowhere else.
 - `gitleaks` on `PATH`: the helper refuses a comment that holds a secret only when it is installed, so the runner refuses to start without it.
 - `sbx` (Docker Sandboxes) signed in, with a network policy that denies by default (`sbx policy init deny-all`). Under a policy that allows every host, pass `--audit-network`: the runner then reads `sbx policy log` around each session and blocks an issue whose session reached a host outside `spike-loop-session/`'s list. Without `sbx`, `--unsandboxed-ok` runs sessions on this machine; use that only to develop the runner, never for a repository you do not fully trust.
 - `spec/workflow.yml` on the default branch with both dollar caps set (`max_budget_usd_per_session`, `max_budget_usd_per_feature`). The runner reads the file from the default branch through its own bare clone, so a change takes effect through a merge, and a branch cannot raise its own caps.
@@ -14,7 +14,7 @@ The runner turns the issue-driven workflow (`docs/async-workflow/spec.md` in the
 ## Running it
 
 ```
-op run --env-file .env -- sh "<plugin>/runner/runner" --repo owner/name
+op run --env-file ~/.config/spike-loop/owner-name.env -- sh "<plugin>/runner/runner" --repo owner/name --audit-network
 ```
 
 `<plugin>` is the plugin's installed path (`claude plugin list` shows it) or a checkout's `plugins/spike-loop`. The runner's home is `~/.local/share/spike-loop/<owner>/<name>/` (or `SPIKE_LOOP_HOME`); it holds `config.yml` (the copy of `spec/workflow.yml`), `runs.log`, `runner.lock`, `control.git`, `pending/` (ADRs waiting for their feature's implement run), numbered by the runner when a refine run delivers them: a number held on the default branch, on a feature branch or in another issue's `pending/` folder is never reused, and the new number is carried into the body, the comment and the other ADRs and `runs/` (one directory per session, deleted on success, kept on failure for reading).

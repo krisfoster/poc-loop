@@ -5,7 +5,7 @@ The runbook ships with the plugin so it is at hand where the runner is: [`plugin
 Before the first unattended session on a machine, sign `sbx` in and run the probe once:
 
 ```
-op run --env-file .env -- sh "<plugin>/runner/runner" --repo owner/name --probe
+op run --env-file ~/.config/spike-loop/owner-name.env -- sh "<plugin>/runner/runner" --repo owner/name --probe
 ```
 
 It reports the exit code of a help call inside a sandbox over an empty clone, whether a GitHub token was visible to the session (it must not be), and the hosts the session reached (the model API only). Record the result in `findings.md` as P6.

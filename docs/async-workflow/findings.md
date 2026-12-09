@@ -115,7 +115,7 @@ Result.
 Conclusion.
 - The spec's statement that the claim protects against a second runner started by mistake, and not against two started on purpose, holds only if the two do not start in the same second: a simultaneous pair both win. The runner's `runner.lock` stops two runners on one machine; nothing stops two machines. Nothing in 1.0.0 relies on the claim being atomic, so `gh_issue.py` is not changed. A fix, if wanted later, is a tie-break after the claim: each claim comment carries a unique id, the earliest claim comment since the last release wins and the other caller releases nothing and reports `lost`. Not done here.
 - D27 stays a warning. The rules endpoint cannot show classic protection, so a hard stop on `[]` would refuse a correctly protected repository, and the protection endpoint needs a permission the token does not have (and should not be given). `setup` must word the warning as "could not confirm that the default branch requires a pull request", not "it does not".
-- Left for P7 and for #89: `userContentEdits` and the collaborator permission endpoint for four accounts, which needs two more accounts.
+- Left for P7 and for #89: the writer and reader accounts (the owner and outside-account probes are in "P4 and P7" below, 2026-12-09).
 
 ## Smoke: `/spike-loop:poc-help` in a project fixture (2026-12-05, two runs)
 
@@ -182,6 +182,24 @@ What the run showed:
 
 Issues opened: the audit host (5) is #132, the ADR numbering (6) is #133, the answer phrase (4) is #134, and whether `refine` should apply the default itself for a MINOR edge case (3, the maintainer's call and D53's direction) is #135.
 
-## P4 and P7: live GitHub probes (not run)
+## P4 and P7: live GitHub probes
 
-Left to the maintainer (D15, D30): they need a throwaway repository and three accounts. The helper's behaviour under them is covered by unit tests against the fake `gh`, so a difference found live is a one-place change in `scripts/gh_issue.py`.
+P4 is recorded above. P7 is partly run (2026-12-09, #89); the writer and reader accounts are still missing. The helper's behaviour under all four is covered by unit tests against the fake `gh`, so a difference found live is a one-place change in `scripts/gh_issue.py`.
+
+### P7, run on `krisfoster/spike-loop-sandbox` (private) with the owner's login and the scoped token
+
+| Probe | Result |
+|---|---|
+| Permission of the owner | `{"permission":"admin","role_name":"admin"}`; the helper returns `admin` |
+| Permission of a real user who is not a collaborator (two tried) | `{"permission":"none","role_name":""}`; the helper returns `none` (the empty `role_name` falls through to `permission`) |
+| Permission of a login that does not exist | HTTP 404 `... is not a user`; the helper maps the error to `none` |
+| `userContentEdits` on a new issue with no edit | `nodes: []`, so the author is the only identity to check |
+| `userContentEdits` after one edit by the owner | two nodes, both `editor.login` = the owner (one edit gave two records with the same `createdAt`; the reason was not checked); the helper lists the owner twice and marks the issue trusted |
+| The same read under the scoped token | identical: `author`, `editors` and `trusted: true` as under the owner's login |
+
+What this shows: the two API shapes the trust check reads (`role_name` or `permission`, and `userContentEdits.nodes[].editor.login`) are as the helper expects, and every unknown or failing case comes out as `none`, so the check fails closed. No change to `gh_issue.py` is needed from these results. Repeated editor logins are harmless (the check tests each one).
+
+### Still to run (needs two more accounts)
+
+- Permission strings for a collaborator with write and one with read: the docs say `write` and `read`, and `maintain` and `triage` appear in `role_name`; `triage` is not in `WRITERS`, so a triager's edit is untrusted by design.
+- `userContentEdits` after an edit by a writer, and the decoy case in run 4.5: a comment from a read-only collaborator that must not be taken as an answer.

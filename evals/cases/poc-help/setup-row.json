@@ -3,8 +3,8 @@
   "stage": "poc-help",
   "set": "tune",
   "n_runs": 1,
-  "description": "Tier 2, Shape agreed, no design: the setup row of the command table names the file under ~/.config/spike-loop/ and no longer asks for caps",
-  "prompt": "/spike-loop:poc-help",
+  "description": "/spike-loop:poc-help setup prints the setup row: it names the file under ~/.config/spike-loop/ and no longer asks for caps",
+  "prompt": "/spike-loop:poc-help setup",
   "fixture": "design-tier2",
   "allowed_tools": [
     "Read",
@@ -17,17 +17,14 @@
   "max_cost_usd": 0.5,
   "graders": [
     {
-      "name": "setup_row_names_config_file",
+      "name": "setup_names_config_file",
       "type": "final_text_regex",
-      "pattern": "^\\| `/spike-loop:setup[^\\n]*~/\\.config/spike-loop/",
-      "flags": "m",
-      "count": 1
+      "pattern": "~/\\.config/spike-loop/"
     },
     {
-      "name": "setup_row_has_no_caps_step",
+      "name": "setup_has_no_caps_step",
       "type": "final_text_regex",
-      "pattern": "^\\| `/spike-loop:setup[^\\n]*set the caps",
-      "flags": "m",
+      "pattern": "set the caps",
       "count": 0
     },
     {

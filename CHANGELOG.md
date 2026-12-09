@@ -1,5 +1,7 @@
 # Changelog
 
+<!-- tests/test_changelog_version.py checks that the newest versioned heading below matches `version` in plugins/spike-loop/.claude-plugin/plugin.json. -->
+
 ## Unreleased
 
 - **A Dependabot policy is in place** (#128). `.github/dependabot.yml` has Dependabot open weekly patch and minor updates of the repo's real dependencies (the root `uv` entry, grouped) and leaves major bumps to the `deps` skill. The deliberately vulnerable pins in `evals/fixtures/` are excluded with an `ignore` rule per fixture directory, checked by `tests/test_dependabot_policy.py`. `docs/issues.md` has a Dependabot section, including that alerts on the fixtures stay open until the maintainer dismisses them. Nothing in the plugin changes.

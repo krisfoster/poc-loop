@@ -27,6 +27,14 @@ Other modes:
 
 From cron or a Pane loop, start it every few minutes with the same command: a second copy refuses to start while the first holds `runner.lock`.
 
+## One runner per repository
+
+Run one runner per repository. A second runner on the same repository is unsupported (the word `spec/PROJECT.md` Shape uses), and nothing in the runner makes it safe.
+
+- `runner.lock` stops a second copy on one machine, as [described above](#running-it). It is a file on that machine: nothing stops a runner on a second machine.
+- The `in-progress` claim label guards against a second runner started by mistake, not on purpose. A claim that starts after the first one's label is written loses, and the second runner skips the issue.
+- The claim is not atomic (D18). Two claims in the same second can both win, and the result is a duplicated run: two sessions working the same issue. In the race trial both claims printed `claimed` in six of six runs (`docs/async-workflow/findings.md`, "P4: the claim under a race").
+
 ## Reading `runs.log`
 
 One JSON object per line: `{"kind": "run", "at": ..., "issue": 12, "skill": "implement", "cost": 1.23, "result": "Result: state:pr-open", "ok": true, "run_dir": null}`. A `cost` of `null` means the session left no cost figure (a timeout or a crash); the budget check counts it as the session cap. A `{"kind": "reset", "issue": 12}` line is written when a person has moved an issue out of `state:blocked`: the feature's spend is summed from the last reset.

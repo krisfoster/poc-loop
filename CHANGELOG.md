@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- **The runner README states the one-runner limit** (#161). A new section, "One runner per repository", calls a second runner on the same repository unsupported and says to run one. `runner.lock` stops a second copy on one machine only; nothing stops a runner on a second machine; the `in-progress` claim guards against a mistake, not a deliberate second runner, and two claims in the same second can both win, which duplicates the run (D18, `docs/async-workflow/findings.md` P4). Docs only; the claim is unchanged.
 - **The runner removes `state:pr-open` and `in-progress` when the pull request merges** (#111). On each pass it lists closed issues labelled `state:pr-open` (`gh_issue.search_closed`, one page of 100) and, for those whose `Fixes` pull request merged, removes both labels (`queue.cleanup_merged`); a closed issue with any other pull request state is left alone. `next` and `audit` still see open issues only. The spec and the runner README say "done" means the issue is closed.
 - **`poc-help` describes `setup` as it works now** (#157). The `setup` row names `~/.config/spike-loop/OWNER-REPO.env` instead of `.env` and no longer sends you to set caps. A new eval case, `poc-help/setup-row` (`/spike-loop:poc-help setup`), checks both; one live run passed, 0.004 USD.
 - **`main` is protected** (#149). Branch protection on `krisfoster/poc-loop` refuses direct pushes, force pushes and deletion, for admins too; no approvals, signed commits or status checks are required. `docs/issues.md` says what is enforced. Nothing in the plugin changes.

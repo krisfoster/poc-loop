@@ -438,7 +438,8 @@ class RunnerTransitions(Base):
         self.assertNotIn("in-progress", names)
         calls = [json.loads(l) for l in self.log_file.read_text().splitlines()]
         pulls_post = [c for c in calls if c["argv"][0] == "api" and c["argv"][1].endswith("/pulls") and "POST" in c["argv"]]
-        states = [c for c in calls if "state:pr-open" in json.dumps(c)]
+        # a write that sets the label, not the closed-issue query that filters on it (labels=state:pr-open, #111)
+        states = [c for c in calls if "state:pr-open" in json.dumps(c) and "labels=state:pr-open" not in json.dumps(c)]
         self.assertTrue(pulls_post and states)
         self.assertLess(calls.index(pulls_post[0]), calls.index(states[0]))  # the PR exists before the state is set
 

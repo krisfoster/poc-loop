@@ -438,7 +438,8 @@ class RunnerTransitions(Base):
         self.assertNotIn("in-progress", names)
         calls = [json.loads(l) for l in self.log_file.read_text().splitlines()]
         pulls_post = [c for c in calls if c["argv"][0] == "api" and c["argv"][1].endswith("/pulls") and "POST" in c["argv"]]
-        states = [c for c in calls if "state:pr-open" in json.dumps(c)]
+        # a write that sets the label, not the closed-issue query that filters on it (labels=state:pr-open, #111)
+        states = [c for c in calls if "state:pr-open" in json.dumps(c) and "labels=state:pr-open" not in json.dumps(c)]
         self.assertTrue(pulls_post and states)
         self.assertLess(calls.index(pulls_post[0]), calls.index(states[0]))  # the PR exists before the state is set
 
@@ -649,6 +650,117 @@ class QueueTests(Base):
                                    "skill": "deps", "cost": 0.1, "result": "Result: none", "ok": True}) + "\n")
         rc, out = self.run_queue("next", log=log)
         self.assertEqual(out.strip().splitlines()[-1], "next: idle")
+
+    # ----- #111: the labels of a merged pull request -----
+
+    OLD_CLAIM = [{"event": "labeled", "label": {"name": "in-progress"}, "created_at": "2026-01-01T00:00:00Z"}]
+
+    def names(self, number):
+        return [lab["name"] for lab in self.current()["issues"][str(number)]["labels"]]
+
+    def writes(self):
+        return [l for l in self.log_file.read_text().splitlines() if "DELETE" in l or "POST" in l or "PATCH" in l] if self.log_file.exists() else []
+
+    def test_merged_label_cleanup_removes_pr_open(self):
+        self.state([issue(12, labels=("feature", "priority:high", "state:pr-open"), state="closed")],
+                   pulls=[{"number": 1, "body": "Fixes #12", "state": "closed", "merged_at": "2026-12-02T10:00:00Z"}])
+        rc, out = self.run_queue("next")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("pr merged: #12", out)
+        self.assertEqual(self.names(12), ["feature", "priority:high"])
+        self.assertEqual(self.current()["issues"]["12"]["comments"], [])
+
+    def test_merged_label_cleanup_with_a_stale_claim_is_not_blocked(self):
+        self.state([issue(12, labels=("feature", "priority:high", "state:pr-open", "in-progress"), state="closed", events=self.OLD_CLAIM)],
+                   pulls=[{"number": 1, "body": "Fixes #12", "state": "closed", "merged_at": "2026-12-02T10:00:00Z"}])
+        rc, out = self.run_queue("next")
+        self.assertNotIn("stale", out)
+        self.assertEqual(self.names(12), ["feature", "priority:high"])
+        self.assertEqual(self.current()["issues"]["12"]["comments"], [])
+
+    def test_merged_label_cleanup_leaves_other_pull_requests_alone(self):
+        """A closed issue whose PR is closed unmerged, open or missing keeps its labels, even with an old claim; an open one is still blocked."""
+        pr = ("feature", "priority:high", "state:pr-open")
+        self.state([issue(20, labels=pr, state="closed"),
+                    issue(21, labels=pr, state="closed"),
+                    issue(22, labels=pr, state="closed"),
+                    issue(23, labels=pr + ("in-progress",), state="closed", events=self.OLD_CLAIM),
+                    issue(24, labels=pr),
+                    issue(25, labels=pr)],
+                   pulls=[{"number": 1, "body": "Fixes #20", "state": "closed", "merged_at": None},
+                          {"number": 2, "body": "Fixes #21", "state": "open", "merged_at": None},
+                          {"number": 3, "body": "Fixes #23", "state": "closed", "merged_at": None},
+                          {"number": 4, "body": "Fixes #24", "state": "closed", "merged_at": None},
+                          {"number": 5, "body": "Fixes #25", "state": "open", "merged_at": None}])
+        rc, out = self.run_queue("next")
+        st = self.current()
+        for n in (20, 21, 22):
+            self.assertEqual(self.names(n), list(pr))
+            self.assertEqual(st["issues"][str(n)]["comments"], [])
+        self.assertEqual(self.names(23), list(pr) + ["in-progress"])
+        self.assertEqual(st["issues"]["23"]["comments"], [])
+        self.assertNotIn("stale: #23", out)
+        self.assertIn("state:blocked", self.names(24))
+        self.assertIn("closed without a merge", st["issues"]["24"]["comments"][-1]["body"])
+        self.assertIn("state:pr-open", self.names(25))
+
+    def test_merged_label_cleanup_keeps_the_labels_of_an_open_issue(self):
+        self.state([issue(12, labels=("feature", "priority:high", "state:pr-open")),
+                    issue(13, labels=("feature", "priority:high", "state:pr-open", "in-progress"),
+                          events=[{"event": "labeled", "label": {"name": "in-progress"}, "created_at": queue_mod.now().strftime("%Y-%m-%dT%H:%M:%SZ")}])],
+                   pulls=[{"number": 1, "body": "Fixes #12", "state": "closed", "merged_at": "2026-12-02T10:00:00Z"},
+                          {"number": 2, "body": "Fixes #13", "state": "closed", "merged_at": "2026-12-02T10:00:00Z"}])
+        rc, out = self.run_queue("next")
+        for n in (12, 13):
+            self.assertIn("state:pr-open", self.names(n))
+            self.assertNotIn("state:blocked", self.names(n))
+        self.assertIn("in-progress", self.names(13))
+
+    def test_merged_label_cleanup_never_claims_the_closed_issue(self):
+        self.state([issue(12, labels=("feature", "priority:high", "state:pr-open"), state="closed")],
+                   pulls=[{"number": 1, "body": "Fixes #12", "state": "closed", "merged_at": "2026-12-02T10:00:00Z"}])
+        rc, out = self.run_queue("next")
+        self.assertNotIn("next: refine 12", out)
+        self.assertNotIn("next: implement 12", out)
+        self.assertEqual(out.strip().splitlines()[-1], "next: deps")
+
+    def test_merged_label_cleanup_second_pass_writes_nothing_and_dry_pass_writes_nothing(self):
+        self.state([issue(12, labels=("feature", "priority:high", "state:pr-open", "in-progress"), state="closed")],
+                   pulls=[{"number": 1, "body": "Fixes #12", "state": "closed", "merged_at": "2026-12-02T10:00:00Z"}])
+        rc, out = self.run_queue("status")
+        self.assertIn("pr merged: #12", out)
+        self.assertEqual(self.writes(), [])
+        self.assertEqual(self.names(12), ["feature", "priority:high", "state:pr-open", "in-progress"])
+        self.run_queue("next")
+        self.assertEqual(self.names(12), ["feature", "priority:high"])
+        self.log_file.write_text("")
+        rc, out = self.run_queue("next")
+        self.assertNotIn("pr merged", out)
+        self.assertEqual(self.writes(), [])
+
+    def test_search_closed_lists_closed_pr_open_issues_only(self):
+        import gh_issue
+        self.state([issue(12, labels=("feature", "state:pr-open"), state="closed"),
+                    issue(13, labels=("feature", "state:ready-to-implement"), state="closed"),
+                    issue(14, labels=("feature", "state:pr-open"))])
+        gh = self.gh()
+        self.assertEqual([i["number"] for i in gh_issue.search_closed(gh)], [12])
+        self.assertEqual([i["number"] for i in gh_issue.search(gh, [], False, None, False)], [14])
+        self.log_file.write_text("")
+        gh_issue.search_closed(gh)
+        self.assertIn("labels=state:pr-open", self.log_file.read_text())
+        self.assertIn("state=closed", self.log_file.read_text())
+
+    def test_search_closed_in_the_runner_queue_pass(self):
+        if not shutil.which("gitleaks"):  # the runner only checks that it exists; this pass posts no comment
+            shim = self.bin / "gitleaks"
+            shim.write_text("#!/bin/sh\nexit 0\n")
+            shim.chmod(shim.stat().st_mode | stat.S_IEXEC)
+        self.state([issue(12, labels=("feature", "priority:high", "state:pr-open", "in-progress"), state="closed")],
+                   pulls=[{"number": 1, "body": "Fixes #12", "state": "closed", "merged_at": "2026-12-02T10:00:00Z"}])
+        rc, out, _ = self.run_runner("--max-loops", "1")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.names(12), ["feature", "priority:high"])
 
     def test_states_agree_with_the_helper(self):
         import gh_issue

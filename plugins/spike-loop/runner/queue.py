@@ -124,6 +124,26 @@ def set_blocked(gh: gh_issue.Gh, number: int, why: str, dry: bool) -> None:
     gh_issue.post_comment(gh, number, "Blocked by the runner: %s" % why)
 
 
+def cleanup_merged(gh: gh_issue.Gh, closed: List[Dict[str, object]], dry: bool) -> List[str]:
+    """Closed issues whose pull request merged lose `state:pr-open` and `in-progress`. A closed issue whose pull
+    request is closed unmerged, open or not found is left alone: no block, no comment, no stale-claim check."""
+    lines: List[str] = []
+    for iss in closed:
+        if iss.get("state_label") != "state:pr-open":
+            continue
+        n = int(str(iss["number"]))
+        if gh_issue.pr_state(gh, n) != "merged":
+            continue
+        lines.append("pr merged: #%d" % n)
+        if not dry:
+            gh_issue.remove_label(gh, n, "state:pr-open")
+            if iss.get("in_progress"):
+                gh_issue.remove_label(gh, n, gh_issue.CLAIM)
+        iss["state_label"] = None
+        iss["in_progress"] = False
+    return lines
+
+
 def housekeeping(gh: gh_issue.Gh, issues: List[Dict[str, object]], cfg: Dict[str, object], log_path: Optional[str],
                  dry: bool) -> List[str]:
     """Stale claims, closed pull requests, resets and budgets. Returns one line per action (taken or, dry, found)."""
@@ -263,7 +283,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     dry = a.mode == "status"
     try:
         issues = gh_issue.search(gh, [], False, None, True)
-        notes = housekeeping(gh, issues, cfg, a.log, dry)
+        closed = gh_issue.search_closed(gh)
+        notes = cleanup_merged(gh, closed, dry) + housekeeping(gh, issues, cfg, a.log, dry)
         picked, more = candidates(gh, issues, dry)
         pick = decide(cfg, a.log, picked)
     except gh_issue.GhError as exc:

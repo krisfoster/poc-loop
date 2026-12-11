@@ -425,8 +425,8 @@ def apply_outbox(gh: Gh, outbox: str) -> List[str]:
 
 
 def search(gh: Gh, labels: Sequence[str], no_state: bool, title: Optional[str],
-           with_blockers: bool) -> List[Dict[str, object]]:
-    path = "issues?state=open&per_page=100"
+           with_blockers: bool, issue_state: str = "open") -> List[Dict[str, object]]:
+    path = "issues?state=%s&per_page=100" % issue_state
     if labels:
         path += "&labels=" + ",".join(labels)
     issues = gh.api(gh.path(path))
@@ -452,6 +452,12 @@ def search(gh: Gh, labels: Sequence[str], no_state: bool, title: Optional[str],
     order = {"priority:critical": 0, "priority:high": 1, "priority:medium": 2, "priority:low": 3}
     out.sort(key=lambda e: (order.get(str(e.get("priority")), 4), str(e.get("created_at") or ""), int(str(e["number"]))))
     return out
+
+
+def search_closed(gh: Gh) -> List[Dict[str, object]]:
+    """Closed issues still carrying `state:pr-open` (one page of 100), for the runner's label cleanup only. `next`
+    and `audit` use `search`, which lists open issues."""
+    return search(gh, ["state:pr-open"], False, None, False, "closed")
 
 
 # ---------- main ----------

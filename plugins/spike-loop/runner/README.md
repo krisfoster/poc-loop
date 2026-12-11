@@ -39,6 +39,10 @@ A session has no web. The runner starts every session with `--disallowedTools We
 
 The last comment on the issue says why: the rounds ran out, no progress, a cap, a timeout, a refused call, an untrusted edit, a stale claim, a rejected pull request, or a runner failure. Fix the cause (edit the spec, fix the code on the `feature/<n>-<slug>` branch, raise a cap through a merge), then remove `state:blocked` and set the state to resume from (`state:refining` or `state:ready-to-implement`). The runner writes a `reset` line and picks it up on its next pass. Never set `in-progress` by hand; if a run died, the runner releases the claim after `stale_claim_hours`.
 
+## When a pull request merges
+
+The pull request says `Fixes #<n>`, so the merge closes the issue. On its next pass the runner removes `state:pr-open` and `in-progress` from that closed issue, so a closed issue carries no state label; "done" means the issue is closed. The runner reads the latest 100 pull requests and one page of 100 closed `state:pr-open` issues, so an issue whose merged pull request is older than that reads as not found and keeps its label (remove it by hand). A closed issue whose pull request was closed without a merge, is still open or is not found is left alone, with no comment and no block; an open issue is never cleaned up this way.
+
 ## Stopping it
 
 Send `SIGTERM` or `Ctrl-C`: the runner finishes nothing in flight (the session's own `timeout` ends it), removes its lock and exits. An issue it held is released by the stale check on the next start, or by hand with `python3 "<plugin>/scripts/gh_issue.py" release <n>`.

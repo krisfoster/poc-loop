@@ -230,7 +230,9 @@ class Runner:
                 print("runner stopped: %s" % exc, flush=True)
                 return 2
             issues = gh_issue.search(self.gh, [], False, None, True)
-            notes = queue_mod.housekeeping(self.gh, issues, self.cfg, self.log_path, False)
+            closed = gh_issue.search_closed(self.gh)
+            notes = queue_mod.cleanup_merged(self.gh, closed, False)
+            notes += queue_mod.housekeeping(self.gh, issues, self.cfg, self.log_path, False)
             picked, more = queue_mod.candidates(self.gh, issues, False)
             pick = queue_mod.decide(self.cfg, self.log_path, picked)
             for line in notes + more:

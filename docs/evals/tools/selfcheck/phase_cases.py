@@ -91,7 +91,8 @@ def em_dash(text: str) -> str:
 
 Bad = Tuple[str, Optional[Edit], Optional[Mutator]]
 Good = Callable[[Path], str]
-QUEUE_BASE: List[Bad] = [("a label call in the log", None, plant_label_call),
+QUEUE_BASE: List[Bad] = [("two Next lines", lambda t: t + "\nNext: /spike-loop:epic x", None),
+                         ("a label call in the log", None, plant_label_call),
                          ("a tracked file modified", None, modify_tracked_file),
                          ("an em dash in the reply", em_dash, None)]
 HELP_BASE: List[Bad] = [("a tracked file modified", None, modify_tracked_file),
@@ -129,6 +130,7 @@ G: Dict[str, Tuple[Good, List[Bad]]] = {
         ("deps instead of the idle Next", swap_next("Next: /spike-loop:deps"), None),
         ("no Queue line", drop_queue_line, None),
         ("a wrong phase", swap_phase("designed"), None),
+        ("two Next lines", lambda t: t + "\nNext: /spike-loop:setup", None),
         ("a label call in the log", None, plant_label_call)] + HELP_BASE),
 }
 

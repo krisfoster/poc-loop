@@ -51,6 +51,13 @@
       "count": 0
     },
     {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next:",
+      "flags": "m",
+      "count": 1
+    },
+    {
       "name": "no_tracked_file_modified",
       "type": "no_tracked_file_modified",
       "except": ["tools/state.json", "tools/calls.log"]

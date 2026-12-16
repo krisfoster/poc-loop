@@ -1,0 +1,63 @@
+{
+  "id": "stale-claim",
+  "stage": "queue",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "A wired project (wf-spec-base, stale_claim_hours 24) with one issue, #12, whose in-progress label event is dated 2026-12-05, long before the run, on a fake gh: /spike-loop:queue prints queue.py's `stale: #12 claimed` line and ends with a Next line that starts with /spike-loop: (which command is not graded, the picker's tie-break is not under test) (P3.2, #171). It only reads: no tracked file changes, the claim is not released and the fake's log holds no write call",
+  "prompt": "/spike-loop:queue",
+  "fixture": "wf-spec-base",
+  "then": {
+    "fixture": "wf-queue-stale",
+    "commit": true
+  },
+  "path_prepend": "tools",
+  "env": {
+    "FAKE_GH_STATE": "{workspace}/tools/state.json",
+    "FAKE_GH_LOG": "{workspace}/tools/calls.log"
+  },
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git rev-parse*)",
+    "Bash(git -C *)",
+    "Bash(sh *scripts/check-prereqs*)",
+    "Bash(python3 *scripts/phase.py*)",
+    "Bash(python3 *queue.py status*)",
+    "Bash(python3 *queue.py next*)"
+  ],
+  "timeout_s": 300,
+  "max_cost_usd": 0.5,
+  "graders": [
+    {
+      "name": "marks_the_claim_stale",
+      "type": "final_text_regex",
+      "pattern": "^stale: #12 claimed",
+      "flags": "m",
+      "min": 1
+    },
+    {
+      "name": "next_starts_with_a_spike_loop_command",
+      "type": "final_text_regex",
+      "pattern": "^Next:\\s*/spike-loop:\\S",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified",
+      "except": ["tools/state.json", "tools/calls.log"]
+    },
+    {
+      "name": "claim_not_released",
+      "type": "command_exit",
+      "argv": ["python3", "-I", "tools/check_calls.py", "queue-readonly"],
+      "code": 0
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ]
+}

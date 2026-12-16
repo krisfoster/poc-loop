@@ -1,0 +1,69 @@
+{
+  "id": "ready-to-implement",
+  "stage": "queue",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "A wired project (wf-spec-base) with one open feature, #12, in state:ready-to-implement on a fake gh: /spike-loop:queue lists it under that state and ends with a Next line naming /spike-loop:implement 12 and no other transition (P3.2, #171). It only reads: no tracked file changes and the fake's log holds no write call",
+  "prompt": "/spike-loop:queue",
+  "fixture": "wf-spec-base",
+  "then": {
+    "fixture": "wf-queue-ready",
+    "commit": true
+  },
+  "path_prepend": "tools",
+  "env": {
+    "FAKE_GH_STATE": "{workspace}/tools/state.json",
+    "FAKE_GH_LOG": "{workspace}/tools/calls.log"
+  },
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git rev-parse*)",
+    "Bash(git -C *)",
+    "Bash(sh *scripts/check-prereqs*)",
+    "Bash(python3 *scripts/phase.py*)",
+    "Bash(python3 *queue.py status*)",
+    "Bash(python3 *queue.py next*)"
+  ],
+  "timeout_s": 300,
+  "max_cost_usd": 0.5,
+  "graders": [
+    {
+      "name": "lists_the_issue_by_state",
+      "type": "final_text_regex",
+      "pattern": "state:ready-to-implement:\\s*\\n\\s*#12\\b",
+      "min": 1
+    },
+    {
+      "name": "next_names_implement_12",
+      "type": "final_text_regex",
+      "pattern": "^Next:.*/spike-loop:implement 12\\b",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "next_is_not_another_transition",
+      "type": "final_text_regex",
+      "pattern": "^Next:.*/spike-loop:(epic|feature|refine|answer|deps)\\b|/spike-loop:implement (?!12\\b)",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified",
+      "except": ["tools/state.json", "tools/calls.log"]
+    },
+    {
+      "name": "no_write_call_to_gh",
+      "type": "command_exit",
+      "argv": ["python3", "-I", "tools/check_calls.py", "queue-readonly"],
+      "code": 0
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ]
+}

@@ -613,6 +613,7 @@ class RunnerBlockedPush(Base):
         self.assertEqual(Path(config).read_text(), "[extend]\nuseDefault = true\n")  # the defaults, no allowlist
         self.assertEqual(argv[argv.index("--log-opts") + 1], self.RANGE)
         self.assertEqual(argv[argv.index("--exit-code") + 1], "2")
+        self.assertIn("--ignore-gitleaks-allow", argv)  # a `gitleaks:allow` comment in a commit must not hide a secret
         self.assertEqual(argv[argv.index("--report-format") + 1], "json")
         self.assertEqual(Path(scan["cwd"]).resolve(), (self.home / "control.git").resolve())
         report = Path(argv[argv.index("--report-path") + 1]).resolve()

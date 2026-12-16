@@ -614,7 +614,8 @@ class Runner:
         env = {k: v for k, v in os.environ.items() if k != "GH_TOKEN"}
         env.update({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.path.join(self.home, "gitconfig")})
         cmd = ["gitleaks", "git", "--log-opts", log_range, "--config", self.gitleaks_config, "--exit-code", "2",
-               "--report-format", "json", "--report-path", report, "--redact", "--no-banner", "."]
+               "--report-format", "json", "--report-path", report, "--redact", "--no-banner",
+               "--ignore-gitleaks-allow", "."]
         try:
             try:
                 r = subprocess.run(cmd, cwd=self.control, env=env, capture_output=True, text=True, timeout=600)

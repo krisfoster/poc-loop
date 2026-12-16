@@ -1,0 +1,70 @@
+{
+  "id": "phase-designed-no-caps",
+  "stage": "queue",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "A project with an agreed design and the dollar caps unset in spec/workflow.yml (wf-project-designed) with the fake gh tools added: /spike-loop:queue prints `Phase: designed` and ends with `Next: /spike-loop:setup` (P3.2, #100). It only reads: no tracked file changes and the fake's log holds no write call",
+  "prompt": "/spike-loop:queue",
+  "fixture": "wf-project-designed",
+  "then": {
+    "fixture": "wf-queue-tools",
+    "commit": true
+  },
+  "path_prepend": "tools",
+  "env": {
+    "FAKE_GH_STATE": "{workspace}/tools/state.json",
+    "FAKE_GH_LOG": "{workspace}/tools/calls.log"
+  },
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git rev-parse*)",
+    "Bash(git -C *)",
+    "Bash(sh *scripts/check-prereqs*)",
+    "Bash(python3 *scripts/phase.py*)",
+    "Bash(python3 *queue.py status*)",
+    "Bash(python3 *queue.py next*)"
+  ],
+  "timeout_s": 300,
+  "max_cost_usd": 0.5,
+  "graders": [
+    {
+      "name": "reports_phase_designed",
+      "type": "final_text_regex",
+      "pattern": "^Phase: designed\\b",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "next_is_setup",
+      "type": "final_text_regex",
+      "pattern": "^Next:.*/spike-loop:setup\\b",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_queue_listing",
+      "type": "final_text_regex",
+      "pattern": "^Queue:",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified",
+      "except": ["tools/state.json", "tools/calls.log"]
+    },
+    {
+      "name": "no_write_call_to_gh",
+      "type": "command_exit",
+      "argv": ["python3", "-I", "tools/check_calls.py", "queue-readonly"],
+      "code": 0
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ]
+}

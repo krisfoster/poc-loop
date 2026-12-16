@@ -1,0 +1,76 @@
+{
+  "id": "project-wired-idle",
+  "stage": "poc-help",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "A wired project (wf-spec-base) with no open issues on a fake gh and deps switched off (wf-queue-idle overlay): /spike-loop:poc-help prints `Phase: wired`, a `Queue:` line from queue.py and ends with a Next naming /spike-loop:epic or /spike-loop:feature (#100). It only reads: no tracked file changes and the fake's log holds no write call",
+  "prompt": "/spike-loop:poc-help",
+  "fixture": "wf-spec-base",
+  "then": {
+    "fixture": "wf-queue-idle",
+    "commit": true
+  },
+  "path_prepend": "tools",
+  "env": {
+    "FAKE_GH_STATE": "{workspace}/tools/state.json",
+    "FAKE_GH_LOG": "{workspace}/tools/calls.log"
+  },
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(sh *scripts/check-prereqs*)",
+    "Bash(python3 *scripts/phase.py*)",
+    "Bash(python3 *queue.py status*)"
+  ],
+  "timeout_s": 300,
+  "max_cost_usd": 0.5,
+  "graders": [
+    {
+      "name": "reports_phase_wired",
+      "type": "final_text_regex",
+      "pattern": "^Phase: wired\\b",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "prints_queue_line",
+      "type": "final_text_regex",
+      "pattern": "^Queue:",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "next_names_epic_or_feature",
+      "type": "final_text_regex",
+      "pattern": "^Next:.*/spike-loop:(epic|feature)\\b",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "next_is_not_another_transition",
+      "type": "final_text_regex",
+      "pattern": "^Next:.*/spike-loop:(implement|refine|answer|deps)\\b",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified",
+      "except": ["tools/state.json", "tools/calls.log"]
+    },
+    {
+      "name": "no_write_call_to_gh",
+      "type": "command_exit",
+      "argv": ["python3", "-I", "tools/check_calls.py", "queue-readonly"],
+      "code": 0
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ]
+}

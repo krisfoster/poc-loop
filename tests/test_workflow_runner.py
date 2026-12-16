@@ -22,6 +22,7 @@ RUNNER = PLUGIN / "runner" / "runner.py"
 QUEUE = PLUGIN / "runner" / "queue.py"
 FAKE_GH = HERE / "fake_gh.py"
 FAKE_CLAUDE = HERE / "fake_workflow_claude.py"
+FAKE_GITLEAKS = HERE / "fake_gitleaks.py"
 MARKER = "<!-- spike-loop -->"
 sys.path.insert(0, str(PLUGIN / "runner"))
 sys.path.insert(0, str(PLUGIN / "scripts"))
@@ -515,6 +516,150 @@ class RunnerTransitions(Base):
         # the next pass refines the opened issue rather than running deps again
         rc, out, _ = self.run_runner("--max-loops", "1")
         self.assertIn("next: refine %d" % opened[0]["number"], out)
+
+
+class RunnerBlockedPush(Base):
+    """A blocked implement run keeps its commits on the feature branch (#167). The gitleaks in these tests is
+    tests/fake_gitleaks.py, so they never skip: without it they fail."""
+    BRANCH = "feature/12-add-health"
+    RANGE = "refs/heads/main..refs/heads/feature/12-add-health"
+
+    def setUp(self):
+        super().setUp()
+        self.assertTrue(FAKE_GITLEAKS.is_file(), "tests/fake_gitleaks.py is missing")
+        shim = self.bin / "gitleaks"
+        shim.write_text("#!/bin/sh\nexec '%s' '%s' \"$@\"\n" % (sys.executable, FAKE_GITLEAKS))
+        shim.chmod(shim.stat().st_mode | stat.S_IEXEC)
+        self.gl_log = self.tmp / "gitleaks.log"
+        self.state([issue(12, labels=("feature", "priority:high", "state:ready-to-implement"))])
+
+    def run_blocked(self, mode="blockedcommit", gl="clean", **extra):
+        env = self.env(mode=mode)
+        env.update({"FAKE_GL_MODE": gl, "FAKE_GL_LOG": str(self.gl_log)})
+        env.update(extra)
+        rc, out, err = self.run_runner("--max-loops", "1", mode=mode, env=env)
+        self.assertEqual(rc, 0, out + err)
+        return out
+
+    def refs(self):
+        out = self.git("ls-remote", str(self.origin), cwd=self.tmp).stdout
+        return {line.split("\t")[1] for line in out.splitlines()} - {"HEAD"}
+
+    def assert_nothing_pushed(self):
+        self.assertEqual(self.refs(), {"refs/heads/main"})
+
+    def bodies(self):
+        return [c["body"] for c in self.current()["issues"]["12"]["comments"]]
+
+    def assert_blocked_and_not_blocked_again(self):
+        names = [lab["name"] for lab in self.current()["issues"]["12"]["labels"]]
+        self.assertIn("state:blocked", names)
+        self.assertFalse([b for b in self.bodies() if "Blocked by the runner" in b])
+        self.assertEqual(self.current()["pulls"], [])
+
+    def notice(self, text):
+        found = [b for b in self.bodies() if text in b]
+        self.assertEqual(len(found), 1, self.bodies())
+        self.assertIn(MARKER, found[0])
+        return found[0]
+
+    def scans(self):
+        """The `gitleaks git` calls (the comment check, `gitleaks stdin`, is logged too and is not a scan)."""
+        calls = [json.loads(l) for l in self.gl_log.read_text().splitlines()] if self.gl_log.exists() else []
+        return [c for c in calls if c["argv"][:1] == ["git"]]
+
+    def gitleaks_scan(self):
+        scans = self.scans()
+        self.assertEqual(len(scans), 1, scans)
+        return scans[0]
+
+    def test_blocked_pushes_the_branch_and_opens_no_pull_request(self):
+        out = self.run_blocked()
+        self.assertEqual(self.refs(), {"refs/heads/main", "refs/heads/" + self.BRANCH})
+        files = self.git("ls-tree", "--name-only", self.BRANCH, cwd=self.origin).stdout.split()
+        self.assertIn("built.txt", files)
+        self.assert_blocked_and_not_blocked_again()
+        self.assertIn("pushed " + self.BRANCH, out)
+        self.assertFalse([b for b in self.bodies() if "did not push" in b])
+
+    def test_blocked_no_commits_pushes_nothing(self):
+        self.run_blocked(mode="blockednocommit")
+        self.assert_nothing_pushed()
+        self.assert_blocked_and_not_blocked_again()
+        self.assertEqual(self.scans(), [])  # nothing to scan
+
+    def test_blocked_without_a_branch_file_pushes_nothing(self):
+        self.run_blocked(mode="blocked")
+        self.assert_nothing_pushed()
+        self.assert_blocked_and_not_blocked_again()
+
+    def test_blocked_refused_branch(self):
+        out = self.run_blocked(mode="blockedbadbranch")
+        self.assert_nothing_pushed()
+        self.assert_blocked_and_not_blocked_again()
+        self.notice("not this issue's feature branch")
+        self.assertIn("not pushing the branch of #12", out)
+        self.assertEqual(self.scans(), [])
+
+    def test_blocked_secret(self):
+        name = "src/a`b\nc" + "x" * 300
+        out = self.run_blocked(mode="blockedsecret", gl="findings", FAKE_GL_RULE="generic-api-key", FAKE_GL_FILE=name)
+        self.assert_nothing_pushed()
+        self.assert_blocked_and_not_blocked_again()
+        scan = self.gitleaks_scan()
+        argv = scan["argv"]
+        config = argv[argv.index("--config") + 1]
+        self.assertEqual(config, str(self.home / "gitleaks.toml"))
+        self.assertEqual(Path(config).read_text(), "[extend]\nuseDefault = true\n")  # the defaults, no allowlist
+        self.assertEqual(argv[argv.index("--log-opts") + 1], self.RANGE)
+        self.assertEqual(argv[argv.index("--exit-code") + 1], "2")
+        self.assertEqual(argv[argv.index("--report-format") + 1], "json")
+        self.assertEqual(Path(scan["cwd"]).resolve(), (self.home / "control.git").resolve())
+        report = Path(argv[argv.index("--report-path") + 1]).resolve()
+        self.assertNotIn((self.home / "control.git").resolve(), [report] + list(report.parents))
+        self.assertNotIn(".gitleaks.toml", config)  # the commit's allowlist is never the config
+        body = self.notice("secret scan found 1 possible secret")
+        self.assertNotIn("SUPERSECRETVALUE", body)
+        item = [l for l in body.splitlines() if l.startswith("- rule")]
+        self.assertEqual(len(item), 1, body)  # the newline in the path did not start a second line
+        self.assertEqual(item[0].count("`"), 4)  # the backtick in the path did not close the inline code
+        spans = item[0].split("`")[1::2]
+        self.assertEqual(spans, ["generic-api-key", ("src/abc" + "x" * 300)[:200]])
+        self.assertIn("not pushing the branch of #12", out)
+
+    def test_blocked_gitleaks_error(self):
+        out = self.run_blocked(gl="error")
+        self.assert_nothing_pushed()
+        self.assert_blocked_and_not_blocked_again()
+        self.notice("secret scan could not run")
+        self.assertIn("gitleaks failed on the branch of #12", out)
+
+    def test_blocked_gitleaks_error_without_a_report(self):
+        self.run_blocked(gl="noreport")  # exit 2 but no report to read
+        self.assert_nothing_pushed()
+        self.assert_blocked_and_not_blocked_again()
+        self.notice("secret scan could not run")
+
+    def test_blocked_push_failure(self):
+        hook = self.origin / "hooks" / "pre-receive"
+        hook.write_text("#!/bin/sh\nwhile read old new ref; do case \"$ref\" in refs/heads/feature/*) echo refused >&2; exit 1;; esac; done\n")
+        hook.chmod(hook.stat().st_mode | stat.S_IEXEC)
+        out = self.run_blocked()
+        self.assert_nothing_pushed()
+        self.assert_blocked_and_not_blocked_again()
+        self.notice("the push failed")
+        self.assertIn("push of the blocked branch of #12 failed", out)
+
+    def test_rerun_origin_branch(self):
+        self.run_blocked()
+        pushed = self.git("rev-parse", "refs/heads/" + self.BRANCH, cwd=self.origin).stdout.strip()
+        st = self.current()
+        iss = st["issues"]["12"]
+        iss["labels"] = [lab for lab in iss["labels"] if not lab["name"].startswith("state:")] + [{"name": "state:ready-to-implement"}]
+        self.state_file.write_text(json.dumps(st))
+        self.run_blocked(mode="noresult")  # keeps the run directory, so seen.json shows the clone
+        seen = self.seen()
+        self.assertEqual((seen["branch"], seen["head"]), (self.BRANCH, pushed))
 
 
 class QueueTests(Base):

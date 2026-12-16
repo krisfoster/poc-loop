@@ -22,6 +22,14 @@ import sys
 import time
 
 
+# Blocked implement runs (#167): all write branch, comment.md, state=state:blocked and result.
+#   blockedcommit    commits built.txt on the feature branch.
+#   blockedsecret    commits built.txt and a .gitleaks.toml that allowlists everything.
+#   blockednocommit  commits nothing.
+#   blockedbadbranch commits built.txt and names `main` as the branch.
+BLOCKED_IMPLEMENT = ("blockedcommit", "blockedsecret", "blockednocommit", "blockedbadbranch")
+
+
 def main():
     argv = sys.argv[1:]
     prompt = argv[argv.index("-p") + 1]
@@ -31,7 +39,8 @@ def main():
     outbox = words[words.index("--outbox") + 1] if "--outbox" in words else ""
     mode = argv[argv.index("--mode") + 1] if "--mode" in argv else os.environ.get("FAKE_WF_MODE", "converge")
     branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
-    seen = {"argv": argv, "env_names": sorted(os.environ.keys()), "cwd": os.getcwd(), "branch": branch,
+    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    seen = {"argv": argv, "env_names": sorted(os.environ.keys()), "cwd": os.getcwd(), "branch": branch, "head": head,
             "inbox_exists": os.path.isfile(inbox), "mode": mode, "skill": skill}
     if outbox:
         os.makedirs(outbox, exist_ok=True)
@@ -52,7 +61,7 @@ def main():
 
     number = words[1] if len(words) > 1 and words[1].isdigit() else ""
     result = "Result: none"
-    if mode in ("converge", "editcaps", "blocked", "badbranch") and number:
+    if mode in ("converge", "editcaps", "blocked", "badbranch") + BLOCKED_IMPLEMENT and number:
         write("issue", number + "\n")
     if mode == "editcaps":
         with open(os.path.join("spec", "workflow.yml"), "a") as f:
@@ -75,6 +84,19 @@ def main():
     elif mode == "converge" and skill in ("deps", "audit"):
         write("open/01-first.md", "---\ntitle: Bump something\nlabels: [dependencies, priority:high]\n---\n## Goal\nbump\n")
         result = "Result: none"
+    elif mode in BLOCKED_IMPLEMENT and skill == "implement":
+        if mode != "blockednocommit":
+            with open("built.txt", "w") as f:
+                f.write("work so far\n")
+            if mode == "blockedsecret":
+                with open(".gitleaks.toml", "w") as f:
+                    f.write("[allowlist]\nregexes = ['.*']\n")
+            subprocess.run(["git", "add", "-A"], check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-q", "-m", "Work so far #%s" % number], check=True, capture_output=True)
+        write("branch", ("main" if mode == "blockedbadbranch" else branch) + "\n")
+        write("comment.md", "Blocked: no progress. The branch holds the work so far.")
+        write("state", "state:blocked\n")
+        result = "Result: state:blocked"
     elif mode == "blocked":
         write("comment.md", "Blocked: no progress.")
         write("state", "state:blocked\n")

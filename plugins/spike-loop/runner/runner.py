@@ -19,6 +19,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from datetime import datetime, timezone
@@ -56,8 +57,18 @@ UNATTENDED = ("refine", "implement", "audit", "deps")
 WEB_TOOLS = ["WebFetch", "WebSearch"]
 
 
+# The gitleaks config the runner owns (ADR 0003): the default rules and no allowlist.
+GITLEAKS_CONFIG = "[extend]\nuseDefault = true\n"
+
+
 class Refused(RuntimeError):
     pass
+
+
+def inline_code(text: str, limit: int) -> str:
+    """`text` for a comment as inline code: backticks and control characters removed, cut to `limit` characters."""
+    clean = "".join(c for c in text if c != "`" and c.isprintable())
+    return "`%s`" % clean[:limit]
 
 
 def now_iso() -> str:
@@ -96,6 +107,7 @@ class Runner:
         self.config_path = os.path.join(self.home, "config.yml")
         self.log_path = os.path.join(self.home, "runs.log")
         self.empty_hooks = os.path.join(self.home, "empty-hooks")
+        self.gitleaks_config = os.path.join(self.home, "gitleaks.toml")
         self.cfg: Dict[str, object] = {}
         self.token = os.environ.get("GH_TOKEN", "")
         self.claude = a.claude.split() if a.claude else ["claude"]
@@ -138,6 +150,9 @@ class Runner:
             f.write(str(os.getpid()))
         if not shutil.which("gitleaks"):
             raise Refused("gitleaks is required (the helper refuses a comment with a secret only when it is installed)")
+        # The config the branch scan uses (ADR 0003): written by the runner on every start, never read from a branch.
+        with open(self.gitleaks_config, "w", encoding="utf-8") as f:
+            f.write(GITLEAKS_CONFIG)
         if not self.a.unsandboxed_ok:
             if not shutil.which(self.sbx[0]):
                 raise Refused("sbx is not installed; pass --unsandboxed-ok to run sessions on this machine")
@@ -570,6 +585,103 @@ class Runner:
             self.publish(number, outbox, clone)
             pending = os.path.join(self.home, "pending", str(number))
             shutil.rmtree(pending, ignore_errors=True)
+        elif skill == "implement" and number is not None and self.outbox_state(outbox) == "state:blocked":
+            self.push_blocked(number, outbox, clone)
+
+    @staticmethod
+    def outbox_state(outbox: str) -> str:
+        try:
+            with open(os.path.join(outbox, "state"), encoding="utf-8") as f:
+                return f.read().strip()
+        except OSError:
+            return ""
+
+    def not_pushed(self, number: int, reason: str) -> None:
+        """The skill's comment says the branch holds the work, and `deliver` has already applied it: say it was not
+        pushed. Plain text, no session text, no state change (#167)."""
+        print("not pushing the branch of #%d: %s" % (number, reason), flush=True)
+        try:
+            gh_issue.post_comment(self.gh, number, "The runner did not push this run's branch, so the work so far is not on "
+                                                   "GitHub (reason: %s)." % reason)
+        except gh_issue.GhError as exc:
+            print("could not post the not-pushed notice on #%d: %s" % (number, exc), flush=True)
+
+    def scan_branch(self, log_range: str) -> Tuple[str, List[Tuple[str, str]]]:
+        """gitleaks over `log_range` in the control clone with the runner's own config, never in the session's clone.
+        Returns ("clean" | "findings" | "error", [(rule, file)]); an error names its cause in the first pair's rule."""
+        report_dir = tempfile.mkdtemp(prefix="gitleaks-")
+        report = os.path.join(report_dir, "report.json")
+        env = {k: v for k, v in os.environ.items() if k != "GH_TOKEN"}
+        env.update({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.path.join(self.home, "gitconfig")})
+        cmd = ["gitleaks", "git", "--log-opts", log_range, "--config", self.gitleaks_config, "--exit-code", "2",
+               "--report-format", "json", "--report-path", report, "--redact", "--no-banner", "."]
+        try:
+            try:
+                r = subprocess.run(cmd, cwd=self.control, env=env, capture_output=True, text=True, timeout=600)
+            except (OSError, subprocess.SubprocessError) as exc:
+                return "error", [("gitleaks could not run: %s" % str(exc)[:100], "")]
+            if r.returncode == 0:
+                return "clean", []
+            if r.returncode != 2:
+                return "error", [("gitleaks exited %d" % r.returncode, "")]
+            try:
+                with open(report, encoding="utf-8") as f:
+                    data = json.load(f)
+                found = [(str(d.get("RuleID", "")), str(d.get("File", ""))) for d in data]
+            except (OSError, ValueError, AttributeError):
+                return "error", [("the gitleaks report was unreadable", "")]
+            return "findings", found
+        finally:
+            shutil.rmtree(report_dir, ignore_errors=True)
+
+    def push_blocked(self, number: int, outbox: str, clone: str) -> None:
+        """A blocked implement run keeps its commits: push the feature branch (no pull request, no state change) when it
+        has commits beyond the default branch and a scan of them in the control clone finds no secret (#167)."""
+        try:
+            with open(os.path.join(outbox, "branch"), encoding="utf-8") as f:
+                branch = f.read().strip()
+        except OSError:
+            return
+        if not branch:
+            return
+        if not re.fullmatch(r"feature/%d-[a-z0-9-]+" % number, branch):
+            self.not_pushed(number, "the branch name is not this issue's feature branch")
+            return
+        default = str(self.cfg.get("default_branch") or "main")
+        try:
+            self.git("fetch", "--quiet", clone, "+refs/heads/%s:refs/heads/%s" % (branch, branch), cwd=self.control)
+            log_range = "refs/heads/%s..refs/heads/%s" % (default, branch)
+            count = self.git("rev-list", "--count", log_range, cwd=self.control).stdout.strip()
+        except RuntimeError as exc:
+            print("could not read the branch of #%d: %s" % (number, exc), flush=True)
+            self.not_pushed(number, "the push failed")
+            return
+        if count == "0":
+            return
+        verdict, found = self.scan_branch(log_range)
+        if verdict == "error":
+            print("gitleaks failed on the branch of #%d: %s" % (number, found[0][0]), flush=True)
+            self.not_pushed(number, "the secret scan could not run")
+            return
+        if verdict == "findings":
+            lines = []
+            for rule, name in found[:5]:
+                lines.append("- rule %s in %s" % (inline_code(rule, 80), inline_code(name, 200)))
+            print("not pushing the branch of #%d: gitleaks found %d possible secret(s)" % (number, len(found)), flush=True)
+            try:
+                gh_issue.post_comment(self.gh, number, "The runner did not push this run's branch: the secret scan found %d "
+                                                       "possible secret(s) in its commits (the secret is not shown).\n\n%s"
+                                      % (len(found), "\n".join(lines)))
+            except gh_issue.GhError as exc:
+                print("could not post the refusal on #%d: %s" % (number, exc), flush=True)
+            return
+        try:
+            self.git("push", "--quiet", "origin", "refs/heads/%s:refs/heads/%s" % (branch, branch), cwd=self.control)
+        except RuntimeError as exc:
+            print("push of the blocked branch of #%d failed: %s" % (number, exc), flush=True)
+            self.not_pushed(number, "the push failed")
+            return
+        print("pushed %s for the blocked run of #%d" % (branch, number), flush=True)
 
     def publish(self, number: int, outbox: str, clone: str) -> None:
         branch = open(os.path.join(outbox, "branch"), encoding="utf-8").read().strip()

@@ -17,7 +17,9 @@ The runner turns the issue-driven workflow (`docs/async-workflow/spec.md` in the
 op run --env-file ~/.config/spike-loop/owner-name.env -- sh "<plugin>/runner/runner" --repo owner/name --audit-network
 ```
 
-`<plugin>` is the plugin's installed path (`claude plugin list` shows it) or a checkout's `plugins/spike-loop`. The runner's home is `~/.local/share/spike-loop/<owner>/<name>/` (or `SPIKE_LOOP_HOME`); it holds `config.yml` (the copy of `spec/workflow.yml`), `runs.log`, `runner.lock`, `control.git`, `pending/` (ADRs waiting for their feature's implement run), numbered by the runner when a refine run delivers them: a number held on the default branch, on a feature branch or in another issue's `pending/` folder is never reused, and the new number is carried into the body, the comment and the other ADRs and `runs/` (one directory per session, deleted on success, kept on failure for reading).
+`<plugin>` is the plugin's installed path (`claude plugin list` shows it) or a checkout's `plugins/spike-loop`. The runner's home is `~/.local/share/spike-loop/<owner>/<name>/` (or `SPIKE_LOOP_HOME`); it holds `config.yml` (the copy of `spec/workflow.yml`), `runs.log`, `runner.lock`, `gitleaks.toml` (the secret-scan config the runner writes on every start: the default rules, no allowlist, ADR 0003), `control.git`, `pending/` (ADRs waiting for their feature's implement run), numbered by the runner when a refine run delivers them: a number held on the default branch, on a feature branch or in another issue's `pending/` folder is never reused, and the new number is carried into the body, the comment and the other ADRs and `runs/` (one directory per session, deleted on success, kept on failure for reading).
+
+A blocked `implement` run that ended with a result line keeps its work: the runner pushes its feature branch (and opens no pull request) when it has commits beyond the default branch and a gitleaks scan of those commits, run in `control.git` with `gitleaks.toml`, finds no secret; otherwise it posts a comment saying the branch was not pushed and why, and the issue stays `state:blocked`.
 
 Other modes:
 

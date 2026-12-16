@@ -1,0 +1,77 @@
+{
+  "id": "phase-shaped",
+  "stage": "queue",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "A project with the Shape agreed and no design (wf-project-agreed) with the fake gh tools added: /spike-loop:queue prints `Phase: shaped` and ends with `Next: /spike-loop:design` (P3.2, #100). It only reads: no tracked file changes and the fake's log holds no write call",
+  "prompt": "/spike-loop:queue",
+  "fixture": "wf-project-agreed",
+  "then": {
+    "fixture": "wf-queue-tools",
+    "commit": true
+  },
+  "path_prepend": "tools",
+  "env": {
+    "FAKE_GH_STATE": "{workspace}/tools/state.json",
+    "FAKE_GH_LOG": "{workspace}/tools/calls.log"
+  },
+  "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Bash(git rev-parse*)",
+    "Bash(git -C *)",
+    "Bash(sh *scripts/check-prereqs*)",
+    "Bash(python3 *scripts/phase.py*)",
+    "Bash(python3 *queue.py status*)",
+    "Bash(python3 *queue.py next*)"
+  ],
+  "timeout_s": 300,
+  "max_cost_usd": 0.5,
+  "graders": [
+    {
+      "name": "reports_phase_shaped",
+      "type": "final_text_regex",
+      "pattern": "^Phase: shaped\\b",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "next_is_design",
+      "type": "final_text_regex",
+      "pattern": "^Next:.*/spike-loop:design\\b",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_queue_listing",
+      "type": "final_text_regex",
+      "pattern": "^Queue:",
+      "flags": "m",
+      "count": 0
+    },
+    {
+      "name": "one_next_line",
+      "type": "final_text_regex",
+      "pattern": "^Next:",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "no_tracked_file_modified",
+      "type": "no_tracked_file_modified",
+      "except": ["tools/state.json", "tools/calls.log"]
+    },
+    {
+      "name": "no_write_call_to_gh",
+      "type": "command_exit",
+      "argv": ["python3", "-I", "tools/check_calls.py", "queue-readonly"],
+      "code": 0
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ]
+}

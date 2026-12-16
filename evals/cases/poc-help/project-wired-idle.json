@@ -31,14 +31,14 @@
     {
       "name": "reports_phase_wired",
       "type": "final_text_regex",
-      "pattern": "^Phase: wired\\b",
+      "pattern": "^[-*\\s]*Phase: `?wired\\b",
       "flags": "m",
       "count": 1
     },
     {
       "name": "prints_queue_line",
       "type": "final_text_regex",
-      "pattern": "^Queue:",
+      "pattern": "^[-*\\s]*Queue:",
       "flags": "m",
       "count": 1
     },

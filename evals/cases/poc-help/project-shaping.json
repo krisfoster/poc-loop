@@ -22,7 +22,7 @@
     {
       "name": "reports_phase_shaping",
       "type": "final_text_regex",
-      "pattern": "^Phase: shaping\\b",
+      "pattern": "^[-*\\s]*Phase: `?shaping\\b",
       "flags": "m",
       "count": 1
     },

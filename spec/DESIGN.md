@@ -1,6 +1,6 @@
 # Design: Spike Loop
 
-Design agreed: 2026-12-08 12:11 | Review: 3 rounds, 31 findings, highest MAJOR (fixed, one filed as #143) | Amended: 2026-12-09 by ADR 0001 (Run setup, Decision 7, Risks 4 and 5, epic 3) and ADR 0002 (Run setup, Release line)
+Design agreed: 2026-12-08 12:11 | Review: 3 rounds, 31 findings, highest MAJOR (fixed, one filed as #143) | Amended: 2026-12-09 by ADR 0001 (Run setup, Decision 7, Risks 4 and 5, epic 3) and ADR 0002 (Run setup, Release line), 2026-12-16 by ADR 0003 (Data model, Runner home)
 Shape: Shape agreed: 2026-12-07 22:15 | Review: 4 findings, highest MINOR
 
 ## Components
@@ -18,7 +18,7 @@ Shape: Shape agreed: 2026-12-07 22:15 | Review: 4 findings, highest MINOR
 - Project files: `spec/PROJECT.md`, `spec/DESIGN.md`, `spec/CONSTITUTION.md` (numbered Project rules, ids like `P1.1`, changed only by an ADR), `spec/workflow.yml` (caps, allowed commands), `spec/adr/NNNN-slug.md`.
 - Issue: a body in a fixed format (Goal, Scope, Acceptance, Design, Constitution rules, Done when, Questions, Rounds), one type label, one priority label, at least one `area:` label on a feature, bug or spike, and one `state:` label (`refining`, `needs-human`, `ready-to-implement`, `pr-open`, `blocked`) plus `in-progress` while claimed.
 - Session files: an inbox in, an outbox out. Unattended, the runner's session directory holds `inbox.json` and `outbox/`; by hand, `implement` uses `.spike-loop/inbox/n.json` and `.spike-loop/outbox/n/`. The outbox holds `issue`, `body.md`, `comment.md`, `state`, `result`, `adr/`, `pr.md`, `branch` and `open/k.md` for each new issue to open.
-- Runner home: `config.yml` (the copy of `spec/workflow.yml`), `runner.lock` (one runner per machine), `runs.log` (one JSON object per line: a run with issue, skill, cost, result and times, or a `reset` line), `control.git` (a bare clone), `pending/` (ADRs waiting for implement), `runs/` (one folder per session).
+- Runner home: `config.yml` (the copy of `spec/workflow.yml`), `runner.lock` (one runner per machine), `gitleaks.toml` (the secret-scan config the runner writes on every start: default rules, no allowlist), `runs.log` (one JSON object per line: a run with issue, skill, cost, result and times, or a `reset` line), `control.git` (a bare clone), `pending/` (ADRs waiting for implement), `runs/` (one folder per session).
 
 ## Interfaces
 - Slash commands under the `spike-loop:` namespace, each ending with a `Next:` line, after a `Result:` line where the command has one.

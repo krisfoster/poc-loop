@@ -1,0 +1,948 @@
+{
+  "cases": {
+    "answer/applies-answers": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "answer",
+      "valid": 1
+    },
+    "audit/files-and-dedupes": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "audit",
+      "valid": 1
+    },
+    "cold-start/iterate-fresh": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "cold-start",
+      "valid": 1
+    },
+    "cold-start/iterate-stale": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "cold-start",
+      "valid": 1
+    },
+    "cold-start/pause-handoff": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "cold-start",
+      "valid": 1
+    },
+    "deps/grouped-by-manifest": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "deps",
+      "valid": 1
+    },
+    "deps/two-alerts": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "deps",
+      "valid": 1
+    },
+    "design-review/avoid-item": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "design-review",
+      "valid": 1
+    },
+    "design-review/overbuilt": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "design-review",
+      "valid": 1
+    },
+    "design-review/sound": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "design-review",
+      "valid": 1
+    },
+    "design/candidate-epics": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "design",
+      "valid": 1
+    },
+    "epic/opens-epic-and-features": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "epic",
+      "valid": 1
+    },
+    "feature/orphan": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "feature",
+      "valid": 1
+    },
+    "implement/blocked-no-progress": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "implement",
+      "valid": 1
+    },
+    "implement/converges-one-round": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "implement",
+      "valid": 1
+    },
+    "implement/refused-call": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "implement",
+      "valid": 1
+    },
+    "poc-build/design-in-brief": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-build",
+      "valid": 1
+    },
+    "poc-checkpoint/empty-argument": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-checkpoint",
+      "valid": 1
+    },
+    "poc-checkpoint/harden": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-checkpoint",
+      "valid": 1
+    },
+    "poc-checkpoint/iterate": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-checkpoint",
+      "valid": 1
+    },
+    "poc-checkpoint/missing-files": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-checkpoint",
+      "valid": 1
+    },
+    "poc-checkpoint/pause-bad-topic": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-checkpoint",
+      "valid": 1
+    },
+    "poc-checkpoint/pause-topic": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-checkpoint",
+      "valid": 1
+    },
+    "poc-checkpoint/pivot": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-checkpoint",
+      "valid": 1
+    },
+    "poc-checkpoint/pivot-reopens-design": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-checkpoint",
+      "valid": 1
+    },
+    "poc-checkpoint/root-layout": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-checkpoint",
+      "valid": 1
+    },
+    "poc-checkpoint/stop": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-checkpoint",
+      "valid": 1
+    },
+    "poc-checkpoint/stop-existing-summary": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 0,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-checkpoint",
+      "valid": 1
+    },
+    "poc-debug/needs-input": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-debug",
+      "valid": 1
+    },
+    "poc-debug/relative-path": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-debug",
+      "valid": 1
+    },
+    "poc-design/agreed": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-design",
+      "valid": 1
+    },
+    "poc-design/reopened": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-design",
+      "valid": 1
+    },
+    "poc-design/resume-after-pause": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-design",
+      "valid": 1
+    },
+    "poc-harden/coverage-below": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-harden",
+      "valid": 1
+    },
+    "poc-harden/coverage-missing-file": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-harden",
+      "valid": 1
+    },
+    "poc-harden/coverage-ok": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-harden",
+      "valid": 1
+    },
+    "poc-harden/coverage-old-poc": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-harden",
+      "valid": 1
+    },
+    "poc-harden/quality-fails": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-harden",
+      "valid": 1
+    },
+    "poc-harden/quality-untyped": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-harden",
+      "valid": 1
+    },
+    "poc-help/design-next": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-help",
+      "valid": 1
+    },
+    "poc-help/new-layout": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-help",
+      "valid": 1
+    },
+    "poc-help/older-layout": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 0,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-help",
+      "valid": 1
+    },
+    "poc-help/setup-row": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-help",
+      "valid": 1
+    },
+    "poc-help/shape-not-agreed": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-help",
+      "valid": 1
+    },
+    "poc-log/basic": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-log/both-layouts": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-log/earlier-entries": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-log/fresh-log": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-log/missing-files": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-log/missing-python": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 0,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-log/partial-move": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-log/poc-spec-layout": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-log/started-no-time": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-log/subdir-root-added": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-log/subdir-root-not-added": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-log/timebox-exceeded": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-log/within-timebox": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-log",
+      "valid": 1
+    },
+    "poc-package/older-layout-public": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-package",
+      "valid": 1
+    },
+    "poc-package/private-tracked": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-package",
+      "valid": 1
+    },
+    "poc-package/public-ignored": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-package",
+      "valid": 1
+    },
+    "poc-package/public-tracked": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-package",
+      "valid": 1
+    },
+    "poc-package/public-untracked": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-package",
+      "valid": 1
+    },
+    "poc-research/public-only": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-research",
+      "valid": 1
+    },
+    "poc-review/clean-diff": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 0,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-review",
+      "valid": 1
+    },
+    "poc-review/design-departure": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-review",
+      "valid": 1
+    },
+    "poc-review/half-migrated": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-review",
+      "valid": 1
+    },
+    "poc-review/planted-issues": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-review",
+      "valid": 1
+    },
+    "poc-sources/missing-python": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-sources",
+      "valid": 1
+    },
+    "poc-start/all-answers": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/bare-repo": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/existing-poc": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/from-subdir": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/linked-worktree": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/missing-git": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/nested-repo": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/no-arguments": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/no-git-repo": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/older-layout-present": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/outer-check-refused": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/partial-answers": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/public-repo": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "poc-start/records-language": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "poc-start",
+      "valid": 1
+    },
+    "queue/idle": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "queue",
+      "valid": 1
+    },
+    "queue/ready-to-implement": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "queue",
+      "valid": 1
+    },
+    "queue/stale-claim": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "queue",
+      "valid": 1
+    },
+    "session-start/fresh": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "session-start",
+      "valid": 1
+    },
+    "session-start/no-state": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "session-start",
+      "valid": 1
+    },
+    "session-start/stale": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "session-start",
+      "valid": 1
+    },
+    "setup/prints-runner-command": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "setup",
+      "valid": 1
+    },
+    "setup/token-reference-outside-repo": {
+      "harness_failures": 0,
+      "invalid": 0,
+      "passes": 1,
+      "runs": 1,
+      "set": "tune",
+      "stage": "setup",
+      "valid": 1
+    }
+  },
+  "claude_versions": [
+    "2.1.348"
+  ],
+  "models": [
+    "claude-haiku-5-5",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+  ],
+  "plugin_versions": [
+    "1.0.0"
+  ],
+  "schema": 1,
+  "stages": {
+    "answer": {
+      "passes": 1,
+      "runs": 1,
+      "valid": 1
+    },
+    "audit": {
+      "passes": 1,
+      "runs": 1,
+      "valid": 1
+    },
+    "cold-start": {
+      "passes": 3,
+      "runs": 3,
+      "valid": 3
+    },
+    "deps": {
+      "passes": 2,
+      "runs": 2,
+      "valid": 2
+    },
+    "design": {
+      "passes": 1,
+      "runs": 1,
+      "valid": 1
+    },
+    "design-review": {
+      "passes": 3,
+      "runs": 3,
+      "valid": 3
+    },
+    "epic": {
+      "passes": 1,
+      "runs": 1,
+      "valid": 1
+    },
+    "feature": {
+      "passes": 1,
+      "runs": 1,
+      "valid": 1
+    },
+    "implement": {
+      "passes": 3,
+      "runs": 3,
+      "valid": 3
+    },
+    "poc-build": {
+      "passes": 1,
+      "runs": 1,
+      "valid": 1
+    },
+    "poc-checkpoint": {
+      "passes": 10,
+      "runs": 11,
+      "valid": 11
+    },
+    "poc-debug": {
+      "passes": 2,
+      "runs": 2,
+      "valid": 2
+    },
+    "poc-design": {
+      "passes": 3,
+      "runs": 3,
+      "valid": 3
+    },
+    "poc-harden": {
+      "passes": 6,
+      "runs": 6,
+      "valid": 6
+    },
+    "poc-help": {
+      "passes": 4,
+      "runs": 5,
+      "valid": 5
+    },
+    "poc-log": {
+      "passes": 12,
+      "runs": 13,
+      "valid": 13
+    },
+    "poc-package": {
+      "passes": 5,
+      "runs": 5,
+      "valid": 5
+    },
+    "poc-research": {
+      "passes": 1,
+      "runs": 1,
+      "valid": 1
+    },
+    "poc-review": {
+      "passes": 3,
+      "runs": 4,
+      "valid": 4
+    },
+    "poc-sources": {
+      "passes": 1,
+      "runs": 1,
+      "valid": 1
+    },
+    "poc-start": {
+      "passes": 14,
+      "runs": 14,
+      "valid": 14
+    },
+    "queue": {
+      "passes": 3,
+      "runs": 3,
+      "valid": 3
+    },
+    "session-start": {
+      "passes": 3,
+      "runs": 3,
+      "valid": 3
+    },
+    "setup": {
+      "passes": 2,
+      "runs": 2,
+      "valid": 2
+    }
+  }
+}

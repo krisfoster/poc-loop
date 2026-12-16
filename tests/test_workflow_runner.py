@@ -1077,6 +1077,9 @@ class HostChecksSection(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.publish("plugins/spike-loop/runner/runner.py")
         self.assertEqual(self.posts, [])
+        pushed = subprocess.run(["git", "branch", "--list", self.BRANCH], cwd=str(self.tmp / "origin.git"),
+                                capture_output=True, text=True).stdout
+        self.assertEqual(pushed.strip(), "")
 
 
 class RunnerUnitTests(unittest.TestCase):

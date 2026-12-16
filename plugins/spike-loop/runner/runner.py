@@ -57,6 +57,14 @@ UNATTENDED = ("refine", "implement", "audit", "deps")
 WEB_TOOLS = ["WebFetch", "WebSearch"]
 
 
+HOST_CHECK_TREES = ("plugins/spike-loop/runner/", "plugins/spike-loop/scripts/")
+HOST_CHECKS_SECTION = (
+    "## Host checks before merge\n\n"
+    "This change touches the runner or a script. The session's gate skips tests whose tool is missing in the sandbox, "
+    "so run these on the host, one after the other, before merging:\n\n"
+    "1. `./verify.sh`\n"
+    "2. `tools/test-py39.sh`\n"
+)
 # The gitleaks config the runner owns (ADR 0003): the default rules and no allowlist.
 GITLEAKS_CONFIG = "[extend]\nuseDefault = true\n"
 
@@ -693,9 +701,13 @@ class Runner:
         if not re.search(r"\bFixes #%d\b" % number, body):
             raise RuntimeError("the PR body does not say Fixes #%d" % number)
         self.git("fetch", "--quiet", clone, "+refs/heads/%s:refs/heads/%s" % (branch, branch), cwd=self.control)
+        default = str(self.cfg.get("default_branch") or "main")
+        diff = self.git("diff", "--name-only", "--no-renames", "-z", "refs/heads/%s...refs/heads/%s" % (default, branch),
+                        cwd=self.control)
+        if any(name.startswith(HOST_CHECK_TREES) for name in diff.stdout.split("\0")):
+            body = body.rstrip("\n") + "\n\n" + HOST_CHECKS_SECTION
         self.git("push", "--quiet", "origin", "refs/heads/%s:refs/heads/%s" % (branch, branch), cwd=self.control)
-        data = self.gh.api(self.gh.path("pulls"), "POST", {"title": title.strip(), "head": branch,
-                                                            "base": str(self.cfg.get("default_branch") or "main"), "body": body})
+        data = self.gh.api(self.gh.path("pulls"), "POST", {"title": title.strip(), "head": branch, "base": default, "body": body})
         if not isinstance(data, dict) or "number" not in data:
             raise RuntimeError("creating the pull request gave no number")
         gh_issue.set_state(self.gh, number, "state:pr-open")

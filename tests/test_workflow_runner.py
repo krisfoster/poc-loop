@@ -1022,7 +1022,7 @@ class HostChecksSection(unittest.TestCase):
                 return {"number": 5}
 
         def git(*a, cwd=None, check=True):
-            done = subprocess.run(["git"] + list(a), cwd=cwd, capture_output=True, text=True)
+            done = subprocess.run(["git", "-c", "core.hooksPath=/dev/null"] + list(a), cwd=cwd, capture_output=True, text=True)
             if check and done.returncode:
                 raise RuntimeError(done.stderr)
             return done
@@ -1031,7 +1031,8 @@ class HostChecksSection(unittest.TestCase):
         self.r = r
 
     def g(self, *a, cwd=None):
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"] + list(a),
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                        "-c", "core.hooksPath=/dev/null"] + list(a),
                        cwd=str(cwd or self.work), check=True, capture_output=True)
 
     def publish(self, *paths):

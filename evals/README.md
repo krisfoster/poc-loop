@@ -34,6 +34,18 @@ python3 evals/run_eval.py compare evals/baselines/<version>.json evals/results/<
 
 Runs write per-run JSON and an event log under `evals/results/` (gitignored). The token is redacted from both, but model output, prompts and tool inputs are kept, so treat results as private. `summary.md` is the table. A committed baseline holds counts only. `run` exits 2 if the suite cap stopped it, and always writes the summary for the runs it did.
 
+## Refreshing the baseline
+
+Refresh the committed baseline before a release, so `compare` has a result for the plugin version that ships. `tests/test_baseline_version.py` fails when the newest version named in `evals/baselines/*.json` (the `plugin_versions` list; `costs.json` has none and is skipped) differs from `version` in `plugins/spike-loop/.claude-plugin/plugin.json`.
+
+```
+python3 evals/run_eval.py run --set all --suite-cap 15 --out evals/results/NAME
+python3 evals/run_eval.py baseline evals/results/NAME --out evals/baselines/VERSION-workflow.json
+python3 evals/run_eval.py compare evals/baselines/VERSION-workflow.json evals/results/NAME
+```
+
+`run` defaults to the `tune` set and a 1 USD suite cap, so both `--set all` and `--suite-cap 15` are needed to run the whole suite. 15 USD did not cover every case for 1.0.0 (90 of 114 ran, see the commit that added `1.0.0-workflow.json`), so the run may stop with exit 2 as the cap nears; raise the cap to run every case. A baseline from a stopped run holds only the cases that ran: commit it only if you accept that, and say so in the pull request. The `compare` of a baseline with its own source passes by construction; it only shows that the file reads back.
+
 ## How a run is isolated
 
 Each run gets a clean environment (only `PATH` is inherited), a temporary `HOME`, `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME`, the token, a setting that stops file tools reading outside the working directory (without it a granted `Read` could read this repo's `.env`, which was tested), and the plugin loaded from a copy of the working tree that contains only plugin directories, including `scripts/` (no `evals/`, `docs/`, `tests/`, `.env` or `.git`). The `system/init` event is checked on every run against an allowlist (plugins, agents, skills, MCP servers and connector tools), and also confirms that the memory path is under the temporary config directory and the working directory is the workspace. Instruction files in directories above the workspace are checked for before the run. A run that fails any of this is marked `invalid` and not scored. A run that hits its budget cap, times out, crashes with no output or raises any error in the harness is a `harness_failure`, reported separately from a stage failure. A run whose cost is unknown counts as its full cap against the suite cap.

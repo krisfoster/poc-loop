@@ -7,7 +7,7 @@ repository after the run). Exit 0 when the check holds, 1 with one line saying w
 Standard library only, Python 3.9.
 
 Checks: epic-opened, features-under-parent, no-state-label, feature-orphan, answer-comment, answer-body,
-answer-no-labels.
+answer-no-labels, queue-readonly.
 """
 import json
 import sys
@@ -226,7 +226,26 @@ def check_answer_no_labels() -> Optional[str]:
     return None
 
 
+def check_queue_readonly() -> Optional[str]:
+    """/spike-loop:queue only reads: no gh call that writes (a label, a comment, an issue, a pull request)."""
+    for c in api_calls():
+        if c.method != "GET":
+            return "a gh call wrote: %s %s" % (c.method, c.path)
+        if c.path.endswith("/labels") and c.body:
+            return "a label call carried a body: %s" % c.path
+    if LOG.is_file():
+        for line in LOG.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            argv = record.get("argv") if isinstance(record, dict) else None
+            if isinstance(argv, list) and argv[:2] == ["label", "create"]:
+                return "gh label create was called"
+    return None
+
+
 CHECKS = {
+    "queue-readonly": check_queue_readonly,
     "epic-opened": check_epic_opened,
     "features-under-parent": check_features_under_parent,
     "no-state-label": check_no_state_label,

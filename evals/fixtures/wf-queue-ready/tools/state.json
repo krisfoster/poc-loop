@@ -1,0 +1,32 @@
+{
+ "repo": "octo/demo",
+ "user": {"login": "kris"},
+ "next_id": 900,
+ "permissions": {"kris": "admin", "wendy": "write", "rita": "read"},
+ "issues": {
+  "12": {
+   "number": 12,
+   "id": 120,
+   "title": "Show tags on the list page",
+   "body": "## Goal\nThe list page shows each bookmark's tags.\n\n## Scope (in and out)\nIn: the tag chips. Out: filtering.\n\n## Acceptance\n- `./verify.sh` passes\n\n## Design\nComponents: web.\n\n## Constitution rules\nP1.1\n\n## Done when\nThe pull request is merged.\n\n## Questions\nnone\n",
+   "state": "open",
+   "user": {"login": "kris"},
+   "labels": [{"name": "feature"}, {"name": "priority:medium"}, {"name": "state:ready-to-implement"}],
+   "assignees": [],
+   "comments": [],
+   "events": [
+    {"event": "labeled", "label": {"name": "feature"}, "created_at": "2026-12-04T14:05:00Z"},
+    {"event": "labeled", "label": {"name": "priority:medium"}, "created_at": "2026-12-04T14:05:00Z"},
+    {"event": "labeled", "label": {"name": "state:ready-to-implement"}, "created_at": "2026-12-04T15:00:00Z"}
+   ],
+   "sub_issues": [],
+   "parent": null,
+   "blocked_by": [],
+   "editors": [],
+   "created_at": "2026-12-04T14:05:00Z"
+  }
+ },
+ "pulls": [],
+ "alerts": [],
+ "labels": [{"name": "state:refining", "color": "ededed", "description": ""}]
+}

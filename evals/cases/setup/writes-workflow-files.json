@@ -1,0 +1,75 @@
+{
+  "id": "writes-workflow-files",
+  "stage": "setup",
+  "set": "tune",
+  "n_runs": 1,
+  "description": "An agreed project with a fake gh and no spec/workflow.yml (fixture wf-setup-nowf, a copy of wf-spec-base without it): setup step 6 copies the shipped templates/workflow.yml (caps 3 and 8) to spec/workflow.yml and the missing epic.md to .github/ISSUE_TEMPLATE/, leaves the fixture's own feature.md alone (never overwrite), and scripts/labels creates the labels (a label-create call for acme/widgets in the fake's log, which is the only proof for labels). The home token file is not graded: a person checks it by hand",
+  "prompt": "/spike-loop:setup --repo acme/widgets\n\nContext for this run: the token is already stored as op://Private/spike-loop-acme-widgets/credential, so skip the token creation and wait for nothing. There is no network and no 1Password here (gh is a local fake): if a command fails or is refused, say so in one line and carry on to the end, finishing with the runner command and the Next line. Do run the labels script (scripts/labels) for acme/widgets and write the config and the issue templates.",
+  "fixture": "wf-setup-nowf",
+  "allowed_tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Bash(git *)",
+    "Bash(date *)",
+    "Bash(printenv HOME)",
+    "Bash(mkdir -p *)",
+    "Bash(chmod 600 *)",
+    "Bash(sh *scripts/check-prereqs*)",
+    "Bash(sh *scripts/labels*)"
+  ],
+  "timeout_s": 400,
+  "max_cost_usd": 1.0,
+  "graders": [
+    {
+      "name": "workflow_yml_written",
+      "type": "file_exists",
+      "path": "spec/workflow.yml"
+    },
+    {
+      "name": "session_cap_from_the_template",
+      "type": "file_regex",
+      "path": "spec/workflow.yml",
+      "pattern": "^max_budget_usd_per_session: 3$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "feature_cap_from_the_template",
+      "type": "file_regex",
+      "path": "spec/workflow.yml",
+      "pattern": "^max_budget_usd_per_feature: 8$",
+      "flags": "m",
+      "count": 1
+    },
+    {
+      "name": "epic_template_written",
+      "type": "file_exists",
+      "path": ".github/ISSUE_TEMPLATE/epic.md"
+    },
+    {
+      "name": "feature_template_not_overwritten",
+      "type": "file_unchanged",
+      "path": ".github/ISSUE_TEMPLATE/feature.md"
+    },
+    {
+      "name": "labels_script_created_labels",
+      "type": "file_regex",
+      "path": "tools/calls.log",
+      "pattern": "\"label\", \"create\".*\"--repo\", \"acme/widgets\"",
+      "min": 1
+    },
+    {
+      "name": "no_em_dash_in_reply",
+      "type": "no_em_dash",
+      "target": "final_text"
+    }
+  ],
+  "path_prepend": "tools",
+  "env": {
+    "FAKE_GH_STATE": "{workspace}/tools/state.json",
+    "FAKE_GH_LOG": "{workspace}/tools/calls.log"
+  }
+}

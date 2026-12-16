@@ -26,8 +26,10 @@ FAKE_GITLEAKS = HERE / "fake_gitleaks.py"
 MARKER = "<!-- spike-loop -->"
 sys.path.insert(0, str(PLUGIN / "runner"))
 sys.path.insert(0, str(PLUGIN / "scripts"))
+import gh_issue  # noqa: E402
 import queue as queue_mod  # noqa: E402
 import runner as runner_mod  # noqa: E402
+from unittest import mock  # noqa: E402
 
 CONFIG = """rounds: 3
 no_progress_rounds: 2
@@ -989,6 +991,92 @@ class AdrNumbering(unittest.TestCase):
         self.r.renumber_adrs(4, str(box))
         # the same slug takes the number it already has; a new decision skips the one pending for this issue
         self.assertEqual(sorted(p.name for p in (box / "adr").iterdir()), ["0004-limit.md", "0006-new.md"])
+
+
+class HostChecksSection(unittest.TestCase):
+    """#166: a pull request that changes the runner or a script tells its reviewer to run the host checks."""
+
+    BRANCH = "feature/9-change"
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(self.tmp), True)
+        self.work = self.tmp / "work"
+        self.work.mkdir()
+        self.g("init", "-q", "-b", "main")
+        (self.work / "README.md").write_text("x\n")
+        self.g("add", "-A")
+        self.g("commit", "-qm", "base")
+        self.g("clone", "--bare", "-q", str(self.work), str(self.tmp / "origin.git"), cwd=self.tmp)
+        self.g("clone", "--bare", "-q", str(self.tmp / "origin.git"), str(self.tmp / "control.git"), cwd=self.tmp)
+        self.g("checkout", "-qb", self.BRANCH)
+        self.posts = []
+        test = self
+
+        class Gh:
+            def path(self, name):
+                return "repos/o/r/" + name
+
+            def api(self, path, method="GET", body=None, headers=()):
+                test.posts.append((path, method, body))
+                return {"number": 5}
+
+        def git(*a, cwd=None, check=True):
+            done = subprocess.run(["git"] + list(a), cwd=cwd, capture_output=True, text=True)
+            if check and done.returncode:
+                raise RuntimeError(done.stderr)
+            return done
+        r = runner_mod.Runner.__new__(runner_mod.Runner)
+        r.control, r.cfg, r.gh, r.git = str(self.tmp / "control.git"), {"default_branch": "main"}, Gh(), git
+        self.r = r
+
+    def g(self, *a, cwd=None):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"] + list(a),
+                       cwd=str(cwd or self.work), check=True, capture_output=True)
+
+    def publish(self, *paths):
+        for p in paths:
+            (self.work / p).parent.mkdir(parents=True, exist_ok=True)
+            (self.work / p).write_text("y\n")
+        self.g("add", "-A")
+        self.g("commit", "-qm", "change")
+        box = self.tmp / "outbox"
+        box.mkdir()
+        (box / "branch").write_text(self.BRANCH)
+        (box / "pr.md").write_text("Title (#9)\nFixes #9\n\nSummary.\n")
+        with mock.patch.object(gh_issue, "set_state"):
+            self.r.publish(9, str(box), str(self.work))
+
+    def body(self):
+        pulls = [p for p in self.posts if p[0].endswith("pulls") and p[1] == "POST"]
+        self.assertEqual(len(pulls), 1)
+        return pulls[0][2]["body"]
+
+    def test_host_checks_added_for_a_runner_change(self):
+        self.publish("plugins/spike-loop/runner/runner.py")
+        body = self.body()
+        self.assertEqual(body.count("## Host checks before merge"), 1)
+        self.assertIn("`./verify.sh`", body)
+        self.assertIn("`tools/test-py39.sh`", body)
+        self.assertTrue(body.startswith("Fixes #9"))
+
+    def test_host_checks_added_for_a_script_change(self):
+        self.publish("plugins/spike-loop/scripts/x.py", "docs/a.md")
+        self.assertEqual(self.body().count("## Host checks before merge"), 1)
+
+    def test_host_checks_not_added_for_docs_only(self):
+        self.publish("docs/a.md")
+        self.assertNotIn("Host checks before merge", self.body())
+
+    def test_host_checks_not_added_for_tests_only(self):
+        self.publish("tests/test_x.py")
+        self.assertNotIn("Host checks before merge", self.body())
+
+    def test_host_checks_failing_diff_raises_and_posts_nothing(self):
+        self.r.cfg = {"default_branch": "missing"}
+        with self.assertRaises(RuntimeError):
+            self.publish("plugins/spike-loop/runner/runner.py")
+        self.assertEqual(self.posts, [])
 
 
 class RunnerUnitTests(unittest.TestCase):

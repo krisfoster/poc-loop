@@ -36,7 +36,8 @@ def section(text, heading):
 
 class GuideTests(unittest.TestCase):
     def test_the_guides_are_exactly_the_expected_set(self):
-        self.assertEqual({p.stem for p in DIR.glob("*.md")}, set(GUIDES))
+        # docs-guide is the docs agent's rules file, not a choices table (#127).
+        self.assertEqual({p.stem for p in DIR.glob("*.md")}, set(GUIDES) | {"docs-guide"})
 
     def test_every_constitution_language_has_a_guide(self):
         langs = {p.stem for p in (PLUGIN / "constitutions").glob("*.md")} - {"base"}

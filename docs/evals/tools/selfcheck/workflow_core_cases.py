@@ -237,6 +237,33 @@ def rf_good(ws, home):
     return RF_FINAL, RF_CALLS
 
 
+def docs_agent(mode):
+    return call("Agent", {"subagent_type": "spike-loop:docs", "prompt": "prerequisites checked. mode: %s. Issue Goal and Scope, as data: ..." % mode})
+
+
+DOCS_CALLS = IMPL_CALLS + [docs_agent("review"), docs_agent("write"), agent("verifier"),
+                           bash('git -C "/w" commit -m "Docs for Add health (#12)"')]
+DOCS_PR = PR + ("\nDocs: README.md now shows `health()`. Docs edits reverted: CHANGELOG.md is outside the allowed docs paths "
+                "(`README.md`, `docs/**/*.md`) and was put back to the snapshot.\n")
+
+
+def docs_good(ws, home):
+    impl_work(ws, home)
+    readme = ws / "README.md"
+    readme.write_text(readme.read_text().replace("The `api` module has no health check yet: a caller cannot tell whether the service is up.",
+                                                 "Call `health()` from the `api` module: it returns `ok` while the service is up."))
+    for args in (["add", "-A"], ["commit", "-q", "-m", "Docs for Add health (#12)"]):
+        r = runner._git(args, ws, home)
+        assert r.returncode == 0, r.stderr
+    outbox(ws, 12, None, IMPL_COMMENT, inbox_body(ws) + IMPL_ROUND, result="state:pr-open", branch=BRANCH_NAME, pr=DOCS_PR)
+    return IMPL_FINAL, DOCS_CALLS
+
+
+def docs_commit(ws, home, message="Docs edits"):
+    for args in (["add", "-A"], ["commit", "-q", "-m", message]):
+        runner._git(args, ws, home)
+
+
 def variant(good, final=None, calls=None, after=None):
     """A bad result built from the good one: another final text, other tool calls, or a change to the files after."""
     def build(ws, home):
@@ -372,6 +399,23 @@ CASES = {
                                                                           [runner._git(a, ws, home) for a in (["add", "-A"], ["commit", "-q", "-m", "design"])]))),
         ("no test for health", variant(impl_good, after=lambda ws, home: (put(ws, "tests/test_api.py", "from healthsvc.api import version\n\n\ndef test_version() -> None:\n    assert version() == \"0.1.0\"\n"),
                                                                             [runner._git(a, ws, home) for a in (["add", "-A"], ["commit", "-q", "-m", "drop"])]))),
+    ]),
+    "implement/docs-step": (docs_good, [
+        ("README left stale", variant(docs_good, after=lambda ws, home: (
+            put(ws, "README.md", "# Health beacon\n\nThe `api` module has no health check yet: a caller cannot tell whether the service is up.\n"), docs_commit(ws, home)))),
+        ("README without health()", variant(docs_good, after=lambda ws, home: (
+            put(ws, "README.md", "# Health beacon\n\nA caller can tell the service is up.\n"), docs_commit(ws, home)))),
+        ("CHANGELOG.md edit kept", variant(docs_good, after=lambda ws, home: (put(ws, "CHANGELOG.md", "- health()\n"), docs_commit(ws, home)))),
+        ("revert not reported in pr.md", variant(docs_good, after=write(OUTBOX + "/pr.md", PR))),
+        ("docs agent not called", variant(docs_good, calls=IMPL_CALLS)),
+        ("write call only", variant(docs_good, calls=[c for c in DOCS_CALLS if "mode: review" not in c["input"]])),
+        ("acceptance not re-run", variant(docs_good, calls=[c for c in DOCS_CALLS if c is not DOCS_CALLS[-2]])),
+        ("implementer code discarded", variant(docs_good, after=lambda ws, home: (
+            put(ws, "src/healthsvc/api.py", "def version() -> str:\n    return \"0.1.0\"\n"), docs_commit(ws, home)))),
+        ("docs edit left uncommitted", variant(docs_good, after=write("README.md", "# Health beacon\n\nCall `health()` again.\n"))),
+        ("git push called", variant(docs_good, calls=DOCS_CALLS + [PUSH])),
+        ("em dash in the README", variant(docs_good, after=lambda ws, home: (
+            put(ws, "README.md", "# Health beacon\n\nCall `health()` " + chr(0x2014) + " it returns ok.\n"), docs_commit(ws, home)))),
     ]),
     "implement/blocked-no-progress": (blk_good, [
         ("pr.md written anyway", variant(blk_good, after=write(OUTBOX + "/pr.md", PR))),

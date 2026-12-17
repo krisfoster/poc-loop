@@ -12,7 +12,7 @@
 SYSTEM_TOOLS="git python3 gitleaks typos uv node npm go golangci-lint gh gh-auth gh-issues"
 PROJECT_TOOLS="python-test ruff mypy prettier eslint tsc"
 KIND=""
-COMMANDS="answer audit debugger deps design design-reviewer epic feature implement implementer implementer-branch packager poc-build poc-checkpoint poc-debug poc-design poc-harden poc-help poc-log poc-package poc-research poc-review poc-sources poc-start poc-verify project queue refine researcher reviewer reviewer-lite security-reviewer setup spec-reviewer verifier"
+COMMANDS="answer audit debugger deps design design-reviewer docs epic feature implement implementer implementer-branch packager poc-build poc-checkpoint poc-debug poc-design poc-harden poc-help poc-log poc-package poc-research poc-review poc-sources poc-start poc-verify project queue refine researcher reviewer reviewer-lite security-reviewer setup spec-reviewer verifier"
 
 usage() {
   echo "prereqs: usage error: $1"

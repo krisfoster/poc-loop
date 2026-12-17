@@ -28,6 +28,7 @@
     "./agents/implementer.md",
     "./agents/implementer-branch.md",
     "./agents/spec-reviewer.md",
-    "./agents/security-reviewer.md"
+    "./agents/security-reviewer.md",
+    "./agents/docs.md"
   ]
 }

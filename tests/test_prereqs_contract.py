@@ -27,7 +27,7 @@ SKILLS = {
     "audit": "git python3 gh:optional gh-auth:optional", "deps": "git python3 gh:optional gh-auth:optional",
 }
 AGENTS = {
-    "debugger": "git", "design-reviewer": "git", "implementer": "git", "implementer-branch": "git",
+    "debugger": "git", "design-reviewer": "git", "docs": "git", "implementer": "git", "implementer-branch": "git",
     "packager": "git gitleaks:optional", "researcher": "git",
     "reviewer": "git", "reviewer-lite": "git", "security-reviewer": "git", "spec-reviewer": "git", "verifier": "git",
 }

@@ -47,7 +47,7 @@ RULE_B_FILES = {"skills/%s/SKILL.md" % n for n in RULE_B_SKILLS} | {"agents/%s.m
 # The issue-driven workflow (docs/async-workflow/spec.md): its skills and agents work on a project's spec/ folder,
 # and poc-help names spec/workflow.yml for the queue line. Nothing else may name a folder other than poc-spec/.
 WORKFLOW_SKILLS = ["project", "design", "epic", "feature", "refine", "answer", "implement", "audit", "deps", "queue", "setup"]
-WORKFLOW_AGENTS = ["spec-reviewer", "security-reviewer", "implementer-branch", "design-reviewer", "reviewer", "reviewer-lite"]
+WORKFLOW_AGENTS = ["spec-reviewer", "security-reviewer", "implementer-branch", "design-reviewer", "reviewer", "reviewer-lite", "docs"]
 SPEC_FOLDER_FILES = ({"skills/%s/SKILL.md" % n for n in WORKFLOW_SKILLS + ["poc-help"]}
                      | {"agents/%s.md" % n for n in WORKFLOW_AGENTS} | {"README.md", "docs/workflow.md"})
 

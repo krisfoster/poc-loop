@@ -6,6 +6,8 @@ inside the `## Unreleased` section; exit 1 with one line otherwise. Stdlib only,
 no network.
 """
 
+from __future__ import annotations
+
 import argparse
 import re
 import subprocess
@@ -20,23 +22,27 @@ TRAILER = re.compile(r"^Changelog:[ \t]*none[ \t]*$", re.IGNORECASE | re.MULTILI
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 
-def git(root: Path, *args: str) -> "subprocess.CompletedProcess[str]":
+def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=False)
 
 
 def resolve_base(root: Path, base: str) -> str | None:
-    """Return the merge-base commit of HEAD and `base` or `origin/<base>`."""
+    """Return the newer merge-base of HEAD with `base` and `origin/<base>`."""
+    found: list[str] = []
     for ref in (base, f"origin/{base}"):
         if git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode != 0:
             continue
         merged = git(root, "merge-base", "HEAD", ref)
         if merged.returncode == 0 and merged.stdout.strip():
-            return merged.stdout.strip()
-    return None
+            found.append(merged.stdout.strip())
+    # Prefer the descendant, so a stale local base cannot hide a missing entry.
+    if len(found) == 2 and git(root, "merge-base", "--is-ancestor", found[0], found[1]).returncode == 0:
+        return found[1]
+    return found[0] if found else None
 
 
 def changed_files(root: Path, merge_base: str) -> list[str]:
-    tracked = git(root, "diff", "--name-only", merge_base).stdout.splitlines()
+    tracked = git(root, "diff", "--name-only", "--no-renames", merge_base).stdout.splitlines()
     untracked = git(root, "ls-files", "--others", "--exclude-standard").stdout.splitlines()
     return sorted(set(tracked) | set(untracked))
 
@@ -65,9 +71,11 @@ def added_unreleased_lines(root: Path, merge_base: str) -> list[str]:
     section = unreleased_range(path.read_text(encoding="utf-8").splitlines())
     if section is None:
         return []
-    # Intent-to-add makes an untracked changelog show up in `git diff`.
-    git(root, "add", "--intent-to-add", "--", CHANGELOG)
-    diff = git(root, "diff", "-U0", merge_base, "--", CHANGELOG).stdout
+    if git(root, "ls-files", "--error-unmatch", "--", CHANGELOG).returncode == 0:
+        diff = git(root, "diff", "-U0", merge_base, "--", CHANGELOG).stdout
+    else:
+        # Untracked: every line is added. --no-index leaves the index alone.
+        diff = git(root, "diff", "--no-index", "-U0", "--", "/dev/null", CHANGELOG).stdout
     added: list[str] = []
     new_line = 0
     for row in diff.splitlines():

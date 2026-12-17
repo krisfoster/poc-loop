@@ -10,6 +10,7 @@ All work on Spike Loop is tracked as GitHub issues on this repository: bugs, sec
 - **A bug** says what happened, what was expected, and how to reproduce it (the smallest steps, versions of Claude Code and the plugin). A **feature** says what problem it solves and how we will know it works.
 - **Related work is grouped under an epic,** and order between issues is recorded as a dependency (below). Labels are never used for either.
 - **Closing:** a pull request that fixes an issue says `Fixes #<n>` so the issue closes on merge. An issue closed without a fix gets `duplicate`, `wontfix` or `invalid`, with a one-line reason.
+- **Changelog:** a pull request that changes the repo adds one line to `## Unreleased` in `CHANGELOG.md`, in the existing form (bullet, change in bold, issue number in parentheses, one or two sentences of what and why, no em dash). The author runs `python3 tools/changelog_check.py --issue <n>` before opening the pull request, and an `implement` session runs it before it commits; it fails a branch with no added line. Exempt: a branch whose diff touches only files under `docs/` and `spec/` (and `CHANGELOG.md`), and a release commit (only `CHANGELOG.md` and `plugins/spike-loop/.claude-plugin/plugin.json`). Any other branch that needs no entry says so with a `Changelog: none` trailer line in one of its commit messages. An unattended `implement` session may use the trailer without approval, but its pull request body must say why.
 
 ## Labels
 
